@@ -5,15 +5,20 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/maximhq/bifrost/cli/internal/apis"
 	"github.com/maximhq/bifrost/cli/internal/config"
 	"github.com/maximhq/bifrost/cli/internal/harness"
 )
+
+// claudeRoleEnv lists the model variables a launch set, for nested launches.
+const claudeRoleEnv = "BIFROST_CLAUDE_ROLE_ENV"
 
 // LaunchSpec holds the parameters needed to launch a harness subprocess.
 type LaunchSpec struct {
@@ -28,7 +33,8 @@ type LaunchSpec struct {
 	// access token. Claude receives it through a temporary --settings file.
 	TokenHelperCommand string
 	Model              string
-	Worktree           string // empty = no worktree, non-empty = worktree name (or " " for unnamed)
+	ClaudeModels       map[string]string // per-role models; Claude only
+	Worktree           string            // empty = no worktree, non-empty = worktree name (or " " for unnamed)
 	Args               []string
 }
 
@@ -170,6 +176,19 @@ func PrepareCommand(ctx context.Context, spec LaunchSpec) (*PreparedCmd, error) 
 			}
 			env = setEnv(env, name, value)
 		}
+	}
+	if spec.Harness.ID == "claude" {
+		models, err := harness.ResolveClaudeModels(spec.Model, spec.ClaudeModels)
+		if err != nil {
+			runCleanup(cleanupFunctions)
+			return nil, err
+		}
+		// Drop what an enclosing Bifrost launch set, keeping the user's own.
+		env = unsetEnv(env, strings.Split(os.Getenv(claudeRoleEnv), ",")...)
+		for name, value := range models {
+			env = setEnv(env, name, value)
+		}
+		env = setEnv(env, claudeRoleEnv, strings.Join(slices.Sorted(maps.Keys(models)), ","))
 	}
 	env, err = applyProjectEnvironment(spec, env)
 	if err != nil {

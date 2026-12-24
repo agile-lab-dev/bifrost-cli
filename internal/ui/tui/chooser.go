@@ -13,6 +13,7 @@ import (
 	textInput "github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/maximhq/bifrost/cli/internal/harness"
 	"github.com/maximhq/bifrost/cli/internal/ui/logo"
 )
 
@@ -55,6 +56,10 @@ type ChooserConfig struct {
 	FetchModels            func(ctx context.Context, baseURL, virtualKey string) ([]string, error)
 	Notify                 func(message string, isError bool)
 	Input                  io.Reader // optional stdin override; when nil, os.Stdin is used
+	// ClaudeModels holds the per-role Claude Code models.
+	ClaudeModels map[string]string
+	// SaveClaudeModel persists a role model ("" clears it) and returns all roles.
+	SaveClaudeModel func(role, model string) (map[string]string, error)
 }
 
 // ChooserResult holds the user's selections after the chooser TUI completes.
@@ -81,6 +86,7 @@ const (
 	phaseModel
 	phaseWorktree
 	phaseSummary
+	phaseClaudeModels
 )
 
 type summaryAction int
@@ -93,6 +99,7 @@ const (
 	summaryActionWorktree
 	summaryActionHarness
 	summaryActionModel
+	summaryActionClaudeModels
 	summaryActionDashboard
 	summaryActionDocs
 	summaryActionIssues
@@ -101,6 +108,7 @@ const (
 )
 
 type modelsMsg struct {
+	seq    int // fetch this answers; only the latest one counts
 	models []string
 	err    error
 }
@@ -136,6 +144,12 @@ type chooserModel struct {
 	filtered    []int // indices into models
 	loading     bool
 	loadErr     string
+	fetchSeq    int
+
+	pickerRole string // Claude role the model picker is for; "" means the main model
+	mainModel  string // main model to restore when the picker closes
+	roleIdx    int
+	roleErr    string
 
 	summaryIdx          int
 	summaryEditing      bool
@@ -449,7 +463,8 @@ func (m chooserModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.models = nil
 				m.filtered = nil
 				m.filterInput.SetValue("")
-				return m, m.fetchModelsCmd()
+				cmd := m.fetchModelsCmd()
+				return m, cmd
 			}
 			if s == "esc" {
 				if m.returnToSummary {
@@ -466,8 +481,7 @@ func (m chooserModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if m.loading {
 				if s == "esc" {
 					if m.returnToSummary {
-						m.returnToSummary = false
-						m.phase = phaseSummary
+						m.closePicker(m.mainModel)
 						return m, nil
 					}
 					m.phase = phaseHarness
@@ -488,8 +502,7 @@ func (m chooserModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 				m.filterInput.Blur()
 				if m.returnToSummary {
-					m.returnToSummary = false
-					m.phase = phaseSummary
+					m.closePicker(m.mainModel)
 					return m, nil
 				}
 				m.phase = phaseHarness
@@ -549,14 +562,11 @@ func (m chooserModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					m.notify("select a model", true)
 					return m, nil
 				}
-				// Pin the selected model so the summary always shows it correctly
-				m.models = []string{model}
-				m.modelIdx = 0
-				m.modelManualSelected = false
-				m.filtered = nil
-				m.filterInput.SetValue("")
-				m.filterInput.Blur()
-				m.phase = phaseSummary
+				if m.pickerRole != "" {
+					m.setClaudeModel(m.pickerRole, model)
+					model = m.mainModel
+				}
+				m.closePicker(model)
 				return m, nil
 			}
 
@@ -568,6 +578,24 @@ func (m chooserModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.modelManualSelected = false
 			m.message = ""
 			return m, cmd
+
+		case phaseClaudeModels:
+			roles := harness.ClaudeRoles()
+			switch s {
+			case "up", "k":
+				m.roleIdx = (m.roleIdx + len(roles) - 1) % len(roles)
+			case "down", "j":
+				m.roleIdx = (m.roleIdx + 1) % len(roles)
+			case "enter":
+				m.roleErr = ""
+				return m.openPicker(roles[m.roleIdx])
+			case "x", "backspace", "delete":
+				m.setClaudeModel(roles[m.roleIdx], "")
+			case "esc":
+				m.roleErr = ""
+				m.phase = phaseSummary
+			}
+			return m, nil
 
 		case phaseWorktree:
 			if s == "enter" {
@@ -682,10 +710,13 @@ func (m chooserModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					m.notify(m.currentHarness().Label+" manages its own model selection", true)
 					return m, nil
 				}
-				m.phase = phaseModel
-				m.returnToSummary = true
-				m.loading = true
-				return m, m.fetchModelsCmd()
+				return m.openPicker("")
+			case "c":
+				if m.currentHarness().ID == "claude" {
+					m.summaryIdx = m.summaryIndexForAction(summaryActionClaudeModels)
+					m.phase = phaseClaudeModels
+				}
+				return m, nil
 			case "d":
 				baseURL := strings.TrimSpace(m.baseInput.Value())
 				if baseURL != "" {
@@ -712,6 +743,9 @@ func (m chooserModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 
 	case modelsMsg:
+		if m.phase != phaseModel || msg.seq != m.fetchSeq {
+			return m, nil // from a picker closed before its fetch finished
+		}
 		m.loading = false
 		if msg.err != nil {
 			m.loadErr = msg.err.Error()
@@ -752,7 +786,8 @@ func (m chooserModel) View() string {
 		h = 24
 	}
 
-	hideLogo := m.returnToSummary && (m.phase == phaseHarness || m.phase == phaseModel || m.phase == phaseWorktree)
+	hideLogo := m.phase == phaseClaudeModels ||
+		m.returnToSummary && (m.phase == phaseHarness || m.phase == phaseModel || m.phase == phaseWorktree)
 	logoBlock := ""
 	if !hideLogo {
 		logoBlock = logoColor.Render(logo.Render(w))
@@ -776,7 +811,8 @@ func (m chooserModel) View() string {
 		body.WriteString(accent.Render("press y to update now"))
 		body.WriteString("\n\n")
 	}
-	if m.loadErr != "" && m.cfg.Notify == nil {
+	// Notifications are not visible behind a popup, so popups show load errors.
+	if m.loadErr != "" && (m.cfg.Notify == nil || m.returnToSummary) {
 		body.WriteString(errorStyle.Render(m.loadErr))
 		body.WriteString("\n\n")
 	}
@@ -841,14 +877,18 @@ func (m chooserModel) View() string {
 		}
 
 	case phaseModel:
-		title = accent.Render("Model")
+		name := "Model"
+		if m.pickerRole != "" {
+			name = "Model: " + m.pickerRole
+		}
+		title = accent.Render(name)
 		if m.loading {
 			body.WriteString(hint.Render("loading models from /v1/models..."))
 			footer = hint.Render("esc: back")
 			if m.returnToSummary {
 				bodyStr := body.String()
 				body.Reset()
-				body.WriteString(renderChooserPopup("Model", bodyStr, w))
+				body.WriteString(renderChooserPopup(name, bodyStr, w))
 				title = accent.Render("Bifrost CLI")
 				footer = hint.Render("esc: cancel")
 			}
@@ -858,12 +898,39 @@ func (m chooserModel) View() string {
 				footer = hint.Render("type: filter  up/down: move  enter: select  esc: cancel")
 				bodyStr := body.String()
 				body.Reset()
-				body.WriteString(renderChooserPopup("Model", bodyStr, w))
+				body.WriteString(renderChooserPopup(name, bodyStr, w))
 				title = accent.Render("Bifrost CLI")
 			} else {
 				footer = hint.Render("type: filter  up/down: move  enter: select  esc: back")
 			}
 		}
+
+	case phaseClaudeModels:
+		for i, role := range harness.ClaudeRoleValues(m.currentModel(), m.cfg.ClaudeModels) {
+			cursor := "  "
+			style := label
+			if i == m.roleIdx {
+				cursor = accent.Render("> ")
+				style = lipgloss.NewStyle().Bold(true)
+			}
+			value := role.Model
+			switch {
+			case value == "":
+				value = hint.Render("(not set)")
+			case role.Inherited:
+				value = hint.Render(value + " (main model)")
+			}
+			fmt.Fprintf(&body, "%s%s %s\n", cursor, style.Render(fmt.Sprintf("%-10s", role.Name)), value)
+		}
+		body.WriteString("\n" + hint.Render("If you ran 'bifrost configure claude', rerun it after changing roles."))
+		if m.roleErr != "" {
+			body.WriteString("\n\n" + errorStyle.Render(m.roleErr))
+		}
+		bodyStr := body.String()
+		body.Reset()
+		body.WriteString(renderChooserPopup("Claude models", bodyStr, w))
+		title = accent.Render("Bifrost CLI")
+		footer = hint.Render("up/down: move  enter: pick model  x: clear  esc: back")
 
 	case phaseWorktree:
 		title = accent.Render("Worktree") + label.Render(" (optional)")
@@ -918,6 +985,19 @@ func (m chooserModel) View() string {
 			warnStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("208"))
 			body.WriteString(label.Render("               ") + " " + warnStyle.Render("⚠ Gemini function calling is not compatible with") + "\n")
 			body.WriteString(label.Render("               ") + " " + warnStyle.Render("  Claude Code and may not work as intended") + "\n")
+		}
+		if ho.ID == "claude" {
+			set := 0
+			for _, role := range harness.ClaudeRoles() {
+				if strings.TrimSpace(m.cfg.ClaudeModels[role]) != "" {
+					set++
+				}
+			}
+			value := "none set"
+			if set > 0 {
+				value = fmt.Sprintf("%d set", set)
+			}
+			renderSummaryLine(summaryActionClaudeModels, "Claude models", value)
 		}
 		if m.enterpriseSSOVisible() {
 			ssoValue := "sign in"
@@ -976,6 +1056,9 @@ func (m chooserModel) View() string {
 			shortcuts := "u/v/h/m/d/r/i/s/q"
 			if m.enterpriseSSOVisible() {
 				shortcuts = "u/a/v/h/m/d/r/i/s/q"
+			}
+			if ho.ID == "claude" {
+				shortcuts = strings.Replace(shortcuts, "/m/", "/m/c/", 1)
 			}
 			footer = hint.Render("up/down: move  enter: select  shortcuts: " + shortcuts)
 		}
@@ -1154,6 +1237,9 @@ func (m chooserModel) summaryActions() []summaryAction {
 	if ho.SupportsModelOverride {
 		actions = append(actions, summaryActionModel)
 	}
+	if ho.ID == "claude" {
+		actions = append(actions, summaryActionClaudeModels)
+	}
 	if m.enterpriseSSOVisible() {
 		actions = append(actions, summaryActionEnterpriseSSO)
 	}
@@ -1201,6 +1287,13 @@ func (m chooserModel) summaryIndexForAction(action summaryAction) int {
 func (m chooserModel) performSummaryAction(action summaryAction) (tea.Model, tea.Cmd) {
 	switch action {
 	case summaryActionLaunch:
+		if m.currentHarness().ID == "claude" {
+			if _, err := harness.ResolveClaudeModels(m.currentModel(), m.cfg.ClaudeModels); err != nil {
+				m.phase = phaseClaudeModels
+				m.roleErr = err.Error()
+				return m, nil
+			}
+		}
 		m.done = true
 		return m, tea.Quit
 	case summaryActionBaseURL:
@@ -1233,16 +1326,10 @@ func (m chooserModel) performSummaryAction(action summaryAction) (tea.Model, tea
 			m.notify(m.currentHarness().Label+" manages its own model selection", true)
 			return m, nil
 		}
-		m.phase = phaseModel
-		m.returnToSummary = true
-		m.loading = true
-		m.loadErr = ""
-		m.models = nil
-		m.filtered = nil
-		m.modelIdx = 0
-		m.modelManualSelected = false
-		m.filterInput.SetValue("")
-		return m, m.fetchModelsCmd()
+		return m.openPicker("")
+	case summaryActionClaudeModels:
+		m.phase = phaseClaudeModels
+		return m, nil
 	case summaryActionDashboard:
 		baseURL := strings.TrimSpace(m.baseInput.Value())
 		if baseURL != "" {
@@ -1268,6 +1355,58 @@ func (m chooserModel) performSummaryAction(action summaryAction) (tea.Model, tea
 	default:
 		return m, nil
 	}
+}
+
+// openPicker shows the model picker for a Claude role, or for the main model
+// when role is empty.
+func (m chooserModel) openPicker(role string) (tea.Model, tea.Cmd) {
+	m.pickerRole = role
+	m.mainModel = m.currentModel()
+	m.phase = phaseModel
+	m.returnToSummary = true
+	m.loading = true
+	m.loadErr = ""
+	m.models = nil
+	m.filtered = nil
+	m.modelIdx = 0
+	m.modelManualSelected = false
+	m.filterInput.SetValue("")
+	cmd := m.fetchModelsCmd()
+	return m, cmd
+}
+
+// closePicker returns from the model picker with model as the main model.
+func (m *chooserModel) closePicker(model string) {
+	m.phase = phaseSummary
+	if m.pickerRole != "" {
+		m.phase = phaseClaudeModels
+	}
+	m.pickerRole = ""
+	m.returnToSummary = false
+	m.models = nil
+	if model != "" {
+		m.models = []string{model}
+	}
+	m.modelIdx = 0
+	m.modelManualSelected = false
+	m.filtered = nil
+	m.loadErr = ""
+	m.filterInput.SetValue("")
+	m.filterInput.Blur()
+}
+
+func (m *chooserModel) setClaudeModel(role, model string) {
+	m.roleErr = ""
+	if m.cfg.SaveClaudeModel == nil {
+		m.roleErr = "saving role models is not configured"
+		return
+	}
+	models, err := m.cfg.SaveClaudeModel(role, model)
+	if err != nil {
+		m.roleErr = err.Error()
+		return
+	}
+	m.cfg.ClaudeModels = models
 }
 
 // enterpriseSignedIn reports whether the stored SSO session belongs to the
@@ -1561,17 +1700,19 @@ func openBrowser(url string) {
 
 // fetchModelsCmd returns a tea.Cmd that asynchronously fetches available models
 // from the Bifrost API and sends the result as a modelsMsg.
-func (m chooserModel) fetchModelsCmd() tea.Cmd {
+func (m *chooserModel) fetchModelsCmd() tea.Cmd {
+	m.fetchSeq++
+	seq := m.fetchSeq
 	baseURL := strings.TrimSpace(m.baseInput.Value())
 	vk := strings.TrimSpace(m.vkInput.Value())
 	fetch := m.cfg.FetchModels
 	return func() tea.Msg {
 		if fetch == nil {
-			return modelsMsg{err: fmt.Errorf("model fetcher is not configured")}
+			return modelsMsg{seq: seq, err: fmt.Errorf("model fetcher is not configured")}
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		models, err := fetch(ctx, baseURL, vk)
-		return modelsMsg{models: models, err: err}
+		return modelsMsg{seq: seq, models: models, err: err}
 	}
 }

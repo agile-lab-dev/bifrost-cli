@@ -1,20 +1,26 @@
 package command
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
+	"slices"
 	"strings"
+	"time"
 	"unicode"
 
+	"github.com/maximhq/bifrost/cli/internal/apis"
+	"github.com/maximhq/bifrost/cli/internal/client"
 	"github.com/maximhq/bifrost/cli/internal/config"
+	"github.com/maximhq/bifrost/cli/internal/harness"
 	"github.com/maximhq/bifrost/cli/internal/output"
 	"github.com/maximhq/bifrost/cli/internal/secrets"
 )
 
 // runContext manages non-secret gateway profile metadata.
-func (r *Runner) runContext(args []string, format output.Format) error {
+func (r *Runner) runContext(ctx context.Context, args []string, globals globalOptions, format output.Format) error {
 	statePath, err := r.resolveStatePath()
 	if err != nil {
 		return err
@@ -24,17 +30,21 @@ func (r *Runner) runContext(args []string, format output.Format) error {
 		return err
 	}
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-		_, err := fmt.Fprint(r.Out, "Usage: bifrost context <list|show|add|use|delete>\n")
+		_, err := fmt.Fprint(r.Out, "Usage: bifrost context <list|show|add|use|delete|models|set-model|unset-model>\n")
 		return err
 	}
 	if len(args) > 1 && (args[1] == "--help" || args[1] == "-h") {
+		roles := strings.Join(harness.ClaudeRoles(), "|")
 		usage := map[string]string{
-			"list":    "Usage: bifrost context list\n",
-			"show":    "Usage: bifrost context show [name-or-id]\n",
-			"current": "Usage: bifrost context current\n",
-			"add":     "Usage: bifrost context add <name> --base-url <url> [--default-model MODEL] [--use]\n",
-			"use":     "Usage: bifrost context use <name-or-id>\n",
-			"delete":  "Usage: bifrost context delete <name-or-id> --yes\n",
+			"models":      "Usage: bifrost context models [name-or-id]\n",
+			"set-model":   "Usage: bifrost context set-model <" + roles + "> <model>\n",
+			"unset-model": "Usage: bifrost context unset-model <" + roles + ">\n",
+			"list":        "Usage: bifrost context list\n",
+			"show":        "Usage: bifrost context show [name-or-id]\n",
+			"current":     "Usage: bifrost context current\n",
+			"add":         "Usage: bifrost context add <name> --base-url <url> [--default-model MODEL] [--use]\n",
+			"use":         "Usage: bifrost context use <name-or-id>\n",
+			"delete":      "Usage: bifrost context delete <name-or-id> --yes\n",
 		}
 		if text, ok := usage[args[0]]; ok {
 			_, err := fmt.Fprint(r.Out, text)
@@ -50,6 +60,22 @@ func (r *Runner) runContext(args []string, format output.Format) error {
 			name = args[1]
 		}
 		return r.showContext(state, name, format)
+	case "models":
+		name := ""
+		if len(args) > 1 {
+			name = args[1]
+		}
+		return r.showModels(state, name, format)
+	case "set-model":
+		if len(args) != 3 || strings.TrimSpace(args[2]) == "" {
+			return fmt.Errorf("usage: bifrost context set-model <role> <model>")
+		}
+		return r.setModel(ctx, statePath, state, args[1], strings.TrimSpace(args[2]), globals)
+	case "unset-model":
+		if len(args) != 2 {
+			return fmt.Errorf("usage: bifrost context unset-model <role>")
+		}
+		return r.setModel(ctx, statePath, state, args[1], "", globals)
 	case "add":
 		return r.addContext(statePath, state, args[1:])
 	case "use":
@@ -91,6 +117,74 @@ func (r *Runner) showContext(state *config.State, name string, format output.For
 		return err
 	}
 	return output.Print(r.Out, body, format)
+}
+
+// showModels prints one context's Claude role models; unset roles are empty.
+func (r *Runner) showModels(state *config.State, name string, format output.Format) error {
+	profile := selectProfile(state, name)
+	if profile == nil {
+		return errorsForMissingContext(name)
+	}
+	row := map[string]any{"context": profile.ID}
+	for _, role := range harness.ClaudeRoles() {
+		row[role] = profile.ClaudeModels[role]
+	}
+	body, err := json.Marshal(row)
+	if err != nil {
+		return err
+	}
+	return output.Print(r.Out, body, format)
+}
+
+// setModel assigns a role model in the current context; an empty model unsets it.
+func (r *Runner) setModel(ctx context.Context, statePath string, state *config.State, role, model string, globals globalOptions) error {
+	if !slices.Contains(harness.ClaudeRoles(), role) {
+		return fmt.Errorf("unknown model role %q; use %s", role, strings.Join(harness.ClaudeRoles(), ", "))
+	}
+	profile := selectProfile(state, "")
+	if profile == nil {
+		return errorsForMissingContext("")
+	}
+	message := fmt.Sprintf("Set %s model for context %q.\n", role, profile.Name)
+	if model == "" {
+		delete(profile.ClaudeModels, role)
+		message = fmt.Sprintf("Unset %s model for context %q.\n", role, profile.Name)
+	} else {
+		if profile.ClaudeModels == nil {
+			profile.ClaudeModels = map[string]string{}
+		}
+		profile.ClaudeModels[role] = model
+	}
+	if err := config.SaveState(statePath, state); err != nil {
+		return err
+	}
+	if model != "" {
+		r.warnUnknownModel(ctx, profile.ID, model, globals)
+	}
+	_, err := fmt.Fprint(r.Out, message)
+	return err
+}
+
+// warnUnknownModel warns when the gateway does not list model, or cannot be asked.
+func (r *Runner) warnUnknownModel(ctx context.Context, profileID, model string, globals globalOptions) {
+	models, err := func() ([]string, error) {
+		env, err := r.resolveEnvironment(globalOptions{
+			ContextName: profileID, Output: globals.Output, Debug: globals.Debug, Timeout: min(globals.Timeout, 10*time.Second),
+		}, credentialsInference)
+		if err != nil {
+			return nil, err
+		}
+		response, err := env.Client.Do(ctx, client.Request{Path: "/v1/models", Auth: client.AuthInference})
+		if err != nil {
+			return nil, err
+		}
+		return apis.ParseModels(response.Body)
+	}()
+	if err != nil {
+		_, _ = fmt.Fprintf(r.ErrOut, "warning: could not verify model %q with the gateway: %v\n", model, err)
+	} else if !slices.Contains(models, model) && !slices.Contains(models, strings.TrimSuffix(model, "[1m]")) {
+		_, _ = fmt.Fprintf(r.ErrOut, "warning: the gateway does not list model %q\n", model)
+	}
 }
 
 // addContext validates and persists a new gateway context.

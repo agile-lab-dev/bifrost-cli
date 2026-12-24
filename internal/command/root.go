@@ -290,7 +290,7 @@ func (r *Runner) Run(ctx context.Context, args []string) error {
 		if formatErr != nil {
 			return formatErr
 		}
-		return ignoreFlagHelp(r.runContext(commandArgs, format))
+		return ignoreFlagHelp(r.runContext(ctx, commandArgs, globals, format))
 	case "completion":
 		return r.runCompletion(commandArgs)
 	}

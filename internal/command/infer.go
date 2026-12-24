@@ -293,10 +293,19 @@ func (r *Runner) runHarness(ctx context.Context, env *environment, args []string
 		return err
 	}
 	return runtime.RunInteractive(ctx, r.Out, r.ErrOut, runtime.LaunchSpec{
-		Harness: agent, BaseURL: env.Client.BaseURL, VirtualKey: env.VirtualKey, AgentToken: agentToken,
+		ClaudeModels: claudeModels(env),
+		Harness:      agent, BaseURL: env.Client.BaseURL, VirtualKey: env.VirtualKey, AgentToken: agentToken,
 		Context: env.ProfileID, StatePath: env.StatePath, TokenHelperCommand: tokenHelperCommand,
 		Project: project, Model: strings.TrimSpace(model), Worktree: strings.TrimSpace(worktree), Args: fs.Args(),
 	})
+}
+
+// claudeModels returns the selected context's per-role Claude models.
+func claudeModels(env *environment) map[string]string {
+	if env.Profile == nil {
+		return nil
+	}
+	return env.Profile.ClaudeModels
 }
 
 // defaultModel resolves environment, profile, and launcher selection model defaults.

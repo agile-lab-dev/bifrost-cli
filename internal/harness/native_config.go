@@ -27,7 +27,9 @@ func claudePreLaunch(baseURL, apiKey, model string) ([]string, func(), error) {
 	}
 	if model = strings.TrimSpace(model); model != "" {
 		env = append(env, "ANTHROPIC_MODEL="+model)
-		env = append(env, claudeTierModelEnv(model)...)
+		for key, value := range claudeModelEnv(model, nil) {
+			env = append(env, key+"="+value)
+		}
 	}
 	return env, func() {}, nil
 }
@@ -74,7 +76,7 @@ func claudeWriteNativeConfig(baseURL, apiKey, model string) error {
 	}
 	delete(settings, "apiKeyHelper")
 	if model = strings.TrimSpace(model); model != "" {
-		for key, value := range claudeTierModelEnvMap(model) {
+		for key, value := range claudeModelEnv(model, nil) {
 			envMap[key] = value
 		}
 		envMap["ANTHROPIC_MODEL"] = model
@@ -92,23 +94,6 @@ func claudeWriteNativeConfig(baseURL, apiKey, model string) error {
 		return fmt.Errorf("create claude config dir: %w", err)
 	}
 	return config.WriteAtomic(settingsPath, b, 0o600)
-}
-
-func claudeTierModelEnv(model string) []string {
-	envMap := claudeTierModelEnvMap(model)
-	return []string{
-		"ANTHROPIC_DEFAULT_SONNET_MODEL=" + envMap["ANTHROPIC_DEFAULT_SONNET_MODEL"],
-		"ANTHROPIC_DEFAULT_OPUS_MODEL=" + envMap["ANTHROPIC_DEFAULT_OPUS_MODEL"],
-		"ANTHROPIC_DEFAULT_HAIKU_MODEL=" + envMap["ANTHROPIC_DEFAULT_HAIKU_MODEL"],
-	}
-}
-
-func claudeTierModelEnvMap(model string) map[string]string {
-	return map[string]string{
-		"ANTHROPIC_DEFAULT_SONNET_MODEL": model,
-		"ANTHROPIC_DEFAULT_OPUS_MODEL":   model,
-		"ANTHROPIC_DEFAULT_HAIKU_MODEL":  model,
-	}
 }
 
 // codexPreLaunch creates an isolated Codex home with a Bifrost Responses provider.
@@ -582,6 +567,12 @@ func readNativeJSON(path string) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
+	return parseNativeJSON(path, body)
+}
+
+// parseNativeJSON parses the JSONC contents of a settings file.
+func parseNativeJSON(path string, body []byte) (map[string]any, error) {
+	settings := map[string]any{}
 	normalized := normalizeJSONC(body)
 	if len(bytes.TrimSpace(normalized)) == 0 {
 		return settings, nil
