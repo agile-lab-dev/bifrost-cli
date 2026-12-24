@@ -25,6 +25,7 @@ Bifrost CLI (`github.com/maximhq/bifrost/cli`, binary `bifrost`): an interactive
 | `installer` | npm install of harnesses |
 | `mcp` | Best-effort registration of the gateway MCP server |
 | `update` | Version check and checksum-verified self-update |
+| `testenv` | Test-only: temporary home, caller variables cleared |
 
 ## Dependencies (internal imports only, "A -> B" = A imports B)
 
@@ -46,7 +47,7 @@ sessionauth -> browserauth, config, secrets
 update      -> config
 ```
 
-`apis`, `config`, `secrets`, `operations`, `output`, `ui/logo` import no internal package.
+`apis`, `config`, `secrets`, `operations`, `output`, `ui/logo`, `testenv` import no internal package.
 
 ## Main flows
 

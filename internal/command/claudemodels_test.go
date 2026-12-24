@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/maximhq/bifrost/cli/internal/config"
+	"github.com/maximhq/bifrost/cli/internal/testenv"
 )
 
 func runOK(t *testing.T, runner *Runner, args ...string) {
@@ -92,7 +93,7 @@ func TestSetModelWithUnreachableGateway(t *testing.T) {
 func claudeFixture(t *testing.T, original string) (*Runner, string, func() map[string]any) {
 	t.Helper()
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 	t.Setenv("BIFROST_MODEL", "")
 	path := filepath.Join(home, ".claude", "settings.json")
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {

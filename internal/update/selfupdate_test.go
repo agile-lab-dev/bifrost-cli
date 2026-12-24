@@ -5,15 +5,13 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
+
+	"github.com/maximhq/bifrost/cli/internal/testenv"
 )
 
 func setTestHome(t *testing.T, home string) {
 	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Setenv("USERPROFILE", home)
-		return
-	}
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 }
 
 func TestResolveManagedBinaryTargetFallsBackToCLIInstallLocation(t *testing.T) {

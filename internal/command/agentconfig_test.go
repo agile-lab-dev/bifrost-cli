@@ -13,6 +13,7 @@ import (
 
 	"github.com/maximhq/bifrost/cli/internal/config"
 	"github.com/maximhq/bifrost/cli/internal/harness"
+	"github.com/maximhq/bifrost/cli/internal/testenv"
 )
 
 // erroringWriter fails every write, simulating a broken output pipe.
@@ -316,7 +317,7 @@ func TestUseContextWriteFailureReturnsError(t *testing.T) {
 // pre-attempt snapshot itself reads is not controllable from outside.)
 func TestReconfigureFailurePreservesReceiptAndDoesNotRevertToOriginal(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 	settingsPath := filepath.Join(home, ".claude", "settings.json")
 	if err := os.MkdirAll(filepath.Dir(settingsPath), 0o700); err != nil {
 		t.Fatal(err)
@@ -619,7 +620,7 @@ func TestUnconfigureHarnessUsageWriteFailureReturnsError(t *testing.T) {
 // even though the configuration itself succeeded.
 func TestConfigureHarnessSuccessMessageWriteFailureReturnsError(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 	runner, _, secretStore := newTestRunner(t, testRoundTripFunc(func(request *http.Request) (*http.Response, error) {
 		t.Fatalf("configure unexpectedly called %s", request.URL)
 		return nil, nil
@@ -635,7 +636,7 @@ func TestConfigureHarnessSuccessMessageWriteFailureReturnsError(t *testing.T) {
 // configure case for the restore confirmation message.
 func TestUnconfigureHarnessSuccessMessageWriteFailureReturnsError(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 	settingsPath := filepath.Join(home, ".claude", "settings.json")
 	if err := os.MkdirAll(filepath.Dir(settingsPath), 0o700); err != nil {
 		t.Fatal(err)
@@ -738,7 +739,7 @@ func TestConfigureAllHarnessesRoundTrip(t *testing.T) {
 	for _, agent := range []string{"claude", "codex", "opencode", "gemini", "pi", "anti-gravity", "AGUI"} {
 		t.Run(agent, func(t *testing.T) {
 			home := t.TempDir()
-			t.Setenv("HOME", home)
+			testenv.SetHome(t, home)
 			t.Setenv("CODEX_HOME", filepath.Join(home, "custom-codex"))
 			t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "xdg"))
 			runner, _, _ := newTestRunner(t, testRoundTripFunc(func(req *http.Request) (*http.Response, error) {
@@ -789,7 +790,7 @@ func TestUnconfigureAntigravityAfterShellOrZDOTDIRChange(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			home := t.TempDir()
 			zdotdir := filepath.Join(home, "zsh")
-			t.Setenv("HOME", home)
+			testenv.SetHome(t, home)
 			t.Setenv("SHELL", "/bin/zsh")
 			t.Setenv("ZDOTDIR", zdotdir)
 			t.Setenv("BIFROST_VIRTUAL_KEY", "sk-bf-shell-change")
@@ -824,7 +825,7 @@ func TestUnconfigureAntigravityAfterShellOrZDOTDIRChange(t *testing.T) {
 
 func TestRecordedAntigravityPathsRejectUnexpectedFiles(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 	settings := filepath.Join(home, ".gemini", "antigravity-cli", "settings.json")
 	for name, recorded := range map[string][]string{
 		"bashrc outside home": {settings, filepath.Join(home, "other", ".bashrc")},
@@ -850,7 +851,7 @@ func TestRecordedAntigravityPathsRejectUnexpectedFiles(t *testing.T) {
 
 func TestConfigureGeminiRollsBackWhenEnvWriteFails(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 	t.Setenv("BIFROST_VIRTUAL_KEY", "sk-bf-rollback")
 	paths, err := nativeConfigPaths("gemini")
 	if err != nil {
@@ -916,7 +917,7 @@ func TestLegacyCodexReceiptRetainsRestoreManifest(t *testing.T) {
 func TestConfigureExistingJSONAgentsRestoresOriginalBytes(t *testing.T) {
 	for _, agent := range []string{"opencode", "gemini"} {
 		t.Run(agent, func(t *testing.T) {
-			t.Setenv("HOME", t.TempDir())
+			testenv.SetHome(t, t.TempDir())
 			t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 			t.Setenv("OPENCODE_CONFIG", "")
 			t.Setenv("BIFROST_VIRTUAL_KEY", "selected-virtual-key")
@@ -965,7 +966,7 @@ func TestProjectConfigureRoundTrip(t *testing.T) {
 	for _, agent := range []string{"claude", "codex", "opencode", "pi"} {
 		t.Run(agent, func(t *testing.T) {
 			home := t.TempDir()
-			t.Setenv("HOME", home)
+			testenv.SetHome(t, home)
 			t.Setenv("CODEX_HOME", filepath.Join(home, "codex"))
 			t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "xdg"))
 			t.Setenv("PI_CODING_AGENT_DIR", filepath.Join(home, "pi"))
@@ -1003,7 +1004,7 @@ func TestProjectConfigureRoundTrip(t *testing.T) {
 // TestUnsupportedProjectConfigureDoesNotWrite prevents silently unattributed native sessions.
 func TestUnsupportedProjectConfigureDoesNotWrite(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 	t.Setenv("BIFROST_VIRTUAL_KEY", "sk-bf-test")
 	runner, _, _ := newTestRunner(t, nil)
 	for _, agent := range []string{"gemini", "antigravity"} {

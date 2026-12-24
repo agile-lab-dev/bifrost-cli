@@ -9,6 +9,7 @@ import (
 
 	"github.com/bytedance/sonic"
 	"github.com/maximhq/bifrost/cli/internal/config"
+	"github.com/maximhq/bifrost/cli/internal/testenv"
 )
 
 func TestClaudePreLaunchPinsSelectedModelAcrossClaudeTiers(t *testing.T) {
@@ -62,7 +63,7 @@ func unsetEnvForTest(t *testing.T, key string) {
 
 func TestClaudeWriteNativeConfigPinsTierDefaults(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 
 	settingsDir := filepath.Join(home, ".claude")
 	if err := os.MkdirAll(settingsDir, 0o755); err != nil {
@@ -309,7 +310,7 @@ func TestOpencodeTUIConfigPathPrefersXDG(t *testing.T) {
 
 func TestCodexWriteNativeConfigMergesAuthAndTOML(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 
 	dir := filepath.Join(home, ".codex")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -390,7 +391,7 @@ trust_level = "trusted"
 
 func TestCodexWriteNativeConfigCreatesFilesWhenMissing(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 
 	if err := codexWriteNativeConfig("http://localhost:8080/openai/v1", "sk-bf-fresh", ""); err != nil {
 		t.Fatalf("codexWriteNativeConfig() error = %v", err)
@@ -430,7 +431,7 @@ func TestCodexWriteNativeConfigCreatesFilesWhenMissing(t *testing.T) {
 
 func TestCodexWriteNativeConfigSkipsAuthForDummyKey(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 
 	if err := codexWriteNativeConfig("http://localhost:8080/openai/v1", "dummy-key", ""); err != nil {
 		t.Fatalf("codexWriteNativeConfig() error = %v", err)
@@ -455,7 +456,7 @@ func TestCodexWriteNativeConfigSkipsAuthForDummyKey(t *testing.T) {
 
 func TestCodexPreLaunchUsesTemporaryHome(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 	t.Setenv("CODEX_HOME", "")
 
 	environment, cleanup, err := codexPreLaunch("http://localhost:8080/openai", "sk-bf-test", "gpt-test")
@@ -489,7 +490,7 @@ func TestCodexPreLaunchUsesTemporaryHome(t *testing.T) {
 
 func TestCodexPreLaunchPreservesUserPreferences(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 	t.Setenv("CODEX_HOME", "")
 	userHome := filepath.Join(home, ".codex")
 	if err := os.MkdirAll(userHome, 0o700); err != nil {
@@ -695,7 +696,7 @@ func TestCodexConfigureReplacesNestedAuthentication(t *testing.T) {
 func TestNativeJSONConfigPreservesUserSettings(t *testing.T) {
 	for _, agentID := range []string{"opencode", "gemini"} {
 		t.Run(agentID, func(t *testing.T) {
-			t.Setenv("HOME", t.TempDir())
+			testenv.SetHome(t, t.TempDir())
 			t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 			t.Setenv("OPENCODE_CONFIG", "")
 			paths, err := NativeConfigPaths(agentID)
@@ -742,7 +743,7 @@ func TestNativeJSONConfigPreservesUserSettings(t *testing.T) {
 }
 
 func TestClaudeConfigureRejectsNullSettings(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	paths, err := NativeConfigPaths("claude")
 	if err != nil {
 		t.Fatal(err)
