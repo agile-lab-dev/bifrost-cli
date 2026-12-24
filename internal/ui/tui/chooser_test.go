@@ -495,7 +495,7 @@ func TestChooserSummaryMasksVirtualKeyAfterSave(t *testing.T) {
 // TestChooserAuthSummaryReflectsEditedBaseURL verifies the "Auth" summary
 // line stops showing "Enterprise SSO" once the Base URL is edited away from
 // the trusted profile URL, since the actual launch (launchAgentToken in
-// cli/internal/app) withholds the SSO token in that case — the display must
+// internal/app) withholds the SSO token in that case — the display must
 // not claim SSO will be used when it won't.
 func TestChooserAuthSummaryReflectsEditedBaseURL(t *testing.T) {
 	m := newChooserModel(ChooserConfig{

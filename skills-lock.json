@@ -1,0 +1,86 @@
+{
+  "skills": {
+    "lab-architecture-decision-records": {
+      "commit": "6ffe54b72b29571ea6c6a464750c43145954c8ad",
+      "computedHash": "3a6b41aba1775648bf756e6f671f4ff56c5bad205135e01b49e7a7fe649a05ea",
+      "installMode": "copy",
+      "skillPath": "assets/skills/lab-architecture-decision-records/SKILL.md",
+      "source": "git@gitlab.com:AgileFactory/developers/agentic-coding-hub.git",
+      "sourceType": "git",
+      "sourceUrl": "git@gitlab.com:AgileFactory/developers/agentic-coding-hub.git"
+    },
+    "lab-code-review": {
+      "commit": "6ffe54b72b29571ea6c6a464750c43145954c8ad",
+      "computedHash": "7e86ef7cf08fd623ec7e929f8b5391d8a17ca6de19596b6dc536ccb2a97b78ee",
+      "installMode": "copy",
+      "skillPath": "assets/skills/lab-code-review/SKILL.md",
+      "source": "git@gitlab.com:AgileFactory/developers/agentic-coding-hub.git",
+      "sourceType": "git",
+      "sourceUrl": "git@gitlab.com:AgileFactory/developers/agentic-coding-hub.git"
+    },
+    "lab-complete-a-task": {
+      "commit": "6ffe54b72b29571ea6c6a464750c43145954c8ad",
+      "computedHash": "aa604b89da95d03b036783275222b9ee4806f08a388634fd2ca82016e33acfcd",
+      "installMode": "copy",
+      "skillPath": "assets/skills/lab-complete-a-task/SKILL.md",
+      "source": "git@gitlab.com:AgileFactory/developers/agentic-coding-hub.git",
+      "sourceType": "git",
+      "sourceUrl": "git@gitlab.com:AgileFactory/developers/agentic-coding-hub.git"
+    },
+    "lab-diagnose-bug": {
+      "commit": "6ffe54b72b29571ea6c6a464750c43145954c8ad",
+      "computedHash": "91cb5c4ef4759838943d00b05f43a09832f68829527103035c73bba414834c85",
+      "installMode": "copy",
+      "skillPath": "assets/skills/lab-diagnose-bug/SKILL.md",
+      "source": "git@gitlab.com:AgileFactory/developers/agentic-coding-hub.git",
+      "sourceType": "git",
+      "sourceUrl": "git@gitlab.com:AgileFactory/developers/agentic-coding-hub.git"
+    },
+    "lab-implement-change": {
+      "commit": "6ffe54b72b29571ea6c6a464750c43145954c8ad",
+      "computedHash": "0bbc09064188ddfa51c81493a66f3d8a6ad66bc2708d0e9bcd2806709e0d487d",
+      "installMode": "copy",
+      "skillPath": "assets/skills/lab-implement-change/SKILL.md",
+      "source": "git@gitlab.com:AgileFactory/developers/agentic-coding-hub.git",
+      "sourceType": "git",
+      "sourceUrl": "git@gitlab.com:AgileFactory/developers/agentic-coding-hub.git"
+    },
+    "lab-knowledge-base": {
+      "commit": "6ffe54b72b29571ea6c6a464750c43145954c8ad",
+      "computedHash": "25e53437c60694f1150f51bf668c561ac66051d9509eb2f4b980c147dc6a3500",
+      "installMode": "copy",
+      "skillPath": "assets/skills/lab-knowledge-base/SKILL.md",
+      "source": "git@gitlab.com:AgileFactory/developers/agentic-coding-hub.git",
+      "sourceType": "git",
+      "sourceUrl": "git@gitlab.com:AgileFactory/developers/agentic-coding-hub.git"
+    },
+    "lab-plan-change": {
+      "commit": "6ffe54b72b29571ea6c6a464750c43145954c8ad",
+      "computedHash": "69f53b16ffdd546c411135d5686f838f47e894ca863f184bcae075eb813c02de",
+      "installMode": "copy",
+      "skillPath": "assets/skills/lab-plan-change/SKILL.md",
+      "source": "git@gitlab.com:AgileFactory/developers/agentic-coding-hub.git",
+      "sourceType": "git",
+      "sourceUrl": "git@gitlab.com:AgileFactory/developers/agentic-coding-hub.git"
+    },
+    "quick-review": {
+      "commit": "6ffe54b72b29571ea6c6a464750c43145954c8ad",
+      "computedHash": "bb2309e08b697346fc87fa88ee64fcaf1ad34aff22c9b2b1d42fc444a186ee71",
+      "installMode": "copy",
+      "skillPath": "assets/skills/quick-review/SKILL.md",
+      "source": "git@gitlab.com:AgileFactory/developers/agentic-coding-hub.git",
+      "sourceType": "git",
+      "sourceUrl": "git@gitlab.com:AgileFactory/developers/agentic-coding-hub.git"
+    },
+    "simplify": {
+      "commit": "6ffe54b72b29571ea6c6a464750c43145954c8ad",
+      "computedHash": "6c3eaf6469931160b30d2df0b42865734783d897eb9304bebbbf3dd2f02d382b",
+      "installMode": "copy",
+      "skillPath": "assets/skills/simplify/SKILL.md",
+      "source": "git@gitlab.com:AgileFactory/developers/agentic-coding-hub.git",
+      "sourceType": "git",
+      "sourceUrl": "git@gitlab.com:AgileFactory/developers/agentic-coding-hub.git"
+    }
+  },
+  "version": 2
+}

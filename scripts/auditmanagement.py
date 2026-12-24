@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Check management route coverage against local OSS and Enterprise sources.
 
-Usage: python3 cli/scripts/auditmanagement.py --oss-root .. --enterprise-root ../bifrost-enterprise
+Usage: uv run scripts/auditmanagement.py --oss-root ../bifrost --enterprise-root ../bifrost-enterprise
+Run scripts/fetch-openapi.sh first.
 The scanner handles direct router methods, Handle/register helpers, deprecated
 aliases and the table-driven entity access-profile routes. It does not import
 or build either server, and never contacts a running gateway.
@@ -35,7 +36,7 @@ def normalize(path):
 
 def catalog_routes(root):
     result = set()
-    for path in [root / "docs/openapi/openapi.json", root / "cli/internal/operations/management.json"]:
+    for path in [root / "internal/operations/openapi.json", root / "internal/operations/management.json"]:
         for route, item in json.loads(path.read_text(encoding="utf-8"))["paths"].items():
             result.update((m.upper(), normalize(route)) for m in item if m in METHODS)
     return result
@@ -69,9 +70,9 @@ def registered_routes(root):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--oss-root", type=Path, default=Path(__file__).resolve().parents[2])
+    parser.add_argument("--oss-root", type=Path, required=True)
     parser.add_argument("--enterprise-root", type=Path, required=True)
-    parser.add_argument("--catalog-root", type=Path, default=Path(__file__).resolve().parents[2])
+    parser.add_argument("--catalog-root", type=Path, default=Path(__file__).resolve().parents[1])
     args = parser.parse_args()
     catalog = catalog_routes(args.catalog_root)
     missing = []
