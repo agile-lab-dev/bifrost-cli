@@ -111,7 +111,7 @@ func (r *Runner) resolveEnvironment(options globalOptions, requirements credenti
 		api.HTTPClient = r.HTTPClient
 	}
 	api.UserAgent = "bifrost-cli/" + r.Build.Version
-	browserClient := &browserauth.Client{BaseURL: baseURL, HTTPClient: api.HTTPClient, UserAgent: api.UserAgent, Version: r.Build.Version}
+	browserClient := &browserauth.Client{BaseURL: baseURL, HTTPClient: api.HTTPClient, UserAgent: api.UserAgent, Version: r.Build.Version, OpenBrowser: r.OpenBrowser}
 	if profile != nil {
 		refresher := sessionauth.Refresher{
 			Store: r.Secrets, ProfileID: profileID, StatePath: statePath, Client: browserClient,

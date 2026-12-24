@@ -89,6 +89,8 @@ type Runner struct {
 	// lookupConfigHarness resolves the agent configure writes; nil means
 	// harness.Get, and tests wrap its writer.
 	lookupConfigHarness func(string) (harness.Harness, bool)
+	// OpenBrowser overrides the platform browser launcher; tests replace it.
+	OpenBrowser func(string) error
 }
 
 // New creates a command runner backed by the system keyring.

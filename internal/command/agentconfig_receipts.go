@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/maximhq/bifrost/cli/internal/config"
@@ -30,6 +31,7 @@ type configReceipt struct {
 }
 
 // configSnapshot records the original and configured state of one exact file.
+// For vscode it describes the Bifrost entry instead: restore it only with restoreVSCode.
 // If LinkTarget is set, Path was a symlink rather than a regular file: only
 // the link target is captured (Original/Mode/ConfiguredSHA256 don't apply),
 // and restoration recreates the symlink instead of writing byte content.
@@ -40,6 +42,35 @@ type configSnapshot struct {
 	Original         []byte `json:"original,omitempty"`
 	ConfiguredSHA256 string `json:"configured_sha256,omitempty"`
 	LinkTarget       string `json:"link_target,omitempty"`
+}
+
+// otherReceipts returns the other contexts' receipts for agent that cover configPath.
+func otherReceipts(receiptPath, agentID, configPath string) ([]*configReceipt, error) {
+	dir := filepath.Dir(receiptPath)
+	entries, err := os.ReadDir(dir)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	var others []*configReceipt
+	for _, entry := range entries {
+		path := filepath.Join(dir, entry.Name())
+		if path == receiptPath || !strings.HasSuffix(path, "-"+agentID+".json") {
+			continue
+		}
+		other, err := loadConfigReceipt(path)
+		if err != nil {
+			return nil, err
+		}
+		if other != nil && len(other.Files) > 0 && other.Files[0].Path == configPath {
+			others = append(others, other)
+		}
+	}
+	return others, nil
+}
+
+// manifestMismatchError refuses to reconfigure over a receipt for other files.
+func manifestMismatchError(label, contextID, agentID string) error {
+	return fmt.Errorf("configuration receipt for %s in context %q does not match the current file manifest; discard it with 'bifrost unconfigure %s --force' before reconfiguring", label, contextID, agentID)
 }
 
 // originalContent returns a snapshot's pre-Bifrost bytes. A symlink snapshot
@@ -106,9 +137,15 @@ func (r *Runner) agentReceiptPath(env *environment, agentID string) string {
 	return filepath.Join(filepath.Dir(env.StatePath), "receipts", env.ProfileID+"-"+agentID+".json")
 }
 
+// newConfigReceipt returns a receipt that records no files yet.
+func newConfigReceipt(contextID, agentID string) *configReceipt {
+	return &configReceipt{Version: 1, ContextID: contextID, Agent: agentID, CreatedAt: time.Now().UTC()}
+}
+
 // snapshotConfigFiles captures original files before any configuration mutation.
 func snapshotConfigFiles(contextID, agentID string, paths []string) (*configReceipt, error) {
-	receipt := &configReceipt{Version: 1, ContextID: contextID, Agent: agentID, CreatedAt: time.Now().UTC(), Pending: true}
+	receipt := newConfigReceipt(contextID, agentID)
+	receipt.Pending = true
 	for _, path := range paths {
 		snapshot := configSnapshot{Path: path, Mode: 0o600}
 		// Check for a symlink first (Lstat, not Stat) so a symlink-backed

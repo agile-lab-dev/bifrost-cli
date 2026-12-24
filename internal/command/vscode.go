@@ -1,0 +1,273 @@
+package command
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"slices"
+	"strconv"
+	"strings"
+	"unicode"
+
+	"github.com/maximhq/bifrost/cli/internal/apis"
+	"github.com/maximhq/bifrost/cli/internal/client"
+	"github.com/maximhq/bifrost/cli/internal/config"
+	"github.com/maximhq/bifrost/cli/internal/harness"
+)
+
+// vscodeAgent is configurable but not a harness: it gets no launcher row.
+const vscodeAgent = "vscode"
+
+// vscodeKeySteps is the manual step: only VS Code can write its secret storage.
+const vscodeKeySteps = "Set the API key in VS Code: run 'Chat: Manage Language Models', open the Bifrost provider menu, choose 'Update API Key' and paste a virtual key.\n"
+
+// configureVSCode writes the Bifrost provider into VS Code's model list.
+func (r *Runner) configureVSCode(ctx context.Context, env *environment, args []string) error {
+	options, err := r.parseVSCodeFlags(args)
+	if err != nil {
+		return err
+	}
+	paths, err := nativeConfigPaths(vscodeAgent)
+	if err != nil {
+		return err
+	}
+	receiptPath := r.agentReceiptPath(env, vscodeAgent)
+	if err := refuseOtherVSCodeContext(env.State, receiptPath, paths[0]); err != nil {
+		return err
+	}
+	receipt, err := loadConfigReceipt(receiptPath)
+	if err != nil {
+		return err
+	}
+	if receipt != nil && !receiptMatchesManifest(receipt, env.ProfileID, vscodeAgent, paths) {
+		return manifestMismatchError(vscodeAgent, env.ProfileID, vscodeAgent)
+	}
+	models, skipped, err := listVSCodeModels(ctx, env, options.only)
+	if err != nil {
+		return err
+	}
+	// Read after the request, so that edits made meanwhile are kept.
+	file, err := harness.ReadVSCodeFile(paths[0])
+	if err != nil {
+		return err
+	}
+	current := file.Entry()
+	if receipt != nil && !options.force {
+		if err := verifyVSCodeEntry(receipt, current); err != nil {
+			return err
+		}
+	}
+	entry, newSecret, err := harness.NewVSCodeEntry(current, models)
+	if err != nil {
+		return err
+	}
+	digest, err := harness.VSCodeEntryDigest(entry)
+	if err != nil {
+		return err
+	}
+	first := receipt == nil
+	if first {
+		receipt = newConfigReceipt(env.ProfileID, vscodeAgent)
+		receipt.Files = []configSnapshot{{Path: paths[0], Existed: current != nil, Original: current}}
+	}
+	receipt.Files[0].ConfiguredSHA256 = digest
+	if err := writeVSCodeEntry(file, entry, receipt, receiptPath, first); err != nil {
+		return err
+	}
+
+	return r.reportVSCode(env, options, vscodeResult{
+		entry: entry, previous: current, newSecret: newSecret, models: len(models), skipped: skipped,
+	})
+}
+
+// vscodeOptions are the flags of `bifrost configure vscode`.
+type vscodeOptions struct {
+	only             repeatedValue
+	force, noBrowser bool
+}
+
+// parseVSCodeFlags parses the flags that follow `configure vscode`.
+func (r *Runner) parseVSCodeFlags(args []string) (vscodeOptions, error) {
+	var options vscodeOptions
+	fs := flag.NewFlagSet("bifrost configure "+vscodeAgent, flag.ContinueOnError)
+	fs.SetOutput(r.ErrOut)
+	fs.Var(&options.only, "model", "model ID to offer; repeatable (default: every chat model)")
+	fs.BoolVar(&options.force, "force", false, "replace a Bifrost entry changed since the last configuration")
+	fs.BoolVar(&options.noBrowser, "no-browser", false, "print the virtual keys URL without opening a browser")
+	if err := fs.Parse(args); err != nil {
+		return options, err
+	}
+	if fs.NArg() != 0 {
+		return options, fmt.Errorf("unexpected configure arguments: %s", strings.Join(fs.Args(), " "))
+	}
+	return options, nil
+}
+
+// writeVSCodeEntry writes entry and its receipt. The receipt must hold the
+// original before the file first changes. A rerun keeps that original and
+// records the new entry only once it is written.
+func writeVSCodeEntry(file *harness.VSCodeFile, entry json.RawMessage, receipt *configReceipt, receiptPath string, first bool) error {
+	if first {
+		if err := saveConfigReceipt(receiptPath, receipt); err != nil {
+			return err
+		}
+	}
+	if err := file.Write(entry); err != nil {
+		if first {
+			return errors.Join(err, os.Remove(receiptPath))
+		}
+		return err
+	}
+	if !first {
+		if err := saveConfigReceipt(receiptPath, receipt); err != nil {
+			return fmt.Errorf("configuration was written but its restoration receipt could not be finalized: %w", err)
+		}
+	}
+	return nil
+}
+
+// vscodeResult is what one configure attempt changed.
+type vscodeResult struct {
+	entry, previous json.RawMessage
+	newSecret       bool
+	models          int
+	skipped         []string
+}
+
+// reportVSCode prints the outcome and, for a new key reference, opens the
+// virtual keys page.
+func (r *Runner) reportVSCode(env *environment, options vscodeOptions, result vscodeResult) error {
+	var message strings.Builder
+	fmt.Fprintf(&message, "Configured VS Code for context %q with %d models. Restore it with 'bifrost unconfigure %s'.\n", env.ProfileID, result.models, vscodeAgent)
+	if len(options.only) == 0 && len(result.skipped) > 0 {
+		fmt.Fprintf(&message, "Skipped, not chat models with token limits: %s\n", strings.Join(result.skipped, ", "))
+	}
+	moved := harness.VSCodeNewOrigins(result.entry, result.previous)
+	if !result.newSecret && len(moved) > 0 {
+		fmt.Fprintf(&message, "Warning: the Bifrost provider pointed at %s, and its stored key belongs there.\n", strings.Join(moved, ", "))
+	}
+	var keyPage string
+	if result.newSecret || len(moved) > 0 {
+		message.WriteString(vscodeKeySteps)
+		if env.VirtualKey == "" {
+			var err error
+			if keyPage, err = apis.BuildEndpoint(env.Client.BaseURL, "/workspace/governance/virtual-keys"); err != nil {
+				return err
+			}
+			fmt.Fprintf(&message, "Copy a virtual key from %s\n", keyPage)
+		}
+	}
+	if _, err := io.WriteString(r.Out, message.String()); err != nil {
+		return err
+	}
+	if result.newSecret && keyPage != "" && !options.noBrowser {
+		_ = env.BrowserAuth.Open(keyPage) // the URL is already printed
+	}
+	return nil
+}
+
+// listVSCodeModels returns the gateway's chat models that VS Code can use and
+// the IDs it leaves out. A non-empty only restricts the models to those IDs.
+func listVSCodeModels(ctx context.Context, env *environment, only []string) ([]harness.VSCodeModel, []string, error) {
+	response, err := env.Client.Do(ctx, client.Request{Path: "/v1/models", Auth: client.AuthInference})
+	if err != nil {
+		return nil, nil, fmt.Errorf("list models: %w", err)
+	}
+	listed, err := apis.ParseModelEntries(response.Body)
+	if err != nil {
+		return nil, nil, err
+	}
+	url, err := apis.BuildEndpoint(env.Client.BaseURL, "/openai/v1/chat/completions")
+	if err != nil {
+		return nil, nil, err
+	}
+	var models []harness.VSCodeModel
+	var skipped []string
+	for _, model := range listed {
+		switch {
+		// VS Code requires both limits. Embedding models have no output limit.
+		case !model.SupportsChat() || model.MaxInputTokens <= 0 || model.MaxOutputTokens <= 0:
+			skipped = append(skipped, printable(model.ID))
+		case len(only) == 0 || slices.Contains(only, model.ID):
+			models = append(models, harness.VSCodeModel{
+				ID: model.ID, Name: model.ID, URL: url, ToolCalling: true, Vision: true,
+				MaxInputTokens: model.MaxInputTokens, MaxOutputTokens: model.MaxOutputTokens,
+			})
+		}
+	}
+	for _, id := range only {
+		if !slices.ContainsFunc(models, func(model harness.VSCodeModel) bool { return model.ID == id }) {
+			return nil, nil, fmt.Errorf("model %q is not a chat model with token limits listed by the gateway", id)
+		}
+	}
+	if len(models) == 0 {
+		return nil, nil, errors.New("the gateway lists no chat models with token limits")
+	}
+	return models, skipped, nil
+}
+
+// printable quotes a gateway string that would otherwise control the terminal.
+func printable(value string) string {
+	if strings.ContainsFunc(value, func(r rune) bool { return !unicode.IsPrint(r) }) {
+		return strconv.Quote(value)
+	}
+	return value
+}
+
+// refuseOtherVSCodeContext protects the one VS Code file that all contexts share.
+func refuseOtherVSCodeContext(state *config.State, receiptPath, configPath string) error {
+	others, err := otherReceipts(receiptPath, vscodeAgent, configPath)
+	if err != nil || len(others) == 0 {
+		return err
+	}
+	// An ad hoc --base-url run has no stored context to select or recreate.
+	id := others[0].ContextID
+	if id == "default" && state.ProfileByID(id) == nil {
+		return fmt.Errorf("VS Code is already configured through --base-url; run 'bifrost --base-url <url> unconfigure %s' first", vscodeAgent)
+	}
+	return fmt.Errorf("context %[1]q already configured VS Code; run 'bifrost --context %[1]s unconfigure %[2]s' first. If that context was deleted, recreate it with 'bifrost context add %[1]s --base-url <url>'", id, vscodeAgent)
+}
+
+// verifyVSCodeEntry refuses to overwrite a Bifrost entry changed since configure.
+func verifyVSCodeEntry(receipt *configReceipt, current json.RawMessage) error {
+	digest, err := harness.VSCodeEntryDigest(current)
+	if err != nil {
+		return err
+	}
+	if digest != receipt.Files[0].ConfiguredSHA256 {
+		return fmt.Errorf("the Bifrost entry in %s changed after Bifrost configured it; rerun with --force to overwrite", receipt.Files[0].Path)
+	}
+	return nil
+}
+
+// restoreVSCode puts back the original Bifrost entry and leaves every other
+// provider alone, because VS Code rewrites this file itself. It returns a
+// warning when the current key would now go to another gateway.
+func restoreVSCode(receipt *configReceipt, force bool) (warning string, err error) {
+	snapshot := receipt.Files[0]
+	file, err := harness.ReadVSCodeFile(snapshot.Path)
+	if err != nil {
+		return "", err
+	}
+	current := file.Entry()
+	if !force {
+		if err := verifyVSCodeEntry(receipt, current); err != nil {
+			return "", err
+		}
+	}
+	var entry json.RawMessage
+	if snapshot.Existed {
+		if entry, err = harness.RestoredVSCodeEntry(snapshot.Original, current); err != nil {
+			return "", err
+		}
+	}
+	moved := harness.VSCodeNewOrigins(current, entry)
+	if current != nil && len(moved) > 0 && harness.VSCodeAPIKey(current) != harness.VSCodeAPIKey(snapshot.Original) {
+		warning = fmt.Sprintf("Warning: the restored Bifrost provider points at %s, but holds the current key.\n%s", strings.Join(moved, ", "), vscodeKeySteps)
+	}
+	return warning, file.Write(entry)
+}

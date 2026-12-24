@@ -7,6 +7,7 @@ No personal configuration, keyring credentials, live gateway, or provider is use
 import json
 import os
 import shutil
+import sys
 from pathlib import Path
 import re
 import subprocess
@@ -27,10 +28,11 @@ def isolated_env(home):
            if not key.startswith("BIFROST_") and key not in {
                "HOME", "USERPROFILE", "CODEX_HOME", "XDG_CONFIG_HOME",
                "OPENCODE_CONFIG", "OPENCODE_CONFIG_CONTENT", "CLAUDE_CONFIG_DIR",
-               "PI_CODING_AGENT_DIR", "ZDOTDIR", "SHELL"}}
+               "PI_CODING_AGENT_DIR", "ZDOTDIR", "SHELL", "APPDATA"}}
     env.update(HOME=str(home), USERPROFILE=str(home), SHELL="/bin/bash",
                CODEX_HOME=str(home / "codex-home"),
                XDG_CONFIG_HOME=str(home / "xdg"),
+               APPDATA=str(home / "appdata"),
                BIFROST_STATE_PATH=str(home / "bifrost" / "state.json"),
                BIFROST_VIRTUAL_KEY=KEY,
                BIFROST_AGENT_TOKEN="sso-must-not-be-persisted",
@@ -48,6 +50,12 @@ def config_paths(home, agent, existing=False):
         "pi": [home / ".pi/agent/models.json", home / ".pi/agent/settings.json", home / ".pi/agent/auth.json"],
         "antigravity": [home / ".gemini/antigravity-cli/settings.json", home / ".bashrc"],
     }[agent]
+
+
+def vscode_config(home):
+    """Where VS Code keeps its model providers under the isolated home."""
+    base = {"darwin": "Library/Application Support", "win32": "appdata"}.get(sys.platform, "xdg")
+    return home / base / "Code/User/chatLanguageModels.json"
 
 
 class CLIProcessTests(unittest.TestCase):
@@ -238,6 +246,78 @@ class CLIProcessTests(unittest.TestCase):
                 self.assertIn("parse", result.stderr)
                 self.assertEqual(path.read_bytes(), original)
                 self.assertEqual(list((home / "bifrost/receipts").glob("*.json")), [])
+
+    def test_vscode_configure_and_restore_one_provider(self):
+        received = []
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                received.append((self.path, self.headers.get("Authorization"), self.headers.get("x-bf-vk")))
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(json.dumps({"data": [
+                    {"id": "provider/chat", "max_input_tokens": 100, "max_output_tokens": 10},
+                    {"id": "provider/embed", "max_input_tokens": 100}]}).encode())
+
+            def log_message(self, *args):
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            base = f"http://127.0.0.1:{server.server_port}"
+            with tempfile.TemporaryDirectory() as directory:
+                home = Path(directory)
+                env = isolated_env(home)
+                env["BIFROST_VIRTUAL_KEY"] = ""
+                path = vscode_config(home)
+                path.parent.mkdir(parents=True)
+                other = {"name": "Copilot", "vendor": "copilot", "settings": {"model": {"effort": "high"}}}
+                path.write_text("[\n // kept by VS Code\n " + json.dumps(other) + ",\n]\n")
+
+                # SSO alone lists the models, and only the key page is printed.
+                result = self.cli(env, "configure", "vscode", "--no-browser", base=base)
+                self.assertIn(base + "/workspace/governance/virtual-keys", result.stdout)
+                self.assertIn("Update API Key", result.stdout)
+                self.assertIn("provider/embed", result.stdout)
+                self.assertEqual(received[-1], ("/v1/models", "Bearer sso-must-not-be-persisted", None))
+                providers = json.loads(path.read_text())
+                self.assertEqual(providers[0], other)
+                bifrost = providers[1]
+                self.assertRegex(bifrost["apiKey"], r"^\$\{input:chat\.lm\.secret\.[0-9a-f]{8}\}$")
+                self.assertEqual([m["id"] for m in bifrost["models"]], ["provider/chat"])
+                self.assertEqual(bifrost["models"][0]["url"], base + "/openai/v1/chat/completions")
+
+                configured = path.read_bytes()
+                self.cli(env, "configure", "vscode", "--no-browser", base=base)
+                self.assertEqual(path.read_bytes(), configured, "a rerun must change nothing")
+
+                env["BIFROST_AGENT_TOKEN"], env["BIFROST_VIRTUAL_KEY"] = "", KEY
+                result = self.cli(env, "configure", "vscode", base=base)
+                self.assertEqual(received[-1], ("/v1/models", None, KEY))
+                self.assertNotIn("virtual-keys", result.stdout)
+
+                receipt = home / "bifrost/receipts/default-vscode.json"
+                for body in (path.read_text(), receipt.read_text()):
+                    for secret in (KEY, "sso-must-not-be-persisted", "management-must-not-be-persisted"):
+                        self.assertNotIn(secret, body)
+                if os.name != "nt":
+                    self.assertEqual(receipt.stat().st_mode & 0o777, 0o600)
+
+                bifrost["models"][0]["vision"] = False
+                path.write_text(json.dumps([other, bifrost]))
+                for args in (("unconfigure", "vscode"), ("configure", "vscode")):
+                    result = self.cli(env, *args, base=base, succeeds=False)
+                    self.assertIn("changed after Bifrost configured it", result.stderr)
+                self.cli(env, "unconfigure", "vscode", "--force", base=base)
+                self.assertEqual(json.loads(path.read_text()), [other])
+                self.assertFalse(receipt.exists())
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=5)
 
     @unittest.skipIf(os.name == "nt", "POSIX executable fixtures")
     def test_new_agent_aliases_launch_and_restore(self):

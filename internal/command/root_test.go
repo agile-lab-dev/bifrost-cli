@@ -101,6 +101,7 @@ func newTestRunner(t *testing.T, transport http.RoundTripper) (*Runner, *bytes.B
 		In: strings.NewReader(""), Out: outputBuffer, ErrOut: &bytes.Buffer{},
 		Build: BuildInfo{Version: "test", Commit: "abc"}, Secrets: secretStore,
 		HTTPClient: &http.Client{Transport: transport}, StatePath: statePath,
+		OpenBrowser: func(string) error { return nil },
 	}
 	return runner, outputBuffer, secretStore
 }

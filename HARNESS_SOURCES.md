@@ -43,6 +43,27 @@ environment, verified against `/genai/v1beta/models/provider/model:streamGenerat
 The same fixture observes background helper requests to native default models;
 Bifrost does not override the CLI's helper-model policy.
 
+## VS Code (Copilot Chat)
+
+Tested with VS Code 1.151.1. Checked December 24, 2026. A chat or agent-mode
+request against the generated file is not yet verified.
+
+- Model providers: https://code.visualstudio.com/docs/agent-customization/model-providers
+- Bifrost guide: https://docs.getbifrost.ai/cli-agents/github-copilot
+
+`Code/User/chatLanguageModels.json` is a JSONC array of providers, identified by
+`vendor` and `name`. Bifrost owns the `customendpoint` provider named `Bifrost`,
+with `apiType: chat-completions` and the full `/openai/v1/chat/completions` URL on
+each model. A model needs `id`, `name`, `url`, `toolCalling`, `vision`,
+`maxInputTokens` and `maxOutputTokens`.
+
+`apiKey` is a `${input:chat.lm.secret.<id>}` reference to VS Code's secret storage.
+VS Code does not prompt for a reference that has no secret: requests fail with
+`authentication is required`. The user sets the key with **Update API Key**, which
+replaces the reference, deletes the old secret and rewrites the file with a new key
+order. Per-model choices live under the provider's `settings`. VS Code watches the
+file, so no reload is needed.
+
 ## Regression checks
 
 `internal/harness/additionalagents_test.go` covers native file merging,

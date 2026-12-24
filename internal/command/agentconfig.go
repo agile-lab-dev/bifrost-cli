@@ -1,12 +1,12 @@
 package command
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
 	"maps"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -16,10 +16,15 @@ import (
 )
 
 // configureHarness explicitly writes reversible native configuration for an agent.
-func (r *Runner) configureHarness(env *environment, args []string) error {
+func (r *Runner) configureHarness(ctx context.Context, env *environment, args []string) error {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-		_, err := fmt.Fprint(r.Out, "Usage: bifrost configure <claude|codex|gemini|opencode|pi|antigravity> [--model MODEL] [--project-id ID|--project-name NAME] [--force]\n")
+		_, err := fmt.Fprint(r.Out, `Usage: bifrost configure <claude|codex|gemini|opencode|pi|antigravity> [--model MODEL] [--project-id ID|--project-name NAME] [--force]
+       bifrost configure vscode [--model MODEL]... [--no-browser] [--force]
+`)
 		return err
+	}
+	if args[0] == vscodeAgent {
+		return r.configureVSCode(ctx, env, args[1:])
 	}
 	lookup := r.lookupConfigHarness
 	if lookup == nil {
@@ -129,7 +134,7 @@ func prepareConfigReceipt(receipt *configReceipt, receiptPath, profileID string,
 		return receipt, saveConfigReceipt(receiptPath, receipt)
 	}
 	if !receiptMatchesManifest(receipt, profileID, agent.ID, paths) {
-		return nil, fmt.Errorf("configuration receipt for %s in context %q does not match the current file manifest; discard it with 'bifrost unconfigure %s --force' before reconfiguring", agent.Label, profileID, agent.ID)
+		return nil, manifestMismatchError(agent.Label, profileID, agent.ID)
 	}
 	if receipt.Pending && !force {
 		return nil, fmt.Errorf("a previous configuration attempt for %s did not complete; rerun with --force to continue, or 'bifrost unconfigure %s --force' to discard it", agent.Label, agent.ID)
@@ -190,24 +195,11 @@ func finalizeConfigReceipt(receipt *configReceipt, receiptPath string) error {
 // releaseClaudeModels reverts, in the shared settings file, the role models
 // that other contexts' configure receipts own, recording them in receipt.
 func releaseClaudeModels(receiptPath, settingsPath string, receipt *configReceipt, managed map[string]string) error {
-	matches, err := os.ReadDir(filepath.Dir(receiptPath))
+	others, err := otherReceipts(receiptPath, "claude", settingsPath)
 	if err != nil {
 		return err
 	}
-	var others []*configReceipt
-	for _, entry := range matches {
-		path := filepath.Join(filepath.Dir(receiptPath), entry.Name())
-		if path == receiptPath || !strings.HasSuffix(path, "-claude.json") {
-			continue
-		}
-		other, err := loadConfigReceipt(path)
-		if err != nil {
-			return err
-		}
-		if other != nil && !other.Pending && len(other.Files) > 0 && other.Files[0].Path == settingsPath {
-			others = append(others, other)
-		}
-	}
+	others = slices.DeleteFunc(others, func(other *configReceipt) bool { return other.Pending })
 	slices.SortFunc(others, func(a, b *configReceipt) int { return b.CreatedAt.Compare(a.CreatedAt) })
 	released := map[string]any{}
 	for _, other := range others {
@@ -237,14 +229,14 @@ func releaseClaudeModels(receiptPath, settingsPath string, receipt *configReceip
 // unconfigureHarness restores the exact files captured before explicit configuration.
 func (r *Runner) unconfigureHarness(env *environment, args []string) error {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-		_, err := fmt.Fprint(r.Out, "Usage: bifrost unconfigure <claude|codex|gemini|opencode|pi|antigravity> [--force]\n")
+		_, err := fmt.Fprint(r.Out, "Usage: bifrost unconfigure <claude|codex|gemini|opencode|pi|antigravity|vscode> [--force]\n")
 		return err
 	}
 	agentID := args[0]
 	if agent, ok := harness.Get(agentID); ok {
 		agentID = agent.ID
 	}
-	if agent, ok := harness.Get(agentID); !ok || agent.WriteNativeConfig == nil {
+	if agent, ok := harness.Get(agentID); agentID != vscodeAgent && (!ok || agent.WriteNativeConfig == nil) {
 		return fmt.Errorf("agent %q does not support persistent Bifrost configuration", agentID)
 	}
 	fs := flag.NewFlagSet("bifrost unconfigure "+agentID, flag.ContinueOnError)
@@ -291,21 +283,31 @@ func (r *Runner) unconfigureHarness(env *environment, args []string) error {
 		_, err = fmt.Fprintf(r.Out, "Discarded stale %s configuration receipt without restoring files.\n", agentID)
 		return err
 	}
+	// A vscode receipt is never pending, and restoreVSCode compares only its entry.
 	if receipt.Pending {
 		if !force {
 			return fmt.Errorf("a previous configuration attempt for %q did not complete; rerun with --force to restore the captured originals", agentID)
 		}
-	} else if err := verifyConfiguredFiles(receipt, force); err != nil {
+	} else if err := verifyConfiguredFiles(receipt, force || agentID == vscodeAgent); err != nil {
 		return err
 	}
-	if err := restoreConfigReceipt(receipt); err != nil {
+	warning, err := restoreAgent(receipt, force)
+	if err != nil {
 		return err
 	}
 	if err := os.Remove(receiptPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("remove configuration receipt: %w", err)
 	}
-	_, err = fmt.Fprintf(r.Out, "Restored the pre-Bifrost %s configuration.\n", agentID)
+	_, err = fmt.Fprintf(r.Out, "Restored the pre-Bifrost %s configuration.\n%s", agentID, warning)
 	return err
+}
+
+// restoreAgent puts back what receipt captured and returns any warning.
+func restoreAgent(receipt *configReceipt, force bool) (string, error) {
+	if receipt.Agent == vscodeAgent {
+		return restoreVSCode(receipt, force)
+	}
+	return "", restoreConfigReceipt(receipt)
 }
 
 // nativeConfigPaths resolves the exact files changed by persistent agent configuration.
