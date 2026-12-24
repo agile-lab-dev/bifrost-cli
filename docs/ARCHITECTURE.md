@@ -143,5 +143,7 @@ update      -> config
 
 ## Checks
 
-`scripts/check.sh` (gofmt, vet, tests); `scripts/check-full.sh` (adds race tests, build, `scripts/testconfigure.py`).
+`scripts/check.sh` (gofmt, module tidiness, vet, tests); `scripts/check-full.sh` (adds race tests, build,
+`scripts/testconfigure.py`, secret, vulnerability and licence checks). CI (`.github/workflows/ci.yml`) runs them
+([ADR-0002](documents/architecture/adr/0002-enforce-quality-gates-in-ci.md)).
 `scripts/auditmanagement.py` compares server routes with the catalog; it needs gateway and Enterprise source checkouts.
