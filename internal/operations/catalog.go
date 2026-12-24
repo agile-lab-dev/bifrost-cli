@@ -1,7 +1,7 @@
 // Package operations contains the generated public OpenAPI operation catalog.
 package operations
 
-//go:generate go run ./gen -spec ../../../docs/openapi/openapi.json -management management.json -out catalog.gen.go
+//go:generate go run ./gen -spec openapi.json -management management.json -out catalog.gen.go
 
 import "strings"
 

@@ -45,10 +45,10 @@ Bifrost does not override the CLI's helper-model policy.
 
 ## Regression checks
 
-`cli/internal/harness/additionalagents_test.go` covers native file merging,
+`internal/harness/additionalagents_test.go` covers native file merging,
 credential precedence, scoped shell quoting, alias resolution, temporary launch
 cleanup, exclusive settings access, and preservation of native edits.
-`cli/scripts/testconfigure.py` runs the built Bifrost executable for configure,
+`scripts/testconfigure.py` runs the built Bifrost executable for configure,
 unconfigure, aliases and argument forwarding. Its opt-in native test executes both
 installed CLIs against a local streaming HTTP fixture and checks model routing and
 credentials without reaching a paid inference endpoint.

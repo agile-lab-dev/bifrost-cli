@@ -13,7 +13,7 @@ func TestCatalogMatchesOpenAPI(t *testing.T) {
 		Paths map[string]map[string]json.RawMessage `json:"paths"`
 	}
 	document.Paths = map[string]map[string]json.RawMessage{}
-	for _, path := range []string{"../../../docs/openapi/openapi.json", "management.json"} {
+	for _, path := range []string{"openapi.json", "management.json"} {
 		body, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)

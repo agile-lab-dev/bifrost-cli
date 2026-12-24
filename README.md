@@ -22,19 +22,19 @@ See [coding-agent project configuration](https://docs.getbifrost.ai/quickstart/c
 
 ## Build
 
-From the repository root:
+Needs Go, `curl` and network access.
 
 ```bash
-make build-cli
-./tmp/bifrost version
-./tmp/bifrost help
+scripts/build.sh
+./bin/bifrost version
+./bin/bifrost help
 ```
 
-From this directory:
-
-```bash
-GOWORK=off go build -o ../tmp/bifrost .
-```
+The script downloads the gateway's `openapi.json` from
+[maximhq/bifrost](https://github.com/maximhq/bifrost) at a pinned commit,
+regenerates the operation catalog and builds `bin/bifrost`. Set `OPENAPI_REF` to
+use another commit, tag or branch; this rewrites
+`internal/operations/catalog.gen.go` when the spec differs.
 
 ## Configure a gateway context
 
@@ -150,7 +150,7 @@ Two convenience commands have specialized input modes:
 
 ## Complete operation-level access
 
-The generated operation catalog combines `docs/openapi/openapi.json` with
+The generated operation catalog combines the gateway's `openapi.json` with
 `internal/operations/management.json`, which records audited OSS and Enterprise
 management routes not yet present in public OpenAPI. Use `api list --search`
 to discover their stable operation IDs:
@@ -259,66 +259,42 @@ an agent file edited after Bifrost configured it unless `--force` is supplied.
 
 ## Test
 
-Fast isolated CLI suite:
+Fast gates (format, vet, tests):
 
 ```bash
-cd cli
-GOWORK=off go test ./...
-GOWORK=off go vet ./...
+scripts/check.sh        # --fix rewrites formatting
 ```
 
-Repository-standard suite:
+Every gate: also race tests, build and the subprocess suite
+(needs [uv](https://docs.astral.sh/uv/)):
 
 ```bash
-make test-cli
+scripts/check-full.sh
 ```
 
-Compiled CLI integration harness (Python 3.11+, standard library only):
+The subprocess suite (`scripts/testconfigure.py`) builds the binary, runs
+configuration/reconfiguration/restoration in isolated homes, checks credentials
+and permissions, tests overwrite refusal and rollback, and invokes every
+supplemental management operation plus named resource commands against a local
+HTTP fixture. It checks real process exit codes and socket traffic without using
+live provider accounts.
+
+Gateway smoke test, against a disposable local gateway on port 8080:
 
 ```bash
-make test-cli-integration
-```
-
-This builds the actual binary, runs configuration/reconfiguration/restoration for
-all four agents in isolated homes, checks credentials and permissions, tests
-overwrite refusal and rollback, and invokes every supplemental management
-operation plus named resource commands against a local HTTP fixture. It checks
-real process exit codes and socket traffic without using live provider accounts.
-Native agent inference compatibility remains covered by the separate CLI harness.
-
-Verify that the generated API catalog is current:
-
-```bash
-cd cli
-GOWORK=off go generate ./internal/operations
-git diff --exit-code -- internal/operations/catalog.gen.go
-```
-
-Gateway smoke test, against a disposable local instance:
-
-```bash
-make dev
-# In a second terminal:
-make build-cli
-./tmp/bifrost context add smoke --base-url http://localhost:8080 --use
-./tmp/bifrost status --output json
-./tmp/bifrost doctor
-./tmp/bifrost models list --output json
-./tmp/bifrost api call getVersion --auth none --output raw
+scripts/build.sh
+./bin/bifrost context add smoke --base-url http://localhost:8080 --use
+./bin/bifrost status --output json
+./bin/bifrost doctor
+./bin/bifrost models list --output json
+./bin/bifrost api call getVersion --auth none --output raw
 ```
 
 Use disposable resources for mutation testing and delete only IDs created by
 the test. Never run destructive smoke commands against a production context.
 
-The paid coding-agent E2E suite must be scoped to control provider cost:
-
-```bash
-make run-cli-harness-test \
-  CLI=codex \
-  PROVIDER=openai \
-  SCENARIO=simple-chat \
-  PARALLEL=1
-```
+The paid coding-agent E2E suite lives in the
+[upstream monorepo](https://github.com/maximhq/bifrost), not here.
 
 The generic HTTP operation layer covers JSON and arbitrary request bodies. Live
 WebSocket/WebRTC interaction, model-deployment transactions, team
@@ -531,26 +507,21 @@ printf '%s\n' "$BIFROST_ADMIN_PASSWORD" |
 
 ## Test matrix
 
-Run the isolated unit, static-analysis, code-generation, and build checks:
+Run every local gate:
 
 ```bash
-cd cli
-GOWORK=off go test ./...
-GOWORK=off go vet ./...
-GOWORK=off go generate ./internal/operations
-git diff --exit-code -- internal/operations/catalog.gen.go
-GOWORK=off go build -trimpath -o /tmp/bifrost-cli .
+scripts/check-full.sh
 ```
 
 Exercise offline discovery without a running gateway:
 
 ```bash
-/tmp/bifrost-cli help
-/tmp/bifrost-cli resources list --output json
-/tmp/bifrost-cli resources describe virtual-keys
-/tmp/bifrost-cli api list --search virtual --output json
-/tmp/bifrost-cli api describe createChatCompletion --output yaml
-/tmp/bifrost-cli completion bash >/tmp/bifrost-completion.bash
+./bin/bifrost help
+./bin/bifrost resources list --output json
+./bin/bifrost resources describe virtual-keys
+./bin/bifrost api list --search virtual --output json
+./bin/bifrost api describe createChatCompletion --output yaml
+./bin/bifrost completion bash >/tmp/bifrost-completion.bash
 ```
 
 For an integration run, start a disposable OSS gateway and use credentials
@@ -601,10 +572,11 @@ directory or user account, followed immediately by `unconfigure` and a byte-for-
 comparison of the original files. Paid inference/agent tests should use one
 small model, one short prompt, and serial execution.
 
-Audit registered management routes against both local source checkouts:
+Audit registered management routes against local checkouts of the gateway and Enterprise:
 
 ```bash
-python3 scripts/auditmanagement.py --oss-root .. --enterprise-root ../../bifrost-enterprise
+scripts/fetch-openapi.sh
+uv run scripts/auditmanagement.py --oss-root ../bifrost --enterprise-root ../bifrost-enterprise
 ```
 
 It prints each registered route that neither the public OpenAPI document nor
@@ -612,7 +584,7 @@ It prints each registered route that neither the public OpenAPI document nor
 covers, and exits non-zero when any are missing. The workflow and debug routes
 it deliberately skips are listed, with reasons, in `EXCLUDED` in
 [`scripts/auditmanagement.py`](scripts/auditmanagement.py). After adding
-entries to `management.json`, run `go generate ./internal/operations`.
+entries to `management.json`, run `scripts/build.sh`.
 
 The subprocess configuration suite exercises all six agents and their aliases in
 isolated homes. To additionally run the installed Pi and Antigravity binaries
@@ -621,7 +593,7 @@ against a local streaming HTTP fixture (no paid provider calls):
 ```bash
 BIFROST_TEST_NATIVE_AGENTS=1 \
 BIFROST_TEST_PI_BINARY=/absolute/path/to/pi \
-make test-cli-integration
+uv run scripts/testconfigure.py
 ```
 
 `agy` must be on `PATH`; `pi` can also be resolved from `PATH` when the override is

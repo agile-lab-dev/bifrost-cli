@@ -1,0 +1,146 @@
+# Architecture
+
+Bifrost CLI (`github.com/maximhq/bifrost/cli`, binary `bifrost`): an interactive launcher for coding agents
+("harnesses") plus a non-interactive management and inference client for a Bifrost gateway.
+
+## Package map (`internal/` unless noted)
+
+| Package | Responsibility |
+| --- | --- |
+| `main.go` | Build `command.Runner`, run it, map the error to an exit code |
+| `command` | Command tree, global flags, context and credential resolution, resources, `api`, `auth`, `configure` and receipts |
+| `app` | Interactive launcher loop around chooser, install, MCP attach and launch |
+| `runtime` | Child env and argv, PTY passthrough, tab multiplexer (`--tabs`) |
+| `harness` | Harness registry, temporary and persistent native config, Claude role models, project headers |
+| `client` | Gateway HTTP transport: auth modes, refresh-and-retry, streaming, URL safety |
+| `browserauth` | Browser PKCE sign-in, token refresh and logout calls |
+| `sessionauth` | SSO token persistence, cross-process refresh lock |
+| `agentapi` | Typed `/api/agent/*` calls (usage summary, assigned virtual keys) |
+| `secrets` | OS keyring access |
+| `config` | `config.json`, `state.json`, `WriteAtomic`, project selector |
+| `operations` (+ `gen`) | Generated operation catalog and its generator |
+| `output` | table / json / yaml / raw rendering |
+| `apis` | Base URL joining, `/v1/models` parsing |
+| `ui/tui`, `ui/logo` | Bubble Tea chooser and confirm dialogs; boot header |
+| `installer` | npm install of harnesses |
+| `mcp` | Best-effort registration of the gateway MCP server |
+| `update` | Version check and checksum-verified self-update |
+
+## Dependencies (internal imports only, "A -> B" = A imports B)
+
+```
+main        -> command
+command     -> app, runtime, harness, client, browserauth, sessionauth, secrets, config,
+               agentapi, apis, operations, output, update
+app         -> runtime, harness, client, browserauth, sessionauth, secrets, config,
+               apis, ui/tui, ui/logo, installer, mcp, update
+runtime     -> harness, config, apis
+ui/tui      -> harness, ui/logo
+mcp         -> harness, apis
+installer   -> harness
+harness     -> config
+agentapi    -> client
+client      -> secrets
+browserauth -> client
+sessionauth -> browserauth, config, secrets
+update      -> config
+```
+
+`apis`, `config`, `secrets`, `operations`, `output`, `ui/logo` import no internal package.
+
+## Main flows
+
+**Dispatch** (`command/root.go`, `Runner.Run`)
+1. No args, or a first arg that is `--config|--no-resume|--tabs|--worktree` -> launcher.
+2. Global flags are extracted up to `--` or a harness name; after a harness name everything belongs to it.
+3. `help`, `version`, `update`, `launch`, `context`, `completion`, offline `api`/`resources`/help need no gateway.
+4. Otherwise: `commandSpecs`, then harness alias (-> `runHarness`), then `resourceRegistry`.
+5. `resolveEnvironment` loads only the credential kinds the command declares. URL: `--base-url`/`BIFROST_BASE_URL`, context, default `config.json`.
+
+**Interactive launcher** (`app.App.Run`)
+1. Load `state.json` and `config.json`; move a `virtual_key` found in config into the keyring.
+2. Background update check; offer self-update.
+3. Loop: `tui.RunChooser` -> URL change, SSO login/logout or install -> persist state and config -> `mcp.AttachBestEffort` -> `runtime.LaunchSpec`.
+4. `runtime.RunInteractive` (default) or `RunTabbed`; on exit, back to the chooser.
+
+**Harness launch** (`bifrost run X` / `bifrost X`, and the launcher)
+1. Direct only: unless `--skip-verify`, check the binary and `GET /v1/models`.
+2. `PrepareLaunchAuthentication`: for Claude with an SSO token, a `print-token` helper command.
+3. `PrepareCommand`: `BuildEnv` -> `Harness.PreLaunch` -> Claude role env -> project headers -> temporary Claude `--settings`.
+4. Run in a PTY (Windows: piped stdio, no tabs); run cleanups.
+
+**Persistent configure** (`command/agentconfig.go`; virtual key required)
+1. Snapshot native files (`NativeConfigPaths`) into `receipts/<context>-<agent>.json`, `pending: true`.
+2. Release other contexts' Claude role models, then `WriteNativeConfig`, project headers, this context's role models.
+3. Failure: roll back to the pre-attempt state. Success: record SHA-256 hashes, clear `pending`.
+4. `unconfigure` restores originals; changed files or a pending receipt need `--force`.
+
+## Extension points
+
+**Harness**
+- Add an entry to `all` in `harness/harness.go` (and aliases in `CanonicalID`).
+- `PreLaunch` returns extra env plus cleanup; `WriteNativeConfig` needs a matching case in `NativeConfigPaths`.
+- Project support: `ValidateProject`, `WriteProjectConfig`, `runtime/project.go`.
+- Empty `AgentTokenEnv` means a virtual key is required.
+- Also update the hard-coded usage strings (`infer.go`, `agentconfig.go`, `printHelp`), `AGENTS` and `config_paths()` in `scripts/testconfigure.py`, and `HARNESS_SOURCES.md`.
+
+**Management resource**
+- Add to `resourceRegistry` (`command/resource.go`), using `crudActions`, `withActions`, etc. Set `Auth` and `Destructive`.
+- Each route must be in `operations.Catalog` (see Operation) or in `knownPublicCatalogGap` (`command/root_test.go`).
+- Dispatch, help, `resources` and completion read the registry; `printHelp` is hand-written.
+
+**Operation**
+- Public routes come from `operations/openapi.json` (downloaded by `scripts/fetch-openapi.sh`); others go in `operations/management.json`
+  (unique `operationId`, `x-cli-auth`, `x-cli-destructive`; a route in both fails generation).
+- Public non-DELETE destructive IDs go in `destructiveOperationIDs` (`operations/gen/main.go`).
+- `scripts/build.sh` fetches and regenerates; never edit `catalog.gen.go`.
+
+**Built-in command**: `commandSpecs` (or the switch in `Run`), `builtInCompletionCommands`, `printHelp`.
+
+## Public contracts
+
+- **CLI**: `bifrost help` lists commands; also the aliases `anti-gravity|agy|agui`. Global flags: `--context --base-url --output --timeout --debug --quiet`.
+- **Exit codes**: 0 ok; 1 general/usage; 3 HTTP 401/403; 4 404; 5 409; 6 5xx, timeout, DNS/connection.
+- **Files** in `~/.bifrost/`: `config.json` (`base_url`, `default_harness`, `default_model`; legacy `virtual_key`),
+  `state.json` (contexts, selections, Claude role models, update check), `receipts/`, `locks/`.
+  `receipts/` and `locks/` sit beside the state file, so `BIFROST_STATE_PATH` moves them.
+- **Native files written by `configure`**: see `NativeConfigPaths`; Antigravity also gets a marked block in `.bashrc`/`.zshrc`.
+- **Keyring**: service `bifrost-cli`, account `profile:<context-id>:<kind>`; kinds `virtual-key`, `management-key`,
+  `session-token`, `agent-token`, `agent-refresh-token`, `agent-user`, `agent-virtual-key-id`.
+- **Env read**: `BIFROST_` + `BASE_URL`, `CONTEXT`, `OUTPUT`, `STATE_PATH`, `MODEL`, `CALLBACK_PORT`, `NO_UPDATE_CHECK`,
+  `VIRTUAL_KEY`, `MANAGEMENT_KEY`, `SESSION_TOKEN`, `AGENT_TOKEN`, `AGENT_VIRTUAL_KEY_ID`,
+  `AGENT_REFRESH_TOKEN` (`auth status` only), `CLAUDE_CURSOR_TRACE` (tab tracing).
+- **Env set for harnesses**: `BIFROST_SESSION`, `BIFROST_BASE_URL`, `BIFROST_CONTEXT`, `BIFROST_STATE_PATH`,
+  `BIFROST_MODEL`, `BIFROST_CLAUDE_ROLE_ENV`, plus per-harness URL, key and model variables.
+- **Gateway**: `x-bf-vk`, `Authorization: Bearer`, `x-bf-agent-vk-id`, `x-bf-project-id|name`,
+  `X-Bifrost-Agent` and `X-Bf-App` (SSO inference); response `x-bf-agent-auth` marks a rejected session and triggers refresh.
+
+## Invariants
+
+- Secrets live in the keyring, not in `state.json`; `SaveConfig` blanks `virtual_key`. Exceptions below.
+  - `configure` writes the virtual key into native files; receipts (0600) hold original file contents.
+  - Temporary harness config and env can carry the credential; Claude SSO uses a token helper instead.
+  - `auth print-token` writes a token to stdout by design.
+  - Claude MCP attach passes the virtual key to `claude mcp add-json` as an argument.
+- `configure` never persists SSO tokens.
+- With `--base-url` and no `--context`, no stored credentials are loaded (env only).
+- `client` and `browserauth` URLs require HTTPS except loopback; `client` redirects may not change host.
+- Request paths must be gateway-relative.
+- The launcher sends the SSO token only to the context's saved URL; changing the URL logs out of the old one first.
+- Inference auth: SSO token, else virtual key. Management: management key, else session token.
+- Refresh retries once; the rotated refresh token is stored first, under a per-context file lock.
+- Destructive resource and `api call` actions need `--yes` or `--dry-run`; raw `request` does not.
+- Self-update refuses a binary without a matching SHA-256.
+
+## Limitations observed
+
+- `apis.BuildEndpoint` (harness launch, `configure`, MCP URL) does not enforce HTTPS.
+- The launcher ignores global flags, `BIFROST_STATE_PATH` and `BIFROST_*` credential variables; it has no project selector.
+- `auto_install_harness`, `auto_attach_mcp`, `tui.RunConfirmSettings` are unused; MCP attach always runs in the launcher, never on direct launch.
+- The launch banner says "Enterprise SSO" whenever a token exists, even if the harness uses the virtual key.
+- Catalog tests and generation need the downloaded spec, pinned to an upstream commit in `scripts/fetch-openapi.sh`.
+
+## Checks
+
+`scripts/check.sh` (gofmt, vet, tests); `scripts/check-full.sh` (adds race tests, build, `scripts/testconfigure.py`).
+`scripts/auditmanagement.py` compares server routes with the catalog; it needs gateway and Enterprise source checkouts.
