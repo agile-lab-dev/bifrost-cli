@@ -1,3 +1,6 @@
+[feat]: per-role Claude Code models on each context, via `bifrost context set-model`, `unset-model`, and `models`, or from the chooser with `c`
+[fix]: cancelling the chooser's model picker keeps the previously selected model
+[fix]: configuring Claude Code from another context no longer keeps the previous context's role models, and nested launches drop them
 [fix]: launch OpenCode 2.x with --standalone instead of --model, so that OpenCode reads the generated Bifrost config [@CharlieKolb](https://github.com/CharlieKolb)
 [feat]: Enterprise SSO sign-in over SSH and in dev containers: fixed callback port via --callback-port / BIFROST_CALLBACK_PORT, and pasting the redirected callback address into auth login [@R-droid101](https://github.com/R-droid101)
 [feat]: CLI project ID/name selection for inference and coding harnesses, reversible native configuration, and Claude Desktop credential-helper JSON [@R-droid101](https://github.com/R-droid101)

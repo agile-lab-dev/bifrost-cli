@@ -7,8 +7,10 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -25,6 +27,11 @@ type configReceipt struct {
 	CreatedAt time.Time        `json:"created_at"`
 	Pending   bool             `json:"pending"`
 	Files     []configSnapshot `json:"files"`
+	// ManagedEnv records the Claude model variables Bifrost last wrote.
+	ManagedEnv map[string]string `json:"managed_env,omitzero"`
+	// InheritedEnv holds pre-Bifrost values of variables that Original shows
+	// as another context wrote them; nil means absent.
+	InheritedEnv map[string]any `json:"inherited_env,omitempty"`
 }
 
 // configSnapshot records the original and configured state of one exact file.
@@ -123,9 +130,28 @@ func (r *Runner) configureHarness(env *environment, args []string) error {
 			return err
 		}
 	}
-	writeErr := agent.WriteNativeConfig(endpoint, env.VirtualKey, strings.TrimSpace(model))
+	managed := receipt.ManagedEnv
+	if agent.ID == "claude" && reconfiguring && managed == nil {
+		if managed, err = harness.ClaudeManagedEnv(paths[0]); err != nil && !force {
+			return err
+		}
+	}
+	// settings.json is shared by all contexts: undo their role models first.
+	var writeErr error
+	if agent.ID == "claude" {
+		writeErr = releaseClaudeModels(receiptPath, paths[0], receipt, managed)
+	}
+	if writeErr == nil {
+		writeErr = agent.WriteNativeConfig(endpoint, env.VirtualKey, strings.TrimSpace(model))
+	}
 	if writeErr == nil {
 		writeErr = harness.WriteProjectConfig(agent.ID, paths, project)
+	}
+	if writeErr == nil && agent.ID == "claude" {
+		var original []byte
+		if original, writeErr = originalContent(receipt.Files[0]); writeErr == nil {
+			receipt.ManagedEnv, writeErr = harness.WriteClaudeModels(paths[0], model, claudeModels(env), managed, original, receipt.InheritedEnv)
+		}
 	}
 	if err := writeErr; err != nil {
 		if reconfiguring {
@@ -142,6 +168,70 @@ func (r *Runner) configureHarness(env *environment, args []string) error {
 	}
 	_, err = fmt.Fprintf(r.Out, "Configured %s for context %q. Restore it with 'bifrost unconfigure %s'.\n", agent.Label, env.ProfileID, agent.ID)
 	return err
+}
+
+// releaseClaudeModels reverts, in the shared settings file, the role models
+// that other contexts' configure receipts own, recording them in receipt.
+func releaseClaudeModels(receiptPath, settingsPath string, receipt *configReceipt, managed map[string]string) error {
+	matches, err := os.ReadDir(filepath.Dir(receiptPath))
+	if err != nil {
+		return err
+	}
+	var others []*configReceipt
+	for _, entry := range matches {
+		path := filepath.Join(filepath.Dir(receiptPath), entry.Name())
+		if path == receiptPath || !strings.HasSuffix(path, "-claude.json") {
+			continue
+		}
+		other, err := loadConfigReceipt(path)
+		if err != nil {
+			return err
+		}
+		if other != nil && !other.Pending && len(other.Files) > 0 && other.Files[0].Path == settingsPath {
+			others = append(others, other)
+		}
+	}
+	slices.SortFunc(others, func(a, b *configReceipt) int { return b.CreatedAt.Compare(a.CreatedAt) })
+	released := map[string]any{}
+	for _, other := range others {
+		theirs := other.ManagedEnv
+		if theirs == nil {
+			if theirs, err = harness.ClaudeManagedEnv(settingsPath); err != nil {
+				return err
+			}
+		}
+		original, err := originalContent(other.Files[0])
+		if err != nil {
+			return err
+		}
+		if err := harness.ReleaseClaudeModels(settingsPath, theirs, managed, original, other.InheritedEnv, released); err != nil {
+			return err
+		}
+	}
+	if len(released) > 0 {
+		if receipt.InheritedEnv == nil {
+			receipt.InheritedEnv = map[string]any{}
+		}
+		maps.Copy(receipt.InheritedEnv, released)
+	}
+	return nil
+}
+
+// originalContent returns a snapshot's pre-Bifrost bytes. A symlink snapshot
+// holds none, but configure replaces the link and leaves its target untouched.
+func originalContent(snapshot configSnapshot) ([]byte, error) {
+	if snapshot.LinkTarget == "" {
+		return snapshot.Original, nil
+	}
+	target := snapshot.LinkTarget
+	if !filepath.IsAbs(target) {
+		target = filepath.Join(filepath.Dir(snapshot.Path), target)
+	}
+	body, err := os.ReadFile(target)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	return body, err
 }
 
 // receiptMatchesManifest reports whether receipt was captured for the same

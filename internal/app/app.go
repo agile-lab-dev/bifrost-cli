@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"strings"
@@ -166,6 +167,7 @@ func (a *App) Run(ctx context.Context) error {
 				}
 			}
 
+			a.reloadClaudeModels()
 			reservedRows := 0
 			if tabBarLine != nil {
 				reservedRows = 1
@@ -189,6 +191,10 @@ func (a *App) Run(ctx context.Context) error {
 				ReservedRows:  reservedRows,
 				Harnesses:     harnesses,
 				TabBarLine:    tabBarLine,
+				ClaudeModels:  activeProfile.ClaudeModels,
+				SaveClaudeModel: func(role, model string) (map[string]string, error) {
+					return a.saveClaudeModel(activeProfile, role, model)
+				},
 				FetchModels: func(fetchCtx context.Context, requestedBaseURL, requestedVirtualKey string) ([]string, error) {
 					return a.listModels(fetchCtx, activeProfile.ID, activeProfile.BaseURL, requestedBaseURL, requestedVirtualKey)
 				},
@@ -320,7 +326,7 @@ func (a *App) Run(ctx context.Context) error {
 			return &runtime.LaunchSpec{
 				Harness: h, BaseURL: activeProfile.BaseURL, VirtualKey: vk, AgentToken: agentToken,
 				Context: activeProfile.ID, StatePath: a.statePath, TokenHelperCommand: tokenHelperCommand,
-				Model: selection.Model, Worktree: worktree,
+				Model: selection.Model, ClaudeModels: activeProfile.ClaudeModels, Worktree: worktree,
 			}, nil
 		}
 	}
@@ -516,6 +522,7 @@ func (a *App) persistChooserPreferences(profile *config.Profile, selection confi
 	if err := secrets.SetVirtualKey(profile.ID, virtualKey); err != nil {
 		_, _ = fmt.Fprintf(a.errOut, "warning: %v\n", err)
 	}
+	a.reloadClaudeModels()
 	a.state.LastProfileID = profile.ID
 	a.state.Selections[profile.ID] = selection
 	if err := config.SaveState(a.statePath, a.state); err != nil {
@@ -532,6 +539,49 @@ func (a *App) persistChooserPreferences(profile *config.Profile, selection confi
 			_, _ = fmt.Fprintf(a.errOut, "warning: save config: %v\n", err)
 		}
 	}
+}
+
+// reloadClaudeModels picks up role models saved by other commands. They are
+// always written through to disk, so disk is authoritative.
+func (a *App) reloadClaudeModels() {
+	saved, err := config.LoadState(a.statePath)
+	if err != nil {
+		return
+	}
+	for i := range a.state.Profiles {
+		if p := saved.ProfileByID(a.state.Profiles[i].ID); p != nil {
+			a.state.Profiles[i].ClaudeModels = p.ClaudeModels
+		}
+	}
+}
+
+// saveClaudeModel sets or, for an empty model, clears a role model of profile,
+// leaving the rest of the state on disk as it is.
+func (a *App) saveClaudeModel(profile *config.Profile, role, model string) (map[string]string, error) {
+	state, err := config.LoadState(a.statePath)
+	if err != nil {
+		return nil, err
+	}
+	saved := state.ProfileByID(profile.ID)
+	if saved == nil {
+		state.Profiles = append(state.Profiles, *profile)
+		saved = &state.Profiles[len(state.Profiles)-1]
+	}
+	models := maps.Clone(saved.ClaudeModels)
+	if models == nil {
+		models = map[string]string{}
+	}
+	if model == "" {
+		delete(models, role)
+	} else {
+		models[role] = model
+	}
+	saved.ClaudeModels = models
+	if err := config.SaveState(a.statePath, state); err != nil {
+		return nil, err
+	}
+	profile.ClaudeModels = models
+	return models, nil
 }
 
 // listModels gives the chooser the same SSO-first authentication and refresh

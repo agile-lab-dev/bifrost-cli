@@ -32,6 +32,8 @@ type Profile struct {
 	Name         string `json:"name"`
 	BaseURL      string `json:"base_url"`
 	DefaultModel string `json:"default_model,omitempty"`
+	// ClaudeModels assigns models to Claude Code roles (opus, subagent, ...).
+	ClaudeModels map[string]string `json:"claude_models,omitempty"`
 }
 
 // Selection stores the user's last chosen harness and model for a profile.

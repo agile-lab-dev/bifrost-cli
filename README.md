@@ -44,6 +44,27 @@ bifrost context list
 bifrost context show
 ```
 
+### Claude Code models per role
+
+Each context can assign models to Claude Code roles: `opus`, `sonnet`, `haiku`,
+`fable`, `subagent`, `auto_mode`, and `web_search`.
+
+```bash
+bifrost context set-model haiku anthropic/claude-haiku-4-5
+bifrost context unset-model haiku
+bifrost context models [name-or-id]
+```
+
+In the chooser, press `c` with Claude Code selected to view, set, and clear them.
+
+`set-model` and `unset-model` change the current context. Unset `opus`, `sonnet`,
+`haiku`, and `fable` use the main model (`--model` changes only that), unless it
+is a Claude Code alias such as `opus`; `opusplan` needs real `opus` and `sonnet`
+models. Other unset roles are left alone. Roles apply to launches and to
+`configure claude`. Once configured, the `env` block in Claude's `settings.json`
+overrides launches, so rerun `configure claude` after changing roles or
+switching contexts; until then launches use the old values.
+
 Non-loopback gateway URLs must use HTTPS. Plain HTTP is accepted only for
 `localhost`, `127.0.0.1`, and `::1` development endpoints, preventing stored
 credentials from being sent over a remote plaintext connection.
