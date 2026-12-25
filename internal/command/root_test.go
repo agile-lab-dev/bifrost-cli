@@ -24,6 +24,7 @@ import (
 	"github.com/maximhq/bifrost/cli/internal/config"
 	"github.com/maximhq/bifrost/cli/internal/operations"
 	"github.com/maximhq/bifrost/cli/internal/secrets"
+	"github.com/maximhq/bifrost/cli/internal/testenv"
 )
 
 // testRoundTripFunc adapts a function into an in-memory HTTP transport.
@@ -728,7 +729,7 @@ func TestAPICallResolvesPathParameters(t *testing.T) {
 // TestConfigureAndUnconfigureRestoresAgentFiles verifies persistent setup is reversible.
 func TestConfigureAndUnconfigureRestoresAgentFiles(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 	settingsPath := filepath.Join(home, ".claude", "settings.json")
 	if err := os.MkdirAll(filepath.Dir(settingsPath), 0o700); err != nil {
 		t.Fatal(err)
@@ -768,7 +769,7 @@ func TestConfigureAndUnconfigureRestoresAgentFiles(t *testing.T) {
 // argument is rejected instead of silently ignored.
 func TestConfigureRejectsUnexpectedTrailingArguments(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 	runner, _, secretStore := newTestRunner(t, testRoundTripFunc(func(request *http.Request) (*http.Response, error) {
 		t.Fatalf("configure unexpectedly called %s", request.URL)
 		return nil, nil
@@ -784,7 +785,7 @@ func TestConfigureRejectsUnexpectedTrailingArguments(t *testing.T) {
 // possible reason for rejection.
 func TestUnconfigureRejectsUnexpectedTrailingArguments(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 	settingsPath := filepath.Join(home, ".claude", "settings.json")
 	if err := os.MkdirAll(filepath.Dir(settingsPath), 0o700); err != nil {
 		t.Fatal(err)
@@ -918,7 +919,7 @@ func TestLauncherHelpDocumentsOptionalTabbedMode(t *testing.T) {
 // reason.
 func TestConfigureValidatesEndpointBeforeSavingPendingReceipt(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 	statePath := t.TempDir() + "/state.json"
 	state := &config.State{
 		Profiles:      []config.Profile{{ID: "test", Name: "Test", BaseURL: "not-a-valid-url"}},
@@ -956,7 +957,7 @@ func TestConfigureValidatesEndpointBeforeSavingPendingReceipt(t *testing.T) {
 // the file actually configured.
 func TestConfigureRejectsReceiptWithStaleFilePaths(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 	runner, _, secretStore := newTestRunner(t, testRoundTripFunc(func(request *http.Request) (*http.Response, error) {
 		t.Fatalf("configure unexpectedly called %s", request.URL)
 		return nil, nil
@@ -1000,7 +1001,7 @@ func TestConfigureRejectsReceiptWithStaleFilePaths(t *testing.T) {
 // must not restore any stale path from it.
 func TestUnconfigureForceDiscardsStaleManifestWithoutRestoring(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 	runner, output, _ := newTestRunner(t, testRoundTripFunc(func(request *http.Request) (*http.Response, error) {
 		t.Fatalf("unconfigure unexpectedly called %s", request.URL)
 		return nil, nil
@@ -1043,7 +1044,7 @@ func TestUnconfigureForceDiscardsStaleManifestWithoutRestoring(t *testing.T) {
 // planted receipt (CWE-22).
 func TestUnconfigureRejectsPathTraversalAgentID(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 	runner, _, _ := newTestRunner(t, testRoundTripFunc(func(request *http.Request) (*http.Response, error) {
 		t.Fatalf("unconfigure unexpectedly called %s", request.URL)
 		return nil, nil
@@ -1106,7 +1107,7 @@ func plantPendingReceipt(t *testing.T, runner *Runner, agentID string, files []c
 // the meantime.
 func TestConfigureRequiresForceForPendingReceipt(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 	settingsPath := filepath.Join(home, ".claude", "settings.json")
 	if err := os.MkdirAll(filepath.Dir(settingsPath), 0o700); err != nil {
 		t.Fatal(err)
@@ -1140,7 +1141,7 @@ func TestConfigureRequiresForceForPendingReceipt(t *testing.T) {
 // check for restore.
 func TestUnconfigureRequiresForceForPendingReceipt(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 	settingsPath := filepath.Join(home, ".claude", "settings.json")
 	if err := os.MkdirAll(filepath.Dir(settingsPath), 0o700); err != nil {
 		t.Fatal(err)
@@ -1173,7 +1174,7 @@ func TestUnconfigureRequiresForceForPendingReceipt(t *testing.T) {
 // the pending-receipt guard, restoring the captured originals.
 func TestUnconfigureForcePendingReceiptProceeds(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 	settingsPath := filepath.Join(home, ".claude", "settings.json")
 	if err := os.MkdirAll(filepath.Dir(settingsPath), 0o700); err != nil {
 		t.Fatal(err)

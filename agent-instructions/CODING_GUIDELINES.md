@@ -14,11 +14,16 @@ Tests of `internal/operations` need `scripts/fetch-openapi.sh` to have run once.
 
 The quality gates.
 
-- `scripts/check.sh [--fix]`: fetch `openapi.json`, format, vet, tests. `--fix` rewrites formatting.
-- `scripts/check-full.sh`: `check.sh`, race tests, `build.sh`,
-  subprocess integration suite. Run it before a pull request. No CI runs it.
+- `scripts/check.sh [--fix]`: format, `go mod tidy -diff`, fetch `openapi.json`, vet, tests. `--fix` rewrites formatting.
+- `scripts/check-full.sh`: `check.sh`, shuffled race tests, `build.sh`, subprocess integration suite,
+  `gitleaks` on the git history, and `govulncheck` and `go-licenses` for linux, darwin and windows.
+  Run it before a pull request.
 
-The gates need network access to download `openapi.json`.
+CI ([ci.yml](../.github/workflows/ci.yml)) runs `check-full.sh` on Linux and the tests on macOS and Windows,
+for pull requests, pushes to `main` and weekly.
+The policy is in [ADR-0002](../docs/documents/architecture/adr/0002-enforce-quality-gates-in-ci.md).
+
+The gates need network access for `openapi.json`, the tools and the vulnerability database.
 
 ---
 
@@ -41,6 +46,8 @@ Version control: see [VERSION_CONTROL.md](VERSION_CONTROL.md).
 - Each new feature or bugfix has tests, using the standard `testing` package.
 - Tests sit next to the code as `*_test.go`.
 - Tests must not touch the user's real home, keyring or a live gateway.
+- `command`, `harness` and `runtime` call `testenv.Main` from `TestMain`: it clears the caller's variables and sets
+  a temporary home. Change the home with `testenv.SetHome`, which also covers Windows.
 - Process-level behaviour (configure, launch, exit codes) is covered by
   [scripts/testconfigure.py](../scripts/testconfigure.py).
 

@@ -10,6 +10,7 @@ import (
 
 	"github.com/maximhq/bifrost/cli/internal/config"
 	"github.com/maximhq/bifrost/cli/internal/harness"
+	"github.com/maximhq/bifrost/cli/internal/testenv"
 )
 
 func TestBuildEnvUsesAgentTokenWithoutLeakingCompetingClaudeKey(t *testing.T) {
@@ -123,7 +124,7 @@ func argumentValue(arguments []string, name string) string {
 // TestProjectLaunchIsolation keeps concurrent sessions and SSO helper settings independent.
 func TestProjectLaunchIsolation(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 	t.Chdir(home)
 	t.Setenv("ANTHROPIC_CUSTOM_HEADERS", "X-Trace: keep\nx-BF-project-ID: stale\nx-bf-project-name: stale-name")
 	agent, _ := harness.Get("claude")
@@ -166,7 +167,7 @@ func TestProjectLaunchIsolation(t *testing.T) {
 // TestProjectLaunchNativeFiles validates the actual child config for each supported adapter.
 func TestProjectLaunchNativeFiles(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 	t.Setenv("CODEX_HOME", filepath.Join(home, "codex"))
 	t.Setenv("PI_CODING_AGENT_DIR", filepath.Join(home, "pi"))
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "xdg"))
@@ -208,7 +209,7 @@ func TestProjectLaunchRejectsConflictingOverrides(t *testing.T) {
 	for _, id := range []string{"claude", "opencode", "antigravity"} {
 		t.Run(id, func(t *testing.T) {
 			home := t.TempDir()
-			t.Setenv("HOME", home)
+			testenv.SetHome(t, home)
 			sentinel := filepath.Join(home, "config.json")
 			if err := os.WriteFile(sentinel, []byte(`{"keep":true}`), 0600); err != nil {
 				t.Fatal(err)

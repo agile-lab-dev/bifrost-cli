@@ -259,18 +259,22 @@ an agent file edited after Bifrost configured it unless `--force` is supplied.
 
 ## Test
 
-Fast gates (format, vet, tests):
+Fast gates (format, module tidiness, vet, tests):
 
 ```bash
 scripts/check.sh        # --fix rewrites formatting
 ```
 
-Every gate: also race tests, build and the subprocess suite
-(needs [uv](https://docs.astral.sh/uv/)):
+Every gate: also shuffled race tests, build, the subprocess suite
+(needs [uv](https://docs.astral.sh/uv/)), a secret scan of the git history, and
+vulnerability and licence checks for Linux, macOS and Windows:
 
 ```bash
 scripts/check-full.sh
 ```
+
+CI runs every gate on Linux and the tests on macOS and Windows, for pull
+requests, pushes to `main` and weekly.
 
 The subprocess suite (`scripts/testconfigure.py`) builds the binary, runs
 configuration/reconfiguration/restoration in isolated homes, checks credentials

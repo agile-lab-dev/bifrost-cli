@@ -5,8 +5,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/maximhq/bifrost/cli/internal/testenv"
 )
 
 func readAgentObject(t *testing.T, path string) map[string]any {
@@ -23,7 +26,7 @@ func readAgentObject(t *testing.T, path string) map[string]any {
 }
 
 func TestPiConfigPreservesOtherProvidersAndOverridesSavedCredential(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	t.Setenv("PI_CODING_AGENT_DIR", filepath.Join(t.TempDir(), "agent"))
 	paths, err := NativeConfigPaths("pi")
 	if err != nil {
@@ -77,7 +80,7 @@ func TestPiConfigPreservesOtherProvidersAndOverridesSavedCredential(t *testing.T
 // configure runs again without project flags, as Claude, Codex and OpenCode
 // do, while still dropping stale non-project headers.
 func TestPiReconfigureKeepsSavedProjectSelector(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	t.Setenv("PI_CODING_AGENT_DIR", filepath.Join(t.TempDir(), "agent"))
 	paths, err := NativeConfigPaths("pi")
 	if err != nil {
@@ -100,7 +103,7 @@ func TestPiReconfigureKeepsSavedProjectSelector(t *testing.T) {
 
 func TestAntigravityAliasesAndScopedShellCredentials(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 	t.Setenv("SHELL", "/bin/bash")
 	for _, alias := range []string{"antigravity", "anti-gravity", "agy", "AGUI"} {
 		h, ok := Get(alias)
@@ -151,7 +154,7 @@ func TestAntigravityAliasesAndScopedShellCredentials(t *testing.T) {
 func TestAntigravityLaunchRestoresSettingsAndKeepsNativeEdits(t *testing.T) {
 	for _, edited := range []bool{false, true} {
 		t.Run(map[bool]string{false: "unchanged", true: "native edits"}[edited], func(t *testing.T) {
-			t.Setenv("HOME", t.TempDir())
+			testenv.SetHome(t, t.TempDir())
 			path, err := antigravitySettingsPath()
 			if err != nil {
 				t.Fatal(err)
@@ -192,7 +195,8 @@ func TestAntigravityLaunchRestoresSettingsAndKeepsNativeEdits(t *testing.T) {
 			if !edited {
 				body, _ := os.ReadFile(path)
 				info, _ := os.Stat(path)
-				if string(body) != string(original) || info.Mode().Perm() != 0o640 {
+				// Windows reports only the read-only bit of a file's mode.
+				if string(body) != string(original) || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o640) {
 					t.Fatal("original bytes/mode not restored")
 				}
 			}
