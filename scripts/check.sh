@@ -4,16 +4,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export GOWORK=off
 
+lint=github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 if [[ "${1:-}" == "--fix" ]]; then
-  gofmt -w *.go internal
-fi
-unformatted=$(gofmt -l *.go internal)
-if [[ -n "$unformatted" ]]; then
-  printf 'gofmt needed:\n%s\n' "$unformatted" >&2
-  exit 1
+  go run "$lint" fmt
 fi
 go mod tidy -diff
 
 scripts/fetch-openapi.sh
-go vet ./...
+go run "$lint" run --allow-parallel-runners
 go test ./...

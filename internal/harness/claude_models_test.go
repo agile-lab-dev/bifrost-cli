@@ -21,13 +21,19 @@ func TestResolveClaudeModels(t *testing.T) {
 		want       map[string]string
 	}{
 		{name: "nothing", want: map[string]string{}},
-		{name: "main fills slots", main: "p/m", roles: map[string]string{"haiku": "p/h"},
-			want: map[string]string{opus: "p/m", sonnet: "p/m", haiku: "p/h", fable: "p/m"}},
-		{name: "explicit without main", roles: map[string]string{"fable": "p/f", "subagent": "p/s", "auto_mode": "p/a", "web_search": "p/w"},
-			want: map[string]string{fable: "p/f", "CLAUDE_CODE_SUBAGENT_MODEL": "p/s", "CLAUDE_CODE_AUTO_MODE_MODEL": "p/a", "CLAUDE_CODE_WEB_SEARCH_MODEL": "p/w"}},
+		{
+			name: "main fills slots", main: "p/m", roles: map[string]string{"haiku": "p/h"},
+			want: map[string]string{opus: "p/m", sonnet: "p/m", haiku: "p/h", fable: "p/m"},
+		},
+		{
+			name: "explicit without main", roles: map[string]string{"fable": "p/f", "subagent": "p/s", "auto_mode": "p/a", "web_search": "p/w"},
+			want: map[string]string{fable: "p/f", "CLAUDE_CODE_SUBAGENT_MODEL": "p/s", "CLAUDE_CODE_AUTO_MODE_MODEL": "p/a", "CLAUDE_CODE_WEB_SEARCH_MODEL": "p/w"},
+		},
 		{name: "alias", main: "Sonnet[1m]", roles: map[string]string{"opus": "p/o"}, want: map[string]string{opus: "p/o"}},
-		{name: "opusplan", main: "opusplan[1m]", roles: map[string]string{"opus": "p/o", "sonnet": "p/s"},
-			want: map[string]string{opus: "p/o", sonnet: "p/s"}},
+		{
+			name: "opusplan", main: "opusplan[1m]", roles: map[string]string{"opus": "p/o", "sonnet": "p/s"},
+			want: map[string]string{opus: "p/o", sonnet: "p/s"},
+		},
 	} {
 		got, err := ResolveClaudeModels(test.main, test.roles)
 		if err != nil || !maps.Equal(got, test.want) {

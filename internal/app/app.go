@@ -1,3 +1,4 @@
+// Package app runs the interactive launcher loop: choose, install, attach MCP and launch.
 package app
 
 import (
@@ -345,7 +346,6 @@ func (a *App) Run(ctx context.Context) error {
 			a.state.LastKnownVersion = result.LatestVersion
 			_ = config.SaveState(a.statePath, a.state) // best-effort
 		}
-		updateCh = nil
 	case <-time.After(4 * time.Second):
 	}
 
@@ -355,7 +355,7 @@ func (a *App) Run(ctx context.Context) error {
 			return err
 		}
 		if shouldUpdate {
-			if err := update.RunSelfUpdate(a.opts.Version); err != nil {
+			if err := update.RunSelfUpdate(a.out, a.opts.Version); err != nil {
 				return fmt.Errorf("update failed: %w", err)
 			}
 			execPath, err := os.Executable()
@@ -381,7 +381,7 @@ func (a *App) Run(ctx context.Context) error {
 		}
 
 		if errors.Is(err, runtime.ErrUpdateRequested) {
-			if err := update.RunSelfUpdate(a.opts.Version); err != nil {
+			if err := update.RunSelfUpdate(a.out, a.opts.Version); err != nil {
 				return fmt.Errorf("update failed: %w", err)
 			}
 			// Re-exec with the updated binary.
@@ -460,7 +460,7 @@ func (a *App) enterpriseSSOAvailable(ctx context.Context, baseURL string) bool {
 	checkCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	status, err := a.browserAuthClient(baseURL).CheckStatus(checkCtx)
-	return err == nil && status.IdPConfigured
+	return err == nil && status.IDPConfigured
 }
 
 func (a *App) enterpriseAuthenticator(profileID, baseURL string) sessionauth.Authenticator {

@@ -1,3 +1,4 @@
+// Package config reads and writes Bifrost's config and state files and the project selector.
 package config
 
 import (
@@ -124,25 +125,25 @@ func WriteAtomic(path string, data []byte, perm os.FileMode) error {
 	tmpPath := f.Name()
 
 	if _, err := f.Write(data); err != nil {
-		f.Close()
-		os.Remove(tmpPath)
+		_ = f.Close()
+		_ = os.Remove(tmpPath)
 		return err
 	}
 	if err := f.Sync(); err != nil {
-		f.Close()
-		os.Remove(tmpPath)
+		_ = f.Close()
+		_ = os.Remove(tmpPath)
 		return err
 	}
 	if err := f.Close(); err != nil {
-		os.Remove(tmpPath)
+		_ = os.Remove(tmpPath)
 		return err
 	}
 	if err := os.Chmod(tmpPath, perm); err != nil {
-		os.Remove(tmpPath)
+		_ = os.Remove(tmpPath)
 		return err
 	}
 	if err := os.Rename(tmpPath, path); err != nil {
-		os.Remove(tmpPath)
+		_ = os.Remove(tmpPath)
 		return err
 	}
 	return nil
@@ -151,7 +152,7 @@ func WriteAtomic(path string, data []byte, perm os.FileMode) error {
 // SaveState writes the state to disk, creating parent directories as needed.
 func SaveState(path string, s *State) error {
 	d := filepath.Dir(path)
-	if err := os.MkdirAll(d, 0o755); err != nil {
+	if err := os.MkdirAll(d, 0o700); err != nil {
 		return fmt.Errorf("create state dir: %w", err)
 	}
 
@@ -169,7 +170,7 @@ func SaveState(path string, s *State) error {
 // directories as needed. File permissions are set to 0o600.
 func SaveConfig(path string, c *FileConfig) error {
 	d := filepath.Dir(path)
-	if err := os.MkdirAll(d, 0o755); err != nil {
+	if err := os.MkdirAll(d, 0o700); err != nil {
 		return fmt.Errorf("create config dir: %w", err)
 	}
 

@@ -23,7 +23,7 @@ func runTokenHelper(args []string) int {
 	if len(args) != 2 || args[0] != "auth" || args[1] != "print-token" {
 		return 7
 	}
-	fmt.Println("ck-bf-agent-test")
+	fmt.Fprintln(os.Stdout, "ck-bf-agent-test")
 	return 0
 }
 

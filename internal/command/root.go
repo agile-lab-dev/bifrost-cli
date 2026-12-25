@@ -32,6 +32,7 @@ type BuildInfo struct {
 	Commit  string
 }
 
+// Process exit codes, as returned by ExitCode.
 const (
 	ExitSuccess       = 0
 	ExitGeneral       = 1
@@ -198,7 +199,7 @@ var commandSpecs = map[string]commandSpec{
 	},
 	"http": {
 		offlineHelp: true, credentials: httpCredentialRequirements,
-		handler: runHTTPCommand,
+		handler: (*Runner).runHTTPCommand,
 	},
 	"api": {
 		credentials: apiCredentialRequirements,
@@ -285,7 +286,7 @@ func (r *Runner) Run(ctx context.Context, args []string) error {
 		_, err := fmt.Fprintf(r.Out, "bifrost %s (%s)\n", r.Build.Version, r.Build.Commit)
 		return err
 	case "update":
-		return update.RunSelfUpdate(r.Build.Version)
+		return update.RunSelfUpdate(r.Out, r.Build.Version)
 	case "launch":
 		return r.runLauncher(ctx, commandArgs)
 	case "context":
@@ -373,7 +374,7 @@ func normalizeHarnessAliasArgs(args []string) []string {
 					return prefix
 				}
 				index++
-				prefix = append(prefix, args[index])
+				prefix = append(prefix, args[index]) //nolint:gosec // G602: false positive, index+1 < len(args) was checked
 			}
 		default:
 			return append(append(prefix, "--"), args[index:]...)
@@ -436,7 +437,7 @@ func (r *Runner) runCommandHelp(ctx context.Context, name string, args []string,
 	return fmt.Errorf("unknown command %q; run 'bifrost help'", name)
 }
 
-func runHTTPCommand(r *Runner, ctx context.Context, env *environment, args []string) error {
+func (r *Runner) runHTTPCommand(ctx context.Context, env *environment, args []string) error {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
 		_, err := fmt.Fprintln(r.Out, "Usage: bifrost http request <METHOD> <PATH> [flags]")
 		return err

@@ -4,6 +4,7 @@ package runtime
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"hash/fnv"
@@ -45,7 +46,6 @@ type Tab struct {
 	spec             LaunchSpec
 	ptmx             *os.File
 	cmd              *PreparedCmd
-	done             chan struct{} // closed when the process exits
 	exited           atomic.Bool
 	exitErr          error
 	startedAt        time.Time
@@ -171,7 +171,7 @@ func RunTabbed(ctx context.Context, stdout, stderr io.Writer, version string, up
 		}
 		return RunInteractive(ctx, stdout, stderr, *spec)
 	}
-	defer term.Restore(int(os.Stdin.Fd()), oldState)
+	defer func() { _ = term.Restore(int(os.Stdin.Fd()), oldState) }()
 
 	defer func() {
 		tm.resetHostInputModes()
@@ -222,7 +222,7 @@ func RunTabbed(ctx context.Context, stdout, stderr io.Writer, version string, up
 	if err != nil {
 		return fmt.Errorf("open /dev/tty: %w", err)
 	}
-	defer tm.stdinPollFd.Close()
+	defer func() { _ = tm.stdinPollFd.Close() }()
 
 	tm.stdinCh = make(chan stdinResult, 1)
 	go func() {
@@ -314,7 +314,6 @@ func (tm *TabManager) createTab(ctx context.Context, spec LaunchSpec) (*Tab, err
 		spec:      spec,
 		ptmx:      ptmx,
 		cmd:       p,
-		done:      make(chan struct{}),
 		startedAt: time.Now(),
 		sb:        newScrollback(defaultScrollbackCap),
 	}
@@ -341,9 +340,8 @@ func (tm *TabManager) startTab(tab *Tab) {
 	// Wait for process exit
 	go func() {
 		tab.exitErr = tab.cmd.Cmd.Wait()
-		tab.ptmx.Close()
+		_ = tab.ptmx.Close()
 		tab.exited.Store(true)
-		close(tab.done)
 		if tab.cmd.Cleanup != nil {
 			tab.cmd.Cleanup()
 		}
@@ -359,7 +357,6 @@ func (tm *TabManager) addPendingTab() (*Tab, int) {
 	tab := &Tab{
 		id:    tm.nextID,
 		label: pendingTabLabel,
-		done:  make(chan struct{}),
 	}
 	tm.nextID++
 	tm.tabs = append(tm.tabs, tab)
@@ -402,6 +399,13 @@ func (tm *TabManager) removePendingTab(tab *Tab, restoreActive int) *Tab {
 	return tm.tabs[tm.activeIdx]
 }
 
+// saveCursor records the cursor position to draw for this tab.
+func (tab *Tab) saveCursor(cursor vt10x.Cursor) {
+	tab.cursorSavedX.Store(int32(cursor.X)) //nolint:gosec // G115: bounded by the terminal size
+	tab.cursorSavedY.Store(int32(cursor.Y)) //nolint:gosec // G115: bounded by the terminal size
+	tab.cursorSavedValid.Store(true)
+}
+
 // readPTY reads from a tab's PTY master and writes into its VT emulator.
 // When the tab is active, it sets the dirty flag so the render loop
 // composites a new frame.
@@ -437,21 +441,19 @@ func (tm *TabManager) readPTY(tab *Tab) {
 					// Capture the child's intended cursor position at the exact
 					// moment it shows the cursor, before any later bytes in the
 					// same chunk can move the live VT cursor elsewhere.
-					tab.vt.Write(data[:showEnd])
+					_, _ = tab.vt.Write(data[:showEnd])
 					tab.vt.Lock()
 					cursor := tab.vt.Cursor()
 					tab.vt.Unlock()
-					tab.cursorSavedX.Store(int32(cursor.X))
-					tab.cursorSavedY.Store(int32(cursor.Y))
-					tab.cursorSavedValid.Store(true)
+					tab.saveCursor(cursor)
 					tm.traceClaudeCursorf(tab, "cursor_saved_from_show vt_cursor=(%d,%d)", cursor.X, cursor.Y)
 
 					if showEnd < len(data) {
-						tab.vt.Write(data[showEnd:])
+						_, _ = tab.vt.Write(data[showEnd:])
 					}
 				} else {
 					// Write to VT emulator — self-locking, parses ANSI sequences.
-					tab.vt.Write(data)
+					_, _ = tab.vt.Write(data)
 				}
 
 				if tab.cursorVisible.Load() {
@@ -459,9 +461,7 @@ func (tm *TabManager) readPTY(tab *Tab) {
 					cursor := tab.vt.Cursor()
 					vtVisible := tab.vt.CursorVisible()
 					tab.vt.Unlock()
-					tab.cursorSavedX.Store(int32(cursor.X))
-					tab.cursorSavedY.Store(int32(cursor.Y))
-					tab.cursorSavedValid.Store(true)
+					tab.saveCursor(cursor)
 					tm.traceClaudeCursorf(tab, "cursor_saved_visible_chunk vt_cursor=(%d,%d) vt_visible=%t raw_visible=%t",
 						cursor.X, cursor.Y, vtVisible, tab.cursorVisible.Load())
 				}
@@ -691,7 +691,7 @@ func nextInputToken(buf []byte) ([]byte, int, bool, bool) {
 		return buf[:1], 1, false, true
 	}
 
-	if len(buf) == 1 {
+	if len(buf) < 2 {
 		return buf[:1], 1, false, true
 	}
 
@@ -811,7 +811,7 @@ func isPrefixSequence(seq []byte) bool {
 	}
 
 	final := seq[len(seq)-1]
-	body := string(seq[2 : len(seq)-1])
+	body := string(seq[2 : len(seq)-1]) //nolint:gosec // G602: false positive, len(seq) >= 4 was checked
 
 	switch final {
 	case 'u':
@@ -1804,18 +1804,6 @@ func (tm *TabManager) cycleTab() {
 	tm.mu.Unlock()
 }
 
-func (tm *TabManager) moveTabSelection(delta int) {
-	tm.mu.Lock()
-	if len(tm.tabs) == 0 {
-		tm.mu.Unlock()
-		return
-	}
-	next := (tm.activeIdx + delta + len(tm.tabs)) % len(tm.tabs)
-	tm.activeIdx = next
-	tm.needsRender = true
-	tm.mu.Unlock()
-}
-
 // moveCommandSelection moves the command popup cursor across existing tabs and
 // the trailing "New tab" action row.
 func (tm *TabManager) moveCommandSelection(delta int) {
@@ -1825,30 +1813,6 @@ func (tm *TabManager) moveCommandSelection(delta int) {
 	tm.needsRender = true
 	tm.mu.Unlock()
 	tm.renderFrame()
-}
-
-// closeAllTabs sends SIGHUP to every tab's process for a clean exit.
-func (tm *TabManager) closeAllTabs() {
-	tm.mu.Lock()
-	tabs := make([]*Tab, len(tm.tabs))
-	copy(tabs, tm.tabs)
-	tm.mu.Unlock()
-
-	for _, tab := range tabs {
-		if tab.cmd != nil && tab.cmd.Cmd.Process != nil && !tab.exited.Load() {
-			tab.cmd.Cmd.Process.Signal(syscall.SIGHUP)
-		}
-	}
-
-	// Wait briefly for processes to exit gracefully
-	timeout := time.After(500 * time.Millisecond)
-	for _, tab := range tabs {
-		select {
-		case <-tab.done:
-		case <-timeout:
-			return
-		}
-	}
 }
 
 // closeCurrentTab sends SIGHUP to the active tab's process.
@@ -1862,7 +1826,7 @@ func (tm *TabManager) closeCurrentTab() {
 	tm.mu.Unlock()
 
 	if tab.cmd != nil && tab.cmd.Cmd.Process != nil && !tab.exited.Load() {
-		tab.cmd.Cmd.Process.Signal(syscall.SIGHUP)
+		_ = tab.cmd.Cmd.Process.Signal(syscall.SIGHUP)
 	}
 }
 
@@ -2551,11 +2515,13 @@ func writeColor(b *strings.Builder, c vt10x.Color, bg bool) {
 // Tab bar rendering
 // ─────────────────────────────────────────────────────────────────────────────
 
-const tabProgressWindow = 1500 * time.Millisecond
-const tabProgressConsistencyWindow = 3 * time.Second
-const tabStartingWindow = 5 * time.Second
-const tabCtrlCExitWindow = 1500 * time.Millisecond
-const tabTypingWindow = time.Second
+const (
+	tabProgressWindow            = 1500 * time.Millisecond
+	tabProgressConsistencyWindow = 3 * time.Second
+	tabStartingWindow            = 5 * time.Second
+	tabCtrlCExitWindow           = 1500 * time.Millisecond
+	tabTypingWindow              = time.Second
+)
 
 // buildTabBarString returns the styled tab bar content (one row of ANSI-styled
 // text) without any cursor positioning. Used by both renderFrame and drawTabBar.
@@ -2650,17 +2616,15 @@ func hashVTScreen(vt vt10x.Terminal) uint64 {
 	cursorVisible := vt.CursorVisible()
 
 	var buf [8]byte
-	writeUint64 := func(v uint64) {
-		for i := 0; i < 8; i++ {
-			buf[i] = byte(v >> (8 * i))
-		}
+	writeInt := func(v int64) {
+		binary.LittleEndian.PutUint64(buf[:], uint64(v)) //nolint:gosec // G115: only the bit pattern is hashed
 		_, _ = h.Write(buf[:])
 	}
 
-	writeUint64(uint64(cols))
-	writeUint64(uint64(rows))
-	writeUint64(uint64(cursor.X))
-	writeUint64(uint64(cursor.Y))
+	writeInt(int64(cols))
+	writeInt(int64(rows))
+	writeInt(int64(cursor.X))
+	writeInt(int64(cursor.Y))
 	if cursorVisible {
 		_, _ = h.Write([]byte{1})
 	} else {
@@ -2670,10 +2634,10 @@ func hashVTScreen(vt vt10x.Terminal) uint64 {
 	for y := 0; y < rows; y++ {
 		for x := 0; x < cols; x++ {
 			g := vt.Cell(x, y)
-			writeUint64(uint64(g.Char))
-			writeUint64(uint64(g.FG))
-			writeUint64(uint64(g.BG))
-			writeUint64(uint64(g.Mode))
+			writeInt(int64(g.Char))
+			writeInt(int64(g.FG))
+			writeInt(int64(g.BG))
+			writeInt(int64(g.Mode))
 		}
 	}
 
@@ -2822,31 +2786,19 @@ func (tm *TabManager) handleResize() {
 	tm.needsRender = true
 	tm.mu.Unlock()
 
-	contentRows := int(tm.contentRows())
-	sz := &pty.Winsize{Rows: uint16(contentRows), Cols: cols}
+	contentRows := tm.contentRows()
+	sz := &pty.Winsize{Rows: contentRows, Cols: cols}
 	for _, tab := range tabs {
 		if tab.vt != nil {
 			// Resize is self-locking
-			tab.vt.Resize(int(cols), contentRows)
+			tab.vt.Resize(int(cols), int(contentRows))
 		}
 		if !tab.exited.Load() && tab.ptmx != nil {
-			pty.Setsize(tab.ptmx, sz)
+			_ = pty.Setsize(tab.ptmx, sz)
 		}
 	}
 	// When paused (chooser active), the chooser's View includes the tab bar
 	// via TabBarLine — Bubble Tea redraws it as part of its own render cycle.
-}
-
-func (tm *TabManager) redrawActiveTab() {
-	tm.mu.Lock()
-	tm.needsRender = true
-	tm.mu.Unlock()
-}
-
-func (tm *TabManager) redrawTab(tab *Tab) {
-	tm.mu.Lock()
-	tm.needsRender = true
-	tm.mu.Unlock()
 }
 
 func (tm *TabManager) tabBarContentWidth(tabs []*Tab) int {
@@ -3045,12 +2997,6 @@ func normalizeTerminalSize(cols, rows int) (uint16, uint16) {
 		rows = 2
 	}
 	return uint16(cols), uint16(rows)
-}
-
-func (tm *TabManager) writeBytes(data []byte) {
-	tm.outputMu.Lock()
-	defer tm.outputMu.Unlock()
-	_, _ = tm.stdout.Write(data)
 }
 
 func (tm *TabManager) writeString(s string) {

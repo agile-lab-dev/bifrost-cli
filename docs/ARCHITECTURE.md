@@ -107,6 +107,7 @@ update      -> config
 - **Files** in `~/.bifrost/`: `config.json` (`base_url`, `default_harness`, `default_model`; legacy `virtual_key`),
   `state.json` (contexts, selections, Claude role models, update check), `receipts/`, `locks/`.
   `receipts/` and `locks/` sit beside the state file, so `BIFROST_STATE_PATH` moves them.
+  Directories Bifrost creates for these files are 0700.
 - **Native files written by `configure`**: see `NativeConfigPaths`; Antigravity also gets a marked block in `.bashrc`/`.zshrc`.
 - **Keyring**: service `bifrost-cli`, account `profile:<context-id>:<kind>`; kinds `virtual-key`, `management-key`,
   `session-token`, `agent-token`, `agent-refresh-token`, `agent-user`, `agent-virtual-key-id`.
@@ -141,13 +142,14 @@ update      -> config
 
 - `apis.BuildEndpoint` (harness launch, `configure`, MCP URL) does not enforce HTTPS.
 - The launcher ignores global flags, `BIFROST_STATE_PATH` and `BIFROST_*` credential variables; it has no project selector.
-- `auto_install_harness`, `auto_attach_mcp`, `tui.RunConfirmSettings` are unused; MCP attach always runs in the launcher, never on direct launch.
+- `auto_install_harness` and `auto_attach_mcp` are unused; MCP attach always runs in the launcher, never on direct launch.
 - The launch banner says "Enterprise SSO" whenever a token exists, even if the harness uses the virtual key.
 - Catalog tests and generation need the downloaded spec, pinned to an upstream commit in `scripts/fetch-openapi.sh`.
 
 ## Checks
 
-`scripts/check.sh` (gofmt, module tidiness, vet, tests); `scripts/check-full.sh` (adds race tests, build,
-`scripts/testconfigure.py`, secret, vulnerability and licence checks). CI (`.github/workflows/ci.yml`) runs them
+`scripts/check.sh` (module tidiness, `.golangci.yml` lint with formatting and vet, tests); `scripts/check-full.sh`
+(adds race tests, build, `scripts/testconfigure.py`, secret check, and lint, dead code, vulnerability and licence
+checks for three OSes). CI (`.github/workflows/ci.yml`) runs them
 ([ADR-0002](documents/architecture/adr/0002-enforce-quality-gates-in-ci.md)).
 `scripts/auditmanagement.py` compares server routes with the catalog; it needs gateway and Enterprise source checkouts.

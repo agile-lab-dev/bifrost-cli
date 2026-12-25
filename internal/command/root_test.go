@@ -537,7 +537,7 @@ func TestAuthPrintTokenBrowserLogin(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		defer response.Body.Close()
+		defer func() { _ = response.Body.Close() }()
 		if response.StatusCode != http.StatusOK {
 			return fmt.Errorf("callback status = %d", response.StatusCode)
 		}
@@ -1933,7 +1933,7 @@ func TestProjectInferenceHeaders(t *testing.T) {
 // TestInvalidProjectSelectionMakesNoRequests rejects ambiguous and injectable input early.
 func TestInvalidProjectSelectionMakesNoRequests(t *testing.T) {
 	for _, flags := range [][]string{{"--project-id", ""}, {"--project-name", " "}, {"--project-id", "one", "--project-name", "two"}, {"--project-name", "one\r\nX-Other: bad"}} {
-		runner, _, _ := newTestRunner(t, testRoundTripFunc(func(req *http.Request) (*http.Response, error) { t.Fatal("unexpected request"); return nil, nil }))
+		runner, _, _ := newTestRunner(t, testRoundTripFunc(func(_ *http.Request) (*http.Response, error) { t.Fatal("unexpected request"); return nil, nil }))
 		args := append([]string{"chat", "--model", "test", "--message", "hello"}, flags...)
 		if err := runner.Run(context.Background(), args); err == nil {
 			t.Fatalf("accepted %q", flags)

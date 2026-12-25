@@ -1,3 +1,4 @@
+// Package installer installs coding agents with npm.
 package installer
 
 import (

@@ -10,3 +10,4 @@
 [fix]: gateway redirects that change the port are refused, including a loopback switch between http and https on default ports, and the refusal names only scheme, host and path
 [fix]: request paths with a `.` or `..` segment, plain or percent-encoded, and path parameters containing one, are rejected before anything is sent
 [fix]: underline colour in `--tabs` mode no longer resets the text style or turns on blink
+[fix]: directories Bifrost creates for its config and state (`~/.bifrost` by default) are now 0700 instead of 0755; existing directories are not changed

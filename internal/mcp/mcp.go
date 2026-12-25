@@ -1,3 +1,4 @@
+// Package mcp registers the gateway's MCP server with a coding agent, on a best-effort basis.
 package mcp
 
 import (

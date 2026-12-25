@@ -971,7 +971,7 @@ func TestProjectConfigureRoundTrip(t *testing.T) {
 			t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "xdg"))
 			t.Setenv("PI_CODING_AGENT_DIR", filepath.Join(home, "pi"))
 			t.Setenv("BIFROST_VIRTUAL_KEY", "sk-bf-test")
-			runner, _, _ := newTestRunner(t, testRoundTripFunc(func(req *http.Request) (*http.Response, error) { t.Fatal("configure made a request"); return nil, nil }))
+			runner, _, _ := newTestRunner(t, testRoundTripFunc(func(_ *http.Request) (*http.Response, error) { t.Fatal("configure made a request"); return nil, nil }))
 			for _, flags := range [][]string{{"--project-id", "project-old"}, {"--project-name", "project-new"}} {
 				args := append([]string{"configure", agent, "--model", "test/model"}, flags...)
 				if err := runner.Run(context.Background(), args); err != nil {

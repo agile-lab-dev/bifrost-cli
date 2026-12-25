@@ -211,7 +211,7 @@ func TestProjectLaunchRejectsConflictingOverrides(t *testing.T) {
 			home := t.TempDir()
 			testenv.SetHome(t, home)
 			sentinel := filepath.Join(home, "config.json")
-			if err := os.WriteFile(sentinel, []byte(`{"keep":true}`), 0600); err != nil {
+			if err := os.WriteFile(sentinel, []byte(`{"keep":true}`), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			t.Setenv("OPENCODE_CONFIG", sentinel)

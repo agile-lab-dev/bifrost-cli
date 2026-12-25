@@ -1,3 +1,4 @@
+// Package tui holds the Bubble Tea chooser and confirm dialogs.
 package tui
 
 import (
@@ -17,9 +18,11 @@ import (
 	"github.com/maximhq/bifrost/cli/internal/ui/logo"
 )
 
-const issuesURL = "https://github.com/maximhq/bifrost/issues/new"
-const repoURL = "https://github.com/maximhq/bifrost"
-const docsURL = "https://docs.getbifrost.ai/quickstart/cli/getting-started"
+const (
+	issuesURL = "https://github.com/maximhq/bifrost/issues/new"
+	repoURL   = "https://github.com/maximhq/bifrost"
+	docsURL   = "https://docs.getbifrost.ai/quickstart/cli/getting-started"
+)
 
 // HarnessOption represents a selectable coding harness (e.g. Claude Code, Codex)
 // with its installation status.
@@ -1438,9 +1441,8 @@ func (m chooserModel) requestEnterpriseAuth() (tea.Model, tea.Cmd) {
 		m.phase = phaseSummary
 		m.vkInput.Blur()
 		return m, nil
-	} else {
-		m.loginRequested = true
 	}
+	m.loginRequested = true
 	return m, tea.Quit
 }
 
@@ -1689,11 +1691,11 @@ func openBrowser(url string) {
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "darwin":
-		cmd = exec.Command("open", url)
+		cmd = exec.CommandContext(context.Background(), "open", url)
 	case "windows":
-		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
+		cmd = exec.CommandContext(context.Background(), "rundll32", "url.dll,FileProtocolHandler", url)
 	default:
-		cmd = exec.Command("xdg-open", url)
+		cmd = exec.CommandContext(context.Background(), "xdg-open", url)
 	}
 	_ = cmd.Start()
 }

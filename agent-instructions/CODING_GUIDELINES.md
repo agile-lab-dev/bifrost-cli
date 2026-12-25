@@ -14,9 +14,10 @@ Tests of `internal/operations` need `scripts/fetch-openapi.sh` to have run once.
 
 The quality gates.
 
-- `scripts/check.sh [--fix]`: format, `go mod tidy -diff`, fetch `openapi.json`, vet, tests. `--fix` rewrites formatting.
+- `scripts/check.sh [--fix]`: `go mod tidy -diff`, fetch `openapi.json`, `golangci-lint` on the host
+  (formatting and vet included), tests. `--fix` rewrites formatting.
 - `scripts/check-full.sh`: `check.sh`, shuffled race tests, `build.sh`, subprocess integration suite,
-  `gitleaks` on the git history, and `govulncheck` and `go-licenses` for linux, darwin and windows.
+  `gitleaks` on the git history, and `golangci-lint`, `deadcode`, `govulncheck` and `go-licenses` for linux, darwin and windows.
   Run it before a pull request.
 
 CI ([ci.yml](../.github/workflows/ci.yml)) runs `check-full.sh` on Linux and the tests on macOS and Windows,
@@ -33,7 +34,8 @@ Version control: see [VERSION_CONTROL.md](VERSION_CONTROL.md).
 
 ## Coding rules
 
-- Match the surrounding code. Keep it `gofmt` clean.
+- Match the surrounding code. Keep it `gofumpt` clean.
+- Fix lint findings. A `//nolint` names the linter and a reason ([.golangci.yml](../.golangci.yml)).
 - Exported and non-trivial functions carry a short Go doc comment.
 - Wrap errors with context: `fmt.Errorf("...: %w", err)`.
 - Do not print, log or persist credentials, except as listed in

@@ -19,14 +19,14 @@ func TestRelayTerminalInputForwardsAndStops(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer source.Close()
-	defer sourceWriter.Close()
+	defer func() { _ = source.Close() }()
+	defer func() { _ = sourceWriter.Close() }()
 	destination, destinationWriter, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer destination.Close()
-	defer destinationWriter.Close()
+	defer func() { _ = destination.Close() }()
+	defer func() { _ = destinationWriter.Close() }()
 
 	stop := make(chan struct{})
 	done := make(chan struct{})
@@ -149,7 +149,7 @@ func TestHandleCommandKeyKeepsHomeCommandModeWithoutTabs(t *testing.T) {
 		commandMode: true,
 	}
 
-	tm.handleCommandKey(nil, nil, nil, prefix)
+	_ = tm.handleCommandKey(context.TODO(), nil, nil, prefix)
 
 	if !tm.commandMode {
 		t.Fatal("expected command mode to stay active when there are no tabs to resume")
@@ -168,7 +168,7 @@ func TestHandleCommandKeyEscapeReopensChooserWhenNoTabs(t *testing.T) {
 		commandMode: true,
 	}
 
-	err := tm.handleCommandKey(context.Background(), func(ctx context.Context, notify func(TabNoticeLevel, string), tabBarLine func() string, stdinReader io.Reader, seed *LaunchSpec) (*LaunchSpec, error) {
+	err := tm.handleCommandKey(context.Background(), func(_ context.Context, _ func(TabNoticeLevel, string), _ func() string, _ io.Reader, _ *LaunchSpec) (*LaunchSpec, error) {
 		called = true
 		return nil, nil
 	}, nil, 0x1b)
@@ -461,7 +461,7 @@ func TestHandleCommandKeySpaceClearsNoticeAndResumes(t *testing.T) {
 		tabs:        []*Tab{{id: 1, label: "Codex"}},
 	}
 
-	tm.handleCommandKey(nil, nil, nil, ' ')
+	_ = tm.handleCommandKey(context.TODO(), nil, nil, ' ')
 
 	if tm.commandMode {
 		t.Fatal("expected command mode to exit after space resume")
@@ -485,7 +485,7 @@ func TestHandleCommandKeyEscapeClearsStickyErrorAndStaysInCommandMode(t *testing
 		tabs:         []*Tab{{id: 1, label: "Codex"}},
 	}
 
-	tm.handleCommandKey(nil, nil, nil, 0x1b)
+	_ = tm.handleCommandKey(context.TODO(), nil, nil, 0x1b)
 
 	if !tm.commandMode {
 		t.Fatal("expected command mode to stay enabled after clearing sticky error")
@@ -510,7 +510,7 @@ func TestHandleCommandKeyEscapeClearsStickyErrorBeforeQuitConfirm(t *testing.T) 
 		tabs:         []*Tab{{id: 1, label: "Codex"}},
 	}
 
-	tm.handleCommandKey(nil, nil, nil, 0x1b)
+	_ = tm.handleCommandKey(context.TODO(), nil, nil, 0x1b)
 
 	if tm.noticeText != "" {
 		t.Fatalf("expected sticky error notice to clear before quit confirm, got %q", tm.noticeText)
@@ -563,7 +563,7 @@ func TestHandleCommandKeyEnterDoesNotResumeWhileStickyErrorIsShown(t *testing.T)
 		tabs:         []*Tab{{id: 1, label: "Codex"}},
 	}
 
-	tm.handleCommandKey(nil, nil, nil, '\r')
+	_ = tm.handleCommandKey(context.TODO(), nil, nil, '\r')
 
 	if !tm.commandMode {
 		t.Fatal("expected sticky error to keep tab manager in command mode")
@@ -621,7 +621,7 @@ func TestRemoveLastTabSignalsCloseForAppRelaunch(t *testing.T) {
 	t.Parallel()
 
 	var out bytes.Buffer
-	tab := &Tab{id: 1, label: "Codex", done: make(chan struct{})}
+	tab := &Tab{id: 1, label: "Codex"}
 	tm := &TabManager{
 		stdout:    &out,
 		rows:      24,
@@ -778,21 +778,12 @@ func TestDecodeCSIuPreservesShiftTab(t *testing.T) {
 }
 
 func TestPrefersFullscreenChooserAppleTerminal(t *testing.T) {
-	old := os.Getenv("TERM_PROGRAM")
-	t.Cleanup(func() {
-		if old == "" {
-			os.Unsetenv("TERM_PROGRAM")
-			return
-		}
-		os.Setenv("TERM_PROGRAM", old)
-	})
-
-	os.Setenv("TERM_PROGRAM", "Apple_Terminal")
+	t.Setenv("TERM_PROGRAM", "Apple_Terminal")
 	if !prefersFullscreenChooser() {
 		t.Fatal("expected Apple Terminal to use fullscreen chooser fallback")
 	}
 
-	os.Setenv("TERM_PROGRAM", "iTerm.app")
+	t.Setenv("TERM_PROGRAM", "iTerm.app")
 	if prefersFullscreenChooser() {
 		t.Fatal("did not expect iTerm to use fullscreen chooser fallback")
 	}
@@ -940,6 +931,42 @@ func TestHandleTabBarMouseEventResumesCommandMode(t *testing.T) {
 	}
 	if tm.activeIdx != 1 {
 		t.Fatalf("activeIdx = %d, want 1", tm.activeIdx)
+	}
+}
+
+// The cursor is captured where the child shows it, and after any chunk that leaves it visible.
+func TestReadPTYSavesCursorPosition(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		name    string
+		visible bool
+		output  string
+		x, y    int32
+	}{
+		{"at the show sequence", false, "\x1b[3;5H\x1b[?25h\x1b[9;9H\x1b[?25l", 4, 2},
+		{"after a visible chunk", true, "\x1b[6;7H", 6, 5},
+	} {
+		source, writer, err := os.Pipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = source.Close() }()
+		if _, err := writer.WriteString(test.output); err != nil {
+			t.Fatal(err)
+		}
+		if err := writer.Close(); err != nil {
+			t.Fatal(err)
+		}
+		tab := &Tab{ptmx: source, vt: vt10x.New(vt10x.WithSize(20, 12))}
+		tab.cursorVisible.Store(test.visible)
+
+		(&TabManager{}).readPTY(tab)
+
+		x, y := tab.cursorSavedX.Load(), tab.cursorSavedY.Load()
+		if !tab.cursorSavedValid.Load() || x != test.x || y != test.y {
+			t.Fatalf("%s: saved cursor = (%d, %d, %t), want (%d, %d, true)", test.name, x, y, tab.cursorSavedValid.Load(), test.x, test.y)
+		}
 	}
 }
 

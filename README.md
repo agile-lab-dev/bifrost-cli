@@ -261,7 +261,7 @@ an agent file edited after Bifrost configured it unless `--force` is supplied.
 
 ## Test
 
-Fast gates (format, module tidiness, vet, tests):
+Fast gates (module tidiness, lint with formatting and vet, tests):
 
 ```bash
 scripts/check.sh        # --fix rewrites formatting
@@ -269,7 +269,7 @@ scripts/check.sh        # --fix rewrites formatting
 
 Every gate: also shuffled race tests, build, the subprocess suite
 (needs [uv](https://docs.astral.sh/uv/)), a secret scan of the git history, and
-vulnerability and licence checks for Linux, macOS and Windows:
+lint, dead code, vulnerability and licence checks for Linux, macOS and Windows:
 
 ```bash
 scripts/check-full.sh

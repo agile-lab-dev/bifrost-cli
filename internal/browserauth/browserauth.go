@@ -88,7 +88,7 @@ type TokenResponse struct {
 
 // Status describes the browser authentication capability of a gateway.
 type Status struct {
-	IdPConfigured         bool  `json:"idp_configured"`
+	IDPConfigured         bool  `json:"idp_configured"`
 	VirtualKeyAuthEnabled *bool `json:"virtual_key_auth_enabled"`
 }
 
@@ -131,7 +131,7 @@ func (c *Client) SignIn(ctx context.Context, noBrowser bool) (TokenResponse, err
 	if err != nil {
 		return response, fmt.Errorf("discover browser sign-in: %w", err)
 	}
-	if !status.IdPConfigured {
+	if !status.IDPConfigured {
 		return response, errors.New("browser SSO is not enabled on this gateway")
 	}
 
@@ -150,7 +150,7 @@ func (c *Client) SignIn(ctx context.Context, noBrowser bool) (TokenResponse, err
 	if err != nil {
 		return response, err
 	}
-	defer listener.Close()
+	defer func() { _ = listener.Close() }()
 	redirectURI := "http://" + listener.Addr().String() + callbackPath
 	deviceName := strings.TrimSpace(c.DeviceName)
 	if deviceName == "" {
@@ -504,7 +504,7 @@ func (c *Client) doJSONWithToken(ctx context.Context, method, path string, input
 	if err != nil {
 		return client.TransportError(err)
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	data, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
 	if err != nil {
 		return err
@@ -537,11 +537,11 @@ func openBrowser(target string) error {
 	var command *exec.Cmd
 	switch runtime.GOOS {
 	case "darwin":
-		command = exec.Command("open", target)
+		command = exec.CommandContext(context.Background(), "open", target)
 	case "windows":
-		command = exec.Command("rundll32", "url.dll,FileProtocolHandler", target)
+		command = exec.CommandContext(context.Background(), "rundll32", "url.dll,FileProtocolHandler", target)
 	default:
-		command = exec.Command("xdg-open", target)
+		command = exec.CommandContext(context.Background(), "xdg-open", target)
 	}
 	if err := command.Start(); err != nil {
 		return err

@@ -17,7 +17,7 @@ import (
 // Tool search lets Claude load tool definitions on demand, while gateway model
 // discovery lets it query models exposed by Bifrost's Anthropic-compatible
 // endpoint. Existing user overrides always win.
-func claudePreLaunch(baseURL, apiKey, model string) ([]string, func(), error) {
+func claudePreLaunch(_, _, model string) ([]string, func(), error) {
 	var env []string
 	if _, exists := os.LookupEnv("ENABLE_TOOL_SEARCH"); !exists {
 		env = append(env, "ENABLE_TOOL_SEARCH=true")
@@ -90,7 +90,7 @@ func claudeWriteNativeConfig(baseURL, apiKey, model string) error {
 		return fmt.Errorf("marshal claude settings: %w", err)
 	}
 
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o755); err != nil { //nolint:gosec // G301: ~/.claude belongs to Claude Code, not to Bifrost
 		return fmt.Errorf("create claude config dir: %w", err)
 	}
 	return config.WriteAtomic(settingsPath, b, 0o600)

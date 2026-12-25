@@ -6,20 +6,19 @@ import (
 	"context"
 	"io"
 	"os"
+	"os/exec"
 	"os/signal"
 	"syscall"
 	"time"
 
 	"github.com/creack/pty"
 	"golang.org/x/term"
-
-	"os/exec"
 )
 
 // runWithPTY starts cmd attached to a new pseudo-terminal and relays I/O
 // between the outer terminal and the PTY master. This lets TUI apps render
 // correctly while bifrost retains control of the process.
-func runWithPTY(ctx context.Context, stdout io.Writer, cmd *exec.Cmd) error {
+func runWithPTY(_ context.Context, stdout io.Writer, cmd *exec.Cmd) error {
 	// Get the initial terminal size from the real terminal
 	sz, err := pty.GetsizeFull(os.Stdin)
 	if err != nil {
@@ -32,7 +31,7 @@ func runWithPTY(ctx context.Context, stdout io.Writer, cmd *exec.Cmd) error {
 	if err != nil {
 		return err
 	}
-	defer ptmx.Close()
+	defer func() { _ = ptmx.Close() }()
 
 	// Handle SIGWINCH — propagate terminal resizes to the PTY
 	sigCh := make(chan os.Signal, 1)

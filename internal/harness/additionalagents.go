@@ -38,7 +38,7 @@ func writePiConfig(paths []string, baseURL, apiKey, model string) error {
 		model, _ = settings["defaultModel"].(string)
 	}
 	if model == "" {
-		return fmt.Errorf("Pi requires a model; pass --model provider/model")
+		return fmt.Errorf("Pi requires a model; pass --model provider/model") //nolint:staticcheck // ST1005: Pi is a product name
 	}
 	providers, err := nativeObject(models, "providers")
 	if err != nil {
@@ -211,8 +211,10 @@ func setAntigravitySettings(settings map[string]any, model string) error {
 	return nil
 }
 
-const agyBlockStart = "# >>> bifrost antigravity >>>"
-const agyBlockEnd = "# <<< bifrost antigravity <<<"
+const (
+	agyBlockStart = "# >>> bifrost antigravity >>>"
+	agyBlockEnd   = "# <<< bifrost antigravity <<<"
+)
 
 func shellLiteral(value string) (string, error) {
 	if strings.ContainsAny(value, "\x00\r\n") {
@@ -283,7 +285,7 @@ func antigravityPreLaunch(baseURL, apiKey, model string) ([]string, func(), erro
 	lockPath := path + ".bifrost-lock"
 	lock, err := os.OpenFile(lockPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
-		return nil, nil, fmt.Errorf("Antigravity settings are in use (or a previous launch left %s): %w", lockPath, err)
+		return nil, nil, fmt.Errorf("Antigravity settings are in use (or a previous launch left %s): %w", lockPath, err) //nolint:staticcheck // ST1005: Antigravity is a product name
 	}
 	_ = lock.Close()
 	release := func() { _ = os.Remove(lockPath) }

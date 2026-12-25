@@ -27,7 +27,7 @@ var ErrUpdateRequested = errors.New("update requested")
 type NewTabFunc func(ctx context.Context, notify func(level TabNoticeLevel, message string), tabBarLine func() string, stdinReader io.Reader, seed *LaunchSpec) (*LaunchSpec, error)
 
 // RunTabbed is not supported on Windows — falls back to single-session mode.
-func RunTabbed(ctx context.Context, stdout, stderr io.Writer, version string, updateVersion string, newTabFn NewTabFunc) error {
+func RunTabbed(ctx context.Context, stdout, stderr io.Writer, _, _ string, newTabFn NewTabFunc) error {
 	spec, err := newTabFn(ctx, func(TabNoticeLevel, string) {}, nil, nil, nil)
 	if err != nil {
 		return err

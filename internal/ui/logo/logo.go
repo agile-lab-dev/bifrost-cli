@@ -1,3 +1,4 @@
+// Package logo renders the logo and boot header.
 package logo
 
 import (

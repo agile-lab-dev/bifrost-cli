@@ -54,8 +54,12 @@ type canaryScenario struct {
 }
 
 var canaryScenarios = []canaryScenario{
-	{"ok", true}, {"error", true}, {"expired", true}, {"revoked", true},
-	{"ok", false}, {"error", false},
+	{"ok", true},
+	{"error", true},
+	{"expired", true},
+	{"revoked", true},
+	{"ok", false},
+	{"error", false},
 }
 
 // canaryRow is one invocation, after the global flags.

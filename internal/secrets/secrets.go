@@ -1,3 +1,4 @@
+// Package secrets stores credentials in the operating-system keyring.
 package secrets
 
 import (
@@ -12,7 +13,7 @@ const service = "bifrost-cli"
 
 // AgentAccessTokenPrefix identifies refreshable Bifrost Enterprise agent
 // access tokens without exposing or decoding their opaque contents.
-const AgentAccessTokenPrefix = "ck-bf-agent-"
+const AgentAccessTokenPrefix = "ck-bf-agent-" //nolint:gosec // G101: a public prefix, not a credential
 
 // Kind identifies a secret independently from the gateway profile metadata.
 type Kind string
@@ -21,14 +22,17 @@ type Kind string
 // interfaces used by command and session packages.
 type Keyring struct{}
 
+// Get reads a profile secret from the keyring.
 func (Keyring) Get(profileID string, kind Kind) (string, error) {
 	return Get(profileID, kind)
 }
 
+// Set stores a profile secret in the keyring.
 func (Keyring) Set(profileID string, kind Kind, value string) error {
 	return Set(profileID, kind, value)
 }
 
+// Delete removes a profile secret from the keyring.
 func (Keyring) Delete(profileID string, kind Kind) error {
 	return Delete(profileID, kind)
 }
@@ -97,9 +101,4 @@ func SetVirtualKey(profileID, value string) error {
 // Returns an empty string if no key is stored.
 func GetVirtualKey(profileID string) (string, error) {
 	return Get(profileID, VirtualKey)
-}
-
-// DeleteVirtualKey removes the virtual key for the given profile from the system keyring.
-func DeleteVirtualKey(profileID string) error {
-	return Delete(profileID, VirtualKey)
 }

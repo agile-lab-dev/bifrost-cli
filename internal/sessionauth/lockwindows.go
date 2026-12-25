@@ -17,7 +17,7 @@ func withFileLock(ctx context.Context, path string, action func() error) error {
 	if err != nil {
 		return fmt.Errorf("open session refresh lock: %w", err)
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	overlapped := new(windows.Overlapped)
 	for {
 		err = windows.LockFileEx(windows.Handle(file.Fd()), windows.LOCKFILE_EXCLUSIVE_LOCK|windows.LOCKFILE_FAIL_IMMEDIATELY, 0, 1, 0, overlapped)
@@ -33,6 +33,6 @@ func withFileLock(ctx context.Context, path string, action func() error) error {
 		case <-time.After(25 * time.Millisecond):
 		}
 	}
-	defer windows.UnlockFileEx(windows.Handle(file.Fd()), 0, 1, 0, overlapped) //nolint:errcheck
+	defer windows.UnlockFileEx(windows.Handle(file.Fd()), 0, 1, 0, overlapped) //nolint:errcheck // closing the file releases the lock anyway
 	return action()
 }

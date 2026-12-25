@@ -1,6 +1,8 @@
+// Package update checks for a newer CLI version and installs it after verifying its checksum.
 package update
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"net/http"
@@ -14,7 +16,7 @@ import (
 
 const (
 	baseURL        = "https://downloads.getmaxim.ai"
-	versionURL     = baseURL + "/bifrost-cli/latest/version.txt"
+	versionPath    = "/bifrost-cli/latest/version.txt"
 	checkInterval  = 24 * time.Hour
 	requestTimeout = 3 * time.Second
 )
@@ -64,7 +66,7 @@ func doCheck(currentVersion, statePath string) *CheckResult {
 	}
 
 	// Fetch latest version
-	latest, err := fetchLatestVersion()
+	latest, err := fetchLatestVersion(baseURL)
 	if err != nil {
 		return nil
 	}
@@ -72,13 +74,13 @@ func doCheck(currentVersion, statePath string) *CheckResult {
 	return compareVersions(currentVersion, latest)
 }
 
-func fetchLatestVersion() (string, error) {
+func fetchLatestVersion(base string) (string, error) {
 	client := &http.Client{Timeout: requestTimeout}
-	resp, err := client.Get(versionURL)
+	resp, err := get(client, base+versionPath)
 	if err != nil {
 		return "", err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("version check: status %d", resp.StatusCode)
@@ -104,6 +106,15 @@ func compareVersions(current, latest string) *CheckResult {
 		CheckedAt:       time.Now().Unix(),
 	}
 	return result
+}
+
+// get is client.Get with an explicit context.
+func get(client *http.Client, url string) (*http.Response, error) {
+	request, err := http.NewRequestWithContext(context.Background(), http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	return client.Do(request)
 }
 
 type parsedVersion struct {

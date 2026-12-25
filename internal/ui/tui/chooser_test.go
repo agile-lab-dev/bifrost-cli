@@ -2,7 +2,6 @@ package tui
 
 import (
 	"context"
-	"os"
 	"strings"
 	"testing"
 
@@ -10,21 +9,12 @@ import (
 )
 
 func TestPrefersPlainChooserLayoutAppleTerminal(t *testing.T) {
-	old := os.Getenv("TERM_PROGRAM")
-	t.Cleanup(func() {
-		if old == "" {
-			os.Unsetenv("TERM_PROGRAM")
-			return
-		}
-		os.Setenv("TERM_PROGRAM", old)
-	})
-
-	os.Setenv("TERM_PROGRAM", "Apple_Terminal")
+	t.Setenv("TERM_PROGRAM", "Apple_Terminal")
 	if !prefersPlainChooserLayout() {
 		t.Fatal("expected Apple Terminal to use the plain chooser layout")
 	}
 
-	os.Setenv("TERM_PROGRAM", "iTerm.app")
+	t.Setenv("TERM_PROGRAM", "iTerm.app")
 	if prefersPlainChooserLayout() {
 		t.Fatal("did not expect iTerm to use the plain chooser layout")
 	}
@@ -113,7 +103,7 @@ func TestChooserSummaryArrowEnterOpensSelectedOption(t *testing.T) {
 			Installed:             true,
 			SupportsModelOverride: true,
 		}},
-		FetchModels: func(ctx context.Context, baseURL, virtualKey string) ([]string, error) {
+		FetchModels: func(_ context.Context, _, _ string) ([]string, error) {
 			return []string{"gpt-4o-mini"}, nil
 		},
 	})
@@ -166,7 +156,7 @@ func TestChooserModelPickerRendersSearchInputAboveResults(t *testing.T) {
 	if searchIdx == -1 || inputIdx == -1 || resultsIdx == -1 || modelIdx == -1 {
 		t.Fatalf("expected search input and filtered results in view, got %q", view)
 	}
-	if !(searchIdx < inputIdx && inputIdx < resultsIdx && resultsIdx < modelIdx) {
+	if searchIdx >= inputIdx || inputIdx >= resultsIdx || resultsIdx >= modelIdx {
 		t.Fatalf("expected search input above filtered results, indexes search=%d input=%d results=%d model=%d", searchIdx, inputIdx, resultsIdx, modelIdx)
 	}
 	if strings.Contains(view, "\nenter\n") {
@@ -314,7 +304,7 @@ func TestChooserSummaryAlignsEnterpriseSSOValue(t *testing.T) {
 	m.summaryIdx = m.summaryIndexForAction(summaryActionEnterpriseSSO)
 	m.plainLayout = true
 
-	var baseURLColumn, ssoColumn = -1, -1
+	baseURLColumn, ssoColumn := -1, -1
 	for line := range strings.SplitSeq(m.View(), "\n") {
 		switch {
 		case strings.Contains(line, "Base URL"):
