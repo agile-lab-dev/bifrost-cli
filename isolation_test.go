@@ -29,19 +29,15 @@ func TestTestsDoNotAssignPackageVariables(t *testing.T) {
 				t.Fatal(err)
 			}
 			parsed[path] = file
-			for _, spec := range packageVariables(file) {
-				for _, name := range spec.Names {
-					variables[file.Name.Name+"."+name.Name] = true
+			for name, object := range file.Scope.Objects {
+				if object.Kind == ast.Var {
+					variables[file.Name.Name+"."+name] = true
 				}
 			}
 		}
 		for path, file := range parsed {
 			if !strings.HasSuffix(path, "_test.go") {
 				continue
-			}
-			local := map[any]bool{}
-			for _, spec := range packageVariables(file) {
-				local[spec] = true
 			}
 			ast.Inspect(file, func(node ast.Node) bool {
 				for _, target := range assigned(node) {
@@ -52,7 +48,7 @@ func TestTestsDoNotAssignPackageVariables(t *testing.T) {
 					// The parser leaves Obj nil for what this file does not
 					// declare: another file's variable, or an imported package.
 					shared := root.Obj == nil && (qualified || variables[file.Name.Name+"."+root.Name])
-					if shared || root.Obj != nil && local[root.Obj.Decl] {
+					if shared || root.Obj != nil && root.Obj == file.Scope.Lookup(root.Name) {
 						t.Errorf("%s: assigns package-level variable %s", files.Position(target.Pos()), types.ExprString(target))
 					}
 				}
@@ -60,19 +56,6 @@ func TestTestsDoNotAssignPackageVariables(t *testing.T) {
 			})
 		}
 	}
-}
-
-// packageVariables returns the package-level var declarations of file.
-func packageVariables(file *ast.File) []*ast.ValueSpec {
-	var specs []*ast.ValueSpec
-	for _, declaration := range file.Decls {
-		if general, ok := declaration.(*ast.GenDecl); ok && general.Tok == token.VAR {
-			for _, spec := range general.Specs {
-				specs = append(specs, spec.(*ast.ValueSpec))
-			}
-		}
-	}
-	return specs
 }
 
 // assigned returns the expressions node writes to.

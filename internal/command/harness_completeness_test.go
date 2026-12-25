@@ -28,13 +28,10 @@ func TestEveryHarnessIsListed(t *testing.T) {
 	configPaths := read(script, `(?s)def config_paths\(.*?\}\[agent\]`)
 	sources := read("../../HARNESS_SOURCES.md", `(?s).*`)
 	usage := map[string]string{
-		"help (root.go)":                     "help",
-		"run usage (infer.go)":               "run --help",
-		"configure usage (agentconfig.go)":   "configure --help",
-		"unconfigure usage (agentconfig.go)": "unconfigure --help",
-	}
-	for list, invocation := range usage {
-		usage[list] = runTranscript(t, strings.Fields(invocation))
+		"help (root.go)":                     runTranscript(t, []string{"help"}),
+		"run usage (infer.go)":               runTranscript(t, []string{"run", "--help"}),
+		"configure usage (agentconfig.go)":   runTranscript(t, []string{"configure", "--help"}),
+		"unconfigure usage (agentconfig.go)": runTranscript(t, []string{"unconfigure", "--help"}),
 	}
 	for _, id := range harness.IDs() {
 		word := `\b` + regexp.QuoteMeta(id) + `\b`

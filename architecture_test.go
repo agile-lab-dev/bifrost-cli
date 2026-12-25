@@ -9,7 +9,6 @@ import (
 	"regexp"
 	"strings"
 	"testing"
-	"unicode"
 )
 
 const modulePath = "github.com/maximhq/bifrost/cli"
@@ -74,7 +73,7 @@ func documentedDependencies(t *testing.T) map[string]map[string]bool {
 			current, line = strings.TrimSpace(name), imports
 			documented[current] = map[string]bool{}
 		}
-		for _, imported := range strings.FieldsFunc(line, func(r rune) bool { return r == ',' || unicode.IsSpace(r) }) {
+		for _, imported := range strings.Fields(strings.ReplaceAll(line, ",", " ")) {
 			documented[current][imported] = true
 		}
 	}
