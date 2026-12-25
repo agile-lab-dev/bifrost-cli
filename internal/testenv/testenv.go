@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -38,7 +39,7 @@ func isolate(home string) error {
 			errs = append(errs, os.Unsetenv(name))
 		}
 	}
-	errs = append(errs, os.Setenv("HOME", home), os.Setenv("USERPROFILE", home))
+	errs = append(errs, os.Setenv("HOME", home), os.Setenv("USERPROFILE", home), os.Setenv("APPDATA", appData(home)))
 	return errors.Join(errs...)
 }
 
@@ -47,4 +48,10 @@ func SetHome(t testing.TB, home string) {
 	t.Helper()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
+	t.Setenv("APPDATA", appData(home))
+}
+
+// appData is where Windows keeps per-user configuration below home.
+func appData(home string) string {
+	return filepath.Join(home, "AppData", "Roaming")
 }

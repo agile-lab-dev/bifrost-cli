@@ -95,8 +95,8 @@ Commands:
   claude, codex        Direct coding-agent aliases
   gemini, opencode     Direct coding-agent aliases
   pi, antigravity      Direct coding-agent aliases (also anti-gravity, agy, AGUI)
-  configure            Persist reversible coding-agent configuration
-  unconfigure          Restore coding-agent configuration from a receipt
+  configure            Persist reversible coding-agent or VS Code configuration
+  unconfigure          Restore coding-agent or VS Code configuration from a receipt
   context              Manage gateway contexts
   config               Get or set local context defaults
   auth                 Manage context credentials and sessions

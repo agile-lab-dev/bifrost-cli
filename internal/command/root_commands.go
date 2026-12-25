@@ -98,9 +98,9 @@ var commandSpecs = map[string]commandSpec{
 		},
 	},
 	"configure": {
-		offlineHelp: true, credentials: fixedCredentials(credentialVirtualKey),
-		handler: func(r *Runner, _ context.Context, env *environment, args []string) error {
-			return r.configureHarness(env, args)
+		offlineHelp: true, credentials: configureCredentialRequirements,
+		handler: func(r *Runner, ctx context.Context, env *environment, args []string) error {
+			return r.configureHarness(ctx, env, args)
 		},
 	},
 	"unconfigure": {
@@ -117,6 +117,15 @@ var commandSpecs = map[string]commandSpec{
 			return r.runResource(ctx, env, "virtual-keys", args)
 		},
 	},
+}
+
+// configureCredentialRequirements lets vscode list models with an SSO session;
+// every other agent persists the virtual key itself.
+func configureCredentialRequirements(args []string) credentialRequirements {
+	if len(args) > 0 && args[0] == vscodeAgent {
+		return credentialsInference
+	}
+	return credentialVirtualKey
 }
 
 func (r *Runner) runHTTPCommand(ctx context.Context, env *environment, args []string) error {

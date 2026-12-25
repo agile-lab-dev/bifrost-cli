@@ -17,6 +17,7 @@ Usage:
   bifrost config unset <default-model>
 $ bifrost configure --help
 Usage: bifrost configure <claude|codex|gemini|opencode|pi|antigravity> [--model MODEL] [--project-id ID|--project-name NAME] [--force]
+       bifrost configure vscode [--model MODEL]... [--no-browser] [--force]
 $ bifrost doctor --help
 Usage: bifrost doctor
 $ bifrost http --help
@@ -86,7 +87,7 @@ Usage: bifrost run <claude|codex|gemini|opencode|pi|antigravity> [--model MODEL]
 $ bifrost status --help
 Usage: bifrost status
 $ bifrost unconfigure --help
-Usage: bifrost unconfigure <claude|codex|gemini|opencode|pi|antigravity> [--force]
+Usage: bifrost unconfigure <claude|codex|gemini|opencode|pi|antigravity|vscode> [--force]
 $ bifrost usage --help
 Usage: bifrost usage [summary|budgets|rate-limits|models|apps]
 $ bifrost context --help

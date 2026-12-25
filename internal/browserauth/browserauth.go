@@ -200,11 +200,7 @@ func (c *Client) presentAuthorization(authorizeURL string, noBrowser bool) {
 	if noBrowser {
 		return
 	}
-	opener := c.OpenBrowser
-	if opener == nil {
-		opener = openBrowser
-	}
-	if err := opener(authorizeURL); err != nil {
+	if err := c.Open(authorizeURL); err != nil {
 		if c.Warning != nil {
 			c.Warning(fmt.Errorf("could not open the browser automatically: %w", err))
 		}
@@ -328,6 +324,14 @@ func randomValue(length int) (string, error) {
 		return "", err
 	}
 	return base64.RawURLEncoding.EncodeToString(value), nil
+}
+
+// Open shows target in the user's browser.
+func (c *Client) Open(target string) error {
+	if c.OpenBrowser != nil {
+		return c.OpenBrowser(target)
+	}
+	return openBrowser(target)
 }
 
 // openBrowser launches the platform browser without invoking a shell.

@@ -4,6 +4,7 @@ package apis
 import (
 	"fmt"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 
@@ -59,4 +60,37 @@ func ParseModels(body []byte) ([]string, error) {
 	}
 	sort.Strings(models)
 	return models, nil
+}
+
+// ModelEntry is a /v1/models entry with the metadata that editor configuration needs.
+type ModelEntry struct {
+	ID               string   `json:"id"`
+	MaxInputTokens   int      `json:"max_input_tokens"`
+	MaxOutputTokens  int      `json:"max_output_tokens"`
+	SupportedMethods []string `json:"supported_methods"`
+}
+
+// SupportsChat reports whether the model answers chat requests. Most providers
+// report no methods, so those models are assumed to chat.
+func (m ModelEntry) SupportsChat() bool {
+	return len(m.SupportedMethods) == 0 || slices.ContainsFunc(m.SupportedMethods, func(method string) bool {
+		// Bifrost, Cohere and Gemini names for chat.
+		return method == "chat_completion" || method == "chat" || method == "generateContent"
+	})
+}
+
+// ParseModelEntries returns the /v1/models entries, sorted and de-duplicated by ID.
+func ParseModelEntries(body []byte) ([]ModelEntry, error) {
+	var parsed struct {
+		Data []ModelEntry `json:"data"`
+	}
+	if err := sonic.Unmarshal(body, &parsed); err != nil {
+		return nil, fmt.Errorf("parse model response: %w", err)
+	}
+	for i := range parsed.Data {
+		parsed.Data[i].ID = strings.TrimSpace(parsed.Data[i].ID)
+	}
+	models := slices.DeleteFunc(parsed.Data, func(m ModelEntry) bool { return m.ID == "" })
+	slices.SortStableFunc(models, func(a, b ModelEntry) int { return strings.Compare(a.ID, b.ID) })
+	return slices.CompactFunc(models, func(a, b ModelEntry) bool { return a.ID == b.ID }), nil
 }

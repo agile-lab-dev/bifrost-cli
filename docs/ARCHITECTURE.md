@@ -77,6 +77,13 @@ update      -> config
 3. Failure: roll back to the pre-attempt state. Success: record SHA-256 hashes, clear `pending`.
 4. `unconfigure` restores originals; changed files or a pending receipt need `--force`.
 
+**VS Code configure** (`command/vscode.go`, writer `harness/vscode.go`; SSO session or virtual key)
+1. `vscode` is not in the harness registry, so it has no launcher row.
+2. List `/v1/models` and rewrite the `Bifrost` provider in `chatLanguageModels.json`; other providers stay raw JSON.
+3. The receipt holds only the original `Bifrost` entry. `unconfigure` restores that entry and keeps its current
+   `apiKey` and `settings` ([ADR-0001](documents/architecture/adr/0001-restore-vscode-configuration-per-entry.md)).
+4. No credential is written: the user sets the key in VS Code.
+
 ## Extension points
 
 **Harness**
@@ -123,7 +130,7 @@ update      -> config
 ## Invariants
 
 - Secrets live in the keyring, not in `state.json`; `SaveConfig` blanks `virtual_key`. Exceptions below.
-  - `configure` writes the virtual key into native files; receipts (0600) hold original file contents.
+  - `configure` writes the virtual key into native files (not for `vscode`); receipts (0600) hold original contents.
   - Temporary harness config and env can carry the credential; Claude SSO uses a token helper instead.
   - `auth print-token` writes a token to stdout by design.
   - Claude MCP attach passes the virtual key to `claude mcp add-json` as an argument.

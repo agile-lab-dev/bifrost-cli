@@ -259,6 +259,52 @@ Upstream configuration contracts and tested versions are recorded in
 Restoration receipts are owner-readable only. `unconfigure` refuses to overwrite
 an agent file edited after Bifrost configured it unless `--force` is supplied.
 
+### VS Code (Copilot Chat)
+
+`configure vscode` adds the gateway's chat models to VS Code as one provider named
+`Bifrost`. It is not a coding agent and has no launcher entry.
+
+```bash
+bifrost configure vscode                  # every chat model
+bifrost configure vscode --model openai/gpt-5 --model anthropic/claude-sonnet-5
+bifrost unconfigure vscode
+```
+
+On first setup, give VS Code a virtual key. VS Code does not ask for it:
+
+1. Run **Chat: Manage Language Models** from the Command Palette.
+2. Open the menu of the `Bifrost` provider and choose **Update API Key**.
+3. Paste a virtual key.
+
+The CLI lists models with your SSO session or virtual key and never writes either
+to the VS Code file. When it asks you to set the key and has no virtual key, it also
+prints the gateway's virtual keys page. On first setup it opens that page too;
+`--no-browser` only prints it.
+
+- The list holds the models that report both `max_input_tokens` and
+  `max_output_tokens`, and a chat method if they report `supported_methods`.
+  Without `--model`, the CLI prints the IDs it skips. Rerun the command when the
+  gateway's models change.
+- The list shows what the CLI's credential can see, which can differ from what the
+  key you paste into VS Code allows.
+- Every model is declared with tool calling and vision. Images fail on a text-only
+  model, and agent mode fails on a model without tool support.
+- A rerun keeps the provider's `apiKey` and `settings` and regenerates the rest.
+  It refuses an entry edited by hand unless `--force` is supplied.
+- `unconfigure` restores only the `Bifrost` entry, keeping its current `apiKey` and
+  `settings`, or removes it if there was none. VS Code can keep the stored key.
+- VS Code sends the stored key to whatever URL the models point at. When that
+  gateway changes, on `configure` or `unconfigure`, the CLI warns you to set the
+  key again.
+- Other providers are preserved. Comments in the file are lost.
+- One context at a time can configure VS Code.
+
+The file is `Code/User/chatLanguageModels.json` in your user configuration
+directory (`~/Library/Application Support` on macOS, `~/.config` on Linux,
+`%AppData%` on Windows). VS Code Insiders and non-default profiles are not covered.
+Copilot Business and Enterprise administrators must allow **Bring Your Own
+Language Model Key in VS Code**.
+
 ## Test
 
 Fast gates (module tidiness, 500-line limit on non-test Go files, lint with
@@ -454,9 +500,10 @@ MCP servers, project trust entries, and preferences remain available while
 authentication files and session history stay isolated. Changes made inside
 that temporary home are discarded when Codex exits.
 OpenCode receives the token in an owner-readable temporary provider config,
-which is deleted when the process exits. Persistent `configure` remains
-virtual-key-only so short-lived user credentials are never written to an
-agent's long-lived config.
+which is deleted when the process exits. Persistent `configure` for coding agents
+remains virtual-key-only so short-lived user credentials are never written to an
+agent's long-lived config. `configure vscode` also accepts an SSO session, because
+it writes no credential.
 
 Harness authentication and refresh behavior is intentionally explicit:
 

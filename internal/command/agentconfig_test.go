@@ -603,7 +603,7 @@ func TestPrintHelpWriteFailureReturnsError(t *testing.T) {
 // pipe while printing usage is reported instead of a false success.
 func TestConfigureHarnessUsageWriteFailureReturnsError(t *testing.T) {
 	runner := &Runner{Out: erroringWriter{err: errors.New("broken pipe")}}
-	if err := runner.configureHarness(nil, nil); err == nil {
+	if err := runner.configureHarness(context.Background(), nil, nil); err == nil {
 		t.Fatal("expected a write failure while printing usage to be reported")
 	}
 }
