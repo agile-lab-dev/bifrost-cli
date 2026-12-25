@@ -63,4 +63,6 @@ A gate is not weakened to get a green run.
 
 ### Risks
 - A new advisory blocks unrelated pull requests until Go or the module is bumped.
+- gitleaks scans every ref, so a finding on any branch fails every run until the branch is deleted
+  or `.gitleaksignore` lists the finding.
 - A failing run does not block a merge until the maintainers make the checks required on `main`.
