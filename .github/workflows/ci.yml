@@ -1,0 +1,69 @@
+name: CI
+
+# No branch filter on pull_request: pull requests can be stacked.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 5 * * 1" # weekly, for new advisories
+
+permissions:
+  contents: read
+
+env:
+  GOWORK: "off"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # gitleaks scans the history
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false # the scripts have no Python dependencies
+      - run: scripts/check-full.sh
+      - name: Tests ignore the caller's environment
+        run: |
+          CODEX_HOME=$(mktemp -d)
+          export CODEX_HOME BIFROST_SESSION=1 BIFROST_BASE_URL=https://bifrost.invalid
+          export BIFROST_CONTEXT=ci BIFROST_MANAGEMENT_KEY=ci-placeholder
+          go test -count=1 ./...
+          written=$(find "$CODEX_HOME" -mindepth 1)
+          [[ -z $written ]] || { printf 'tests wrote into CODEX_HOME:\n%s\n' "$written" >&2; exit 1; }
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: scripts/fetch-openapi.sh
+      - name: Test
+        run: |
+          # On Windows, the tests must not add or change agent files in the real profile.
+          profile() {
+            [[ $RUNNER_OS == Windows ]] || return 0
+            cd "$USERPROFILE"
+            for path in .claude .codex .gemini .bashrc; do
+              [[ ! -e $path ]] || { find "$path"; find "$path" -type f -exec sha256sum {} +; }
+            done | LC_ALL=C sort
+          }
+          before=$(profile)
+          go test ./...
+          after=$(profile)
+          diff <(echo "$before") <(echo "$after")

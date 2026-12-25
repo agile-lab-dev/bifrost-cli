@@ -25,6 +25,7 @@ Bifrost CLI (`github.com/maximhq/bifrost/cli`, binary `bifrost`): an interactive
 | `installer` | npm install of harnesses |
 | `mcp` | Best-effort registration of the gateway MCP server |
 | `update` | Version check and checksum-verified self-update |
+| `testenv` | Test-only: temporary home, caller variables cleared |
 
 ## Dependencies (internal imports only, "A -> B" = A imports B)
 
@@ -46,7 +47,7 @@ sessionauth -> browserauth, config, secrets
 update      -> config
 ```
 
-`apis`, `config`, `secrets`, `operations`, `output`, `ui/logo` import no internal package.
+`apis`, `config`, `secrets`, `operations`, `output`, `ui/logo`, `testenv` import no internal package.
 
 ## Main flows
 
@@ -142,5 +143,7 @@ update      -> config
 
 ## Checks
 
-`scripts/check.sh` (gofmt, vet, tests); `scripts/check-full.sh` (adds race tests, build, `scripts/testconfigure.py`).
+`scripts/check.sh` (gofmt, module tidiness, vet, tests); `scripts/check-full.sh` (adds race tests, build,
+`scripts/testconfigure.py`, secret, vulnerability and licence checks). CI (`.github/workflows/ci.yml`) runs them
+([ADR-0002](documents/architecture/adr/0002-enforce-quality-gates-in-ci.md)).
 `scripts/auditmanagement.py` compares server routes with the catalog; it needs gateway and Enterprise source checkouts.

@@ -5,20 +5,13 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
-)
 
-func setTestHome(t *testing.T, home string) {
-	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Setenv("USERPROFILE", home)
-		return
-	}
-	t.Setenv("HOME", home)
-}
+	"github.com/maximhq/bifrost/cli/internal/testenv"
+)
 
 func TestResolveManagedBinaryTargetFallsBackToCLIInstallLocation(t *testing.T) {
 	home := t.TempDir()
-	setTestHome(t, home)
+	testenv.SetHome(t, home)
 
 	binaryName := "bifrost"
 	if runtime.GOOS == "windows" {
@@ -38,7 +31,7 @@ func TestResolveManagedBinaryTargetFallsBackToCLIInstallLocation(t *testing.T) {
 
 func TestIsWrapperManagedBinaryPathMatchesCLIInstallLocation(t *testing.T) {
 	home := t.TempDir()
-	setTestHome(t, home)
+	testenv.SetHome(t, home)
 
 	binaryName := "bifrost"
 	if runtime.GOOS == "windows" {
@@ -63,7 +56,7 @@ func TestIsWrapperManagedBinaryPathMatchesCacheInstallLocation(t *testing.T) {
 	}
 
 	home := t.TempDir()
-	setTestHome(t, home)
+	testenv.SetHome(t, home)
 	if runtime.GOOS == "linux" {
 		xdg := filepath.Join(home, ".custom-cache")
 		t.Setenv("XDG_CACHE_HOME", xdg)

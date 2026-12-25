@@ -12,6 +12,7 @@ if [[ -n "$unformatted" ]]; then
   printf 'gofmt needed:\n%s\n' "$unformatted" >&2
   exit 1
 fi
+go mod tidy -diff
 
 scripts/fetch-openapi.sh
 go vet ./...
