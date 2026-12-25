@@ -103,6 +103,7 @@ update      -> config
 
 - **CLI**: `bifrost help` lists commands; also the aliases `anti-gravity|agy|agui`. Global flags: `--context --base-url --output --timeout --debug --quiet`.
 - **Exit codes**: 0 ok; 1 general/usage; 3 HTTP 401/403; 4 404; 5 409; 6 5xx, timeout, DNS/connection.
+  `status` and `auth status` exit 0 when a check fails; `doctor` exits 1.
 - **Files** in `~/.bifrost/`: `config.json` (`base_url`, `default_harness`, `default_model`; legacy `virtual_key`),
   `state.json` (contexts, selections, Claude role models, update check), `receipts/`, `locks/`.
   `receipts/` and `locks/` sit beside the state file, so `BIFROST_STATE_PATH` moves them.
