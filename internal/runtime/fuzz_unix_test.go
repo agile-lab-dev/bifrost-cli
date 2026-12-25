@@ -20,6 +20,7 @@ func FuzzCursorScanners(f *testing.F) {
 		f.Add([]byte(seed))
 	}
 	f.Add([]byte("\x1b[?25h\x1b[6 q\x1b[?25l\x1b[9 q\x1b[?25"))
+	f.Add([]byte("\x1b[2 q\x1b[?25h\x1b[6 q\x1b[?25h")) // the last of each wins
 	shapes := regexp.MustCompile(`\x1b\[([0-6]) q`)
 	f.Fuzz(func(t *testing.T, data []byte) {
 		show := bytes.LastIndex(data, []byte("\x1b[?25h"))
@@ -213,6 +214,7 @@ func FuzzComposeScrollbackView(f *testing.F) {
 	f.Add("a row wider than the view", "58:2::255:0:0", uint8(4), uint8(2), 1)
 	f.Add("", "x", uint8(0), uint8(9), -1)
 	f.Add("trailing     \nspaces", "é…界", uint8(8), uint8(1), 100)
+	f.Add("one\ntwo\nthree\nfour", "live\nlast", uint8(5), uint8(1), 1) // scrolled part of the way
 	f.Fuzz(func(t *testing.T, history, live string, cols, height uint8, offset int) {
 		// The renderer asks for at least one row and no negative width.
 		checkView(t, fuzzRows(history), fuzzRows(live), int(cols)%80, int(height)%40+1, offset)
