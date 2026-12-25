@@ -12,7 +12,7 @@ import (
 // over a running executable directly, so we move the old binary aside first.
 func atomicReplace(oldPath, newPath string) error {
 	backupPath := filepath.Join(filepath.Dir(oldPath), ".bifrost-old.exe")
-	os.Remove(backupPath) // clean up any previous backup
+	_ = os.Remove(backupPath) // clean up any previous backup
 
 	if err := os.Rename(oldPath, backupPath); err != nil {
 		return err
@@ -24,6 +24,6 @@ func atomicReplace(oldPath, newPath string) error {
 		}
 		return err
 	}
-	os.Remove(backupPath)
+	_ = os.Remove(backupPath)
 	return nil
 }

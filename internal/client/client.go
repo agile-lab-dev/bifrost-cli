@@ -237,7 +237,7 @@ func (c *Client) do(ctx context.Context, input Request) (*Response, error) {
 	if err != nil {
 		return nil, fmt.Errorf("request gateway: %w", TransportError(err))
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
 	if err != nil {
@@ -371,7 +371,7 @@ func (c *Client) stream(ctx context.Context, input Request, writer io.Writer) er
 	if err != nil {
 		return fmt.Errorf("request gateway: %w", TransportError(err))
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if c.DebugWriter != nil {
 		if _, err := fmt.Fprintf(c.DebugWriter, "< HTTP %d (streaming)\n", resp.StatusCode); err != nil {
 			return err

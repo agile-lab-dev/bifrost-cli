@@ -150,7 +150,7 @@ func (c *Client) SignIn(ctx context.Context, noBrowser bool) (TokenResponse, err
 	if err != nil {
 		return response, err
 	}
-	defer listener.Close()
+	defer func() { _ = listener.Close() }()
 	redirectURI := "http://" + listener.Addr().String() + callbackPath
 	deviceName := strings.TrimSpace(c.DeviceName)
 	if deviceName == "" {
@@ -504,7 +504,7 @@ func (c *Client) doJSONWithToken(ctx context.Context, method, path string, input
 	if err != nil {
 		return client.TransportError(err)
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	data, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
 	if err != nil {
 		return err

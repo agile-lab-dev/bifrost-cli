@@ -18,7 +18,7 @@ func withFileLock(ctx context.Context, path string, action func() error) error {
 	if err != nil {
 		return fmt.Errorf("open session refresh lock: %w", err)
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	for {
 		err = unix.Flock(int(file.Fd()), unix.LOCK_EX|unix.LOCK_NB)
 		if err == nil {

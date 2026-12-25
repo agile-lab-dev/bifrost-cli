@@ -537,7 +537,7 @@ func TestAuthPrintTokenBrowserLogin(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		defer response.Body.Close()
+		defer func() { _ = response.Body.Close() }()
 		if response.StatusCode != http.StatusOK {
 			return fmt.Errorf("callback status = %d", response.StatusCode)
 		}

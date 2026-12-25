@@ -170,7 +170,7 @@ func RunTabbed(ctx context.Context, stdout, stderr io.Writer, version string, up
 		}
 		return RunInteractive(ctx, stdout, stderr, *spec)
 	}
-	defer term.Restore(int(os.Stdin.Fd()), oldState)
+	defer func() { _ = term.Restore(int(os.Stdin.Fd()), oldState) }()
 
 	defer func() {
 		tm.resetHostInputModes()
@@ -221,7 +221,7 @@ func RunTabbed(ctx context.Context, stdout, stderr io.Writer, version string, up
 	if err != nil {
 		return fmt.Errorf("open /dev/tty: %w", err)
 	}
-	defer tm.stdinPollFd.Close()
+	defer func() { _ = tm.stdinPollFd.Close() }()
 
 	tm.stdinCh = make(chan stdinResult, 1)
 	go func() {
@@ -339,7 +339,7 @@ func (tm *TabManager) startTab(tab *Tab) {
 	// Wait for process exit
 	go func() {
 		tab.exitErr = tab.cmd.Cmd.Wait()
-		tab.ptmx.Close()
+		_ = tab.ptmx.Close()
 		tab.exited.Store(true)
 		if tab.cmd.Cleanup != nil {
 			tab.cmd.Cleanup()
@@ -433,7 +433,7 @@ func (tm *TabManager) readPTY(tab *Tab) {
 					// Capture the child's intended cursor position at the exact
 					// moment it shows the cursor, before any later bytes in the
 					// same chunk can move the live VT cursor elsewhere.
-					tab.vt.Write(data[:showEnd])
+					_, _ = tab.vt.Write(data[:showEnd])
 					tab.vt.Lock()
 					cursor := tab.vt.Cursor()
 					tab.vt.Unlock()
@@ -443,11 +443,11 @@ func (tm *TabManager) readPTY(tab *Tab) {
 					tm.traceClaudeCursorf(tab, "cursor_saved_from_show vt_cursor=(%d,%d)", cursor.X, cursor.Y)
 
 					if showEnd < len(data) {
-						tab.vt.Write(data[showEnd:])
+						_, _ = tab.vt.Write(data[showEnd:])
 					}
 				} else {
 					// Write to VT emulator — self-locking, parses ANSI sequences.
-					tab.vt.Write(data)
+					_, _ = tab.vt.Write(data)
 				}
 
 				if tab.cursorVisible.Load() {
@@ -1822,7 +1822,7 @@ func (tm *TabManager) closeCurrentTab() {
 	tm.mu.Unlock()
 
 	if tab.cmd != nil && tab.cmd.Cmd.Process != nil && !tab.exited.Load() {
-		tab.cmd.Cmd.Process.Signal(syscall.SIGHUP)
+		_ = tab.cmd.Cmd.Process.Signal(syscall.SIGHUP)
 	}
 }
 
@@ -2790,7 +2790,7 @@ func (tm *TabManager) handleResize() {
 			tab.vt.Resize(int(cols), contentRows)
 		}
 		if !tab.exited.Load() && tab.ptmx != nil {
-			pty.Setsize(tab.ptmx, sz)
+			_ = pty.Setsize(tab.ptmx, sz)
 		}
 	}
 	// When paused (chooser active), the chooser's View includes the tab bar

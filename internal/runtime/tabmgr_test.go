@@ -19,14 +19,14 @@ func TestRelayTerminalInputForwardsAndStops(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer source.Close()
-	defer sourceWriter.Close()
+	defer func() { _ = source.Close() }()
+	defer func() { _ = sourceWriter.Close() }()
 	destination, destinationWriter, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer destination.Close()
-	defer destinationWriter.Close()
+	defer func() { _ = destination.Close() }()
+	defer func() { _ = destinationWriter.Close() }()
 
 	stop := make(chan struct{})
 	done := make(chan struct{})
@@ -149,7 +149,7 @@ func TestHandleCommandKeyKeepsHomeCommandModeWithoutTabs(t *testing.T) {
 		commandMode: true,
 	}
 
-	tm.handleCommandKey(nil, nil, nil, prefix)
+	_ = tm.handleCommandKey(nil, nil, nil, prefix)
 
 	if !tm.commandMode {
 		t.Fatal("expected command mode to stay active when there are no tabs to resume")
@@ -461,7 +461,7 @@ func TestHandleCommandKeySpaceClearsNoticeAndResumes(t *testing.T) {
 		tabs:        []*Tab{{id: 1, label: "Codex"}},
 	}
 
-	tm.handleCommandKey(nil, nil, nil, ' ')
+	_ = tm.handleCommandKey(nil, nil, nil, ' ')
 
 	if tm.commandMode {
 		t.Fatal("expected command mode to exit after space resume")
@@ -485,7 +485,7 @@ func TestHandleCommandKeyEscapeClearsStickyErrorAndStaysInCommandMode(t *testing
 		tabs:         []*Tab{{id: 1, label: "Codex"}},
 	}
 
-	tm.handleCommandKey(nil, nil, nil, 0x1b)
+	_ = tm.handleCommandKey(nil, nil, nil, 0x1b)
 
 	if !tm.commandMode {
 		t.Fatal("expected command mode to stay enabled after clearing sticky error")
@@ -510,7 +510,7 @@ func TestHandleCommandKeyEscapeClearsStickyErrorBeforeQuitConfirm(t *testing.T) 
 		tabs:         []*Tab{{id: 1, label: "Codex"}},
 	}
 
-	tm.handleCommandKey(nil, nil, nil, 0x1b)
+	_ = tm.handleCommandKey(nil, nil, nil, 0x1b)
 
 	if tm.noticeText != "" {
 		t.Fatalf("expected sticky error notice to clear before quit confirm, got %q", tm.noticeText)
@@ -563,7 +563,7 @@ func TestHandleCommandKeyEnterDoesNotResumeWhileStickyErrorIsShown(t *testing.T)
 		tabs:         []*Tab{{id: 1, label: "Codex"}},
 	}
 
-	tm.handleCommandKey(nil, nil, nil, '\r')
+	_ = tm.handleCommandKey(nil, nil, nil, '\r')
 
 	if !tm.commandMode {
 		t.Fatal("expected sticky error to keep tab manager in command mode")
@@ -778,21 +778,12 @@ func TestDecodeCSIuPreservesShiftTab(t *testing.T) {
 }
 
 func TestPrefersFullscreenChooserAppleTerminal(t *testing.T) {
-	old := os.Getenv("TERM_PROGRAM")
-	t.Cleanup(func() {
-		if old == "" {
-			os.Unsetenv("TERM_PROGRAM")
-			return
-		}
-		os.Setenv("TERM_PROGRAM", old)
-	})
-
-	os.Setenv("TERM_PROGRAM", "Apple_Terminal")
+	t.Setenv("TERM_PROGRAM", "Apple_Terminal")
 	if !prefersFullscreenChooser() {
 		t.Fatal("expected Apple Terminal to use fullscreen chooser fallback")
 	}
 
-	os.Setenv("TERM_PROGRAM", "iTerm.app")
+	t.Setenv("TERM_PROGRAM", "iTerm.app")
 	if prefersFullscreenChooser() {
 		t.Fatal("did not expect iTerm to use fullscreen chooser fallback")
 	}

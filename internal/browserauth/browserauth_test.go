@@ -435,7 +435,7 @@ func TestSignInReportsBusyCallbackPort(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer occupied.Close()
+	defer func() { _ = occupied.Close() }()
 	port := occupied.Addr().(*net.TCPAddr).Port
 	gateway := ssoGateway(t, nil)
 	client := &Client{BaseURL: gateway.URL, HTTPClient: gateway.Client(), CallbackWait: time.Second, CallbackPort: port}
@@ -456,7 +456,7 @@ func TestSignInAcceptsPastedCallbackURL(t *testing.T) {
 	exchanged := make(chan string, 2)
 	gateway := ssoGateway(t, exchanged)
 	pasteReader, pasteWriter := io.Pipe()
-	defer pasteWriter.Close()
+	defer func() { _ = pasteWriter.Close() }()
 	var warnings []string
 	client := &Client{
 		BaseURL: gateway.URL, HTTPClient: gateway.Client(), CallbackWait: 5 * time.Second,
