@@ -1,7 +1,7 @@
 version: "2"
 linters:
   default: none
-  enable: [bodyclose, errcheck, errorlint, forbidigo, godox, gosec, govet, ineffassign, noctx, nolintlint, revive, staticcheck, unused]
+  enable: [bodyclose, errcheck, errorlint, forbidigo, funlen, gocyclo, godox, gosec, govet, ineffassign, noctx, nolintlint, revive, staticcheck, unused]
   settings:
     errcheck:
       exclude-functions: [fmt.Fprint, fmt.Fprintf, fmt.Fprintln]
