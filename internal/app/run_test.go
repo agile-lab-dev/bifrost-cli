@@ -6,7 +6,9 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	"reflect"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -87,6 +89,28 @@ func TestRunMovesConfigVirtualKeyToKeyring(t *testing.T) {
 	if got := f.config(); got.VirtualKey != "" || got.BaseURL != testGateway || got.DefaultModel != "p/m" {
 		t.Errorf("config = %+v", got)
 	}
+}
+
+// The key is in the keyring by then, so a config that cannot be rewritten is not fatal.
+func TestRunWarnsWhenMigratedConfigCannotBeSaved(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs a directory the test cannot write to")
+	}
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.json")
+	f := newRunFixture(t, Options{Config: path})
+	f.writeFile(path, `{"virtual_key":"sk-bf-config"}`)
+	if err := os.Chmod(dir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
+
+	f.run()
+
+	if !strings.HasPrefix(f.errOut.String(), "warning: save config after key migration: ") {
+		t.Errorf("stderr = %q", f.errOut.String())
+	}
+	f.wantCalls(checked, "chooser")
 }
 
 func TestRunKeepsKeyringVirtualKeyOverConfig(t *testing.T) {
@@ -217,6 +241,67 @@ func TestRunLaunchesAndReturnsToChooser(t *testing.T) {
 		}
 		if have := []string{got.BaseURL, got.VirtualKey, got.Harness, got.Model, got.Worktree}; !slices.Equal(have, []string{testGateway, "sk-bf-vk", "codex", "p/m", "wt"}) {
 			t.Errorf("chooser %d = %v", index, have)
+		}
+	}
+}
+
+// A later successful session clears the error of the one before.
+func TestRunClearsSessionErrorAfterSuccess(t *testing.T) {
+	f := newRunFixture(t, Options{})
+	f.writeConfig(`{"base_url":"https://gw.example"}`)
+	f.sessions = []error{errors.New("exit status 3"), nil}
+	choice := pick(tui.ChooserResult{Harness: "codex"})
+	f.choosers = []chooserStep{choice, choice}
+
+	f.run()
+
+	got := []string{f.configs[1].Message, f.configs[2].Message}
+	if !slices.Equal(got, []string{"exit status 3", ""}) {
+		t.Errorf("messages = %q", got)
+	}
+}
+
+// Role models saved by another command show up in the next chooser.
+func TestRunReloadsClaudeModelsForEachChooser(t *testing.T) {
+	f := newRunFixture(t, Options{})
+	f.writeConfig(`{"base_url":"https://gw.example"}`)
+	f.choosers = []chooserStep{pick(tui.ChooserResult{Harness: "codex"})}
+	f.app.runInteractive = func(context.Context, io.Writer, io.Writer, cliruntime.LaunchSpec) error {
+		state := f.state()
+		state.ProfileByID("default").ClaudeModels = map[string]string{"opus": "p/o"}
+		f.saveState(state)
+		return nil
+	}
+
+	f.run()
+
+	if got := f.configs[1].ClaudeModels["opus"]; got != "p/o" {
+		t.Errorf("next chooser role = %q", got)
+	}
+}
+
+// The Enterprise SSO bearer goes to the profile's gateway, never to an edited URL.
+func TestRunKeepsSessionFromEditedGatewayURL(t *testing.T) {
+	f := newRunFixture(t, Options{})
+	signedIn(t, f)
+	f.choosers = []chooserStep{func(cfg tui.ChooserConfig) (tui.ChooserResult, error) {
+		for _, baseURL := range []string{testGateway, "https://other.example"} {
+			if _, err := cfg.FetchModels(context.Background(), baseURL, ""); err != nil {
+				t.Errorf("FetchModels(%q) = %v", baseURL, err)
+			}
+		}
+		return tui.ChooserResult{Quit: true}, nil
+	}}
+
+	f.run()
+
+	// A request line ends with its Authorization header.
+	for _, want := range []string{
+		"GET https://gw.example/v1/models Bearer ck-bf-agent-old",
+		"GET https://other.example/v1/models ",
+	} {
+		if !slices.Contains(f.requests, want) {
+			t.Errorf("requests = %q, want %q", f.requests, want)
 		}
 	}
 }
@@ -401,6 +486,23 @@ func TestRunReturnsInstallPromptError(t *testing.T) {
 	f.nothingPersisted()
 }
 
+// An installation request still carries what the user had chosen.
+func TestRunKeepsChoicesAcrossInstallRequest(t *testing.T) {
+	f := newRunFixture(t, Options{})
+	f.writeConfig(`{"base_url":"https://gw.example"}`)
+	f.choosers = []chooserStep{pick(tui.ChooserResult{
+		Harness: "claude", Model: "p/m", VirtualKey: "sk-bf-vk", Worktree: "wt", InstallHarness: true,
+	})}
+	f.app.confirmInstall = func(string, string, string) (bool, error) { return false, nil }
+
+	f.run()
+
+	want := []string{testGateway, "sk-bf-vk", "claude", "p/m", "wt"}
+	if got := chooserValues(f.configs[1]); !slices.Equal(got, want) {
+		t.Errorf("next chooser = %q, want %q", got, want)
+	}
+}
+
 // signedIn stores an SSO session for the default profile at testGateway.
 func signedIn(t *testing.T, f *runFixture) {
 	t.Helper()
@@ -442,6 +544,9 @@ func TestRunChangesGatewayURL(t *testing.T) {
 			if got := f.state().ProfileByID("default").BaseURL; got != "https://new.example" {
 				t.Errorf("saved URL = %q", got)
 			}
+			if !slices.Contains(f.requests, "GET https://new.example/api/agent/auth/status ") {
+				t.Errorf("SSO not discovered on the new URL: %q", f.requests)
+			}
 			if stderr := f.errOut.String(); !strings.HasPrefix(stderr, test.warning) || (test.warning == "") != (stderr == "") {
 				t.Errorf("stderr = %q", stderr)
 			}
@@ -479,6 +584,13 @@ func TestRunSignsInWithEnterpriseSSO(t *testing.T) {
 		f.writeConfig(`{"base_url":"https://gw.example"}`)
 		f.idpConfigured, f.userJSON = true, user
 		f.choosers = []chooserStep{pick(tui.ChooserResult{Harness: "codex", Model: "p/m", VirtualKey: "sk-bf-vk", LoginRequested: true})}
+		// Choices are saved before sign-in, which can be slow or fail.
+		f.app.openBrowser = func(target string) error {
+			if f.state().Selections["default"] != (config.Selection{Harness: "codex", Model: "p/m"}) {
+				t.Error("browser opened before the selection was saved")
+			}
+			return f.browse(target)
+		}
 
 		f.run()
 
@@ -548,11 +660,14 @@ func TestRunSignsOutOfEnterpriseSSO(t *testing.T) {
 			f := newRunFixture(t, Options{})
 			signedIn(t, f)
 			f.logoutStatus = test.status
-			f.choosers = []chooserStep{pick(tui.ChooserResult{Harness: "codex", LogoutRequested: true})}
+			f.choosers = []chooserStep{pick(tui.ChooserResult{Harness: "codex", Model: "p/m", VirtualKey: "sk-bf-vk", LogoutRequested: true})}
 
 			f.run()
 
 			f.wantCalls(checked, "chooser", "chooser")
+			if f.state().Selections["default"] != (config.Selection{Harness: "codex", Model: "p/m"}) || f.keyringKey() != "sk-bf-vk" {
+				t.Errorf("preferences = %+v", f.state())
+			}
 			got := f.configs[1]
 			if !strings.HasPrefix(got.Message, test.message) || got.AfterSession || got.AgentSignedIn || len(f.store) != 0 {
 				t.Errorf("chooser = %+v, store = %v", got, f.store)

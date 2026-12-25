@@ -197,6 +197,39 @@ func TestRunTabbedResults(t *testing.T) {
 	}
 }
 
+// chooserValues are the choices a chooser opens with.
+func chooserValues(c tui.ChooserConfig) []string {
+	return []string{c.BaseURL, c.VirtualKey, c.Harness, c.Model, c.Worktree}
+}
+
+// A seed fills the chooser it opens, each time, and is not remembered.
+func TestRunTabbedSeedAppliesToItsChooserOnly(t *testing.T) {
+	f := newRunFixture(t, Options{Tabs: true, Worktree: "wt"})
+	f.writeConfig(`{"base_url":"https://gw.example","virtual_key":"sk-bf-vk","default_harness":"codex","default_model":"p/m"}`)
+	seed := &cliruntime.LaunchSpec{
+		BaseURL: "https://seed.example", VirtualKey: "sk-bf-seed", Model: "p/seed", Worktree: "seed",
+	}
+	seed.Harness.ID = "pi"
+	f.tabs(func(newTab cliruntime.NewTabFunc) error {
+		for _, from := range []*cliruntime.LaunchSpec{seed, seed, nil} {
+			if spec, err := newTab(context.Background(), nil, nil, nil, from); spec != nil || err != nil {
+				t.Errorf("newTab() = %v, %v", spec, err)
+			}
+		}
+		return cliruntime.ErrQuit
+	})
+
+	f.run()
+
+	seeded := []string{"https://seed.example", "sk-bf-seed", "pi", "p/seed", "seed"}
+	remembered := []string{testGateway, "sk-bf-vk", "codex", "p/m", "wt"}
+	for index, want := range [][]string{seeded, seeded, remembered} {
+		if got := chooserValues(f.configs[index]); !slices.Equal(got, want) {
+			t.Errorf("chooser %d = %q, want %q", index, got, want)
+		}
+	}
+}
+
 // A tab's chooser starts from the tab being edited, then from the user's edits.
 func TestRunTabbedChooser(t *testing.T) {
 	f := newRunFixture(t, Options{Tabs: true})
@@ -241,19 +274,19 @@ func TestRunTabbedChooser(t *testing.T) {
 			t.Errorf("chooser lost the tab bar or input: %+v", got)
 		}
 	}
-	values := func(c tui.ChooserConfig) []string {
-		return []string{c.BaseURL, c.VirtualKey, c.Harness, c.Model, c.Worktree}
-	}
 	first, second := f.configs[0], f.configs[1]
-	if want := []string{"https://seed.example", "sk-bf-seed", "pi", "p/seed", "seed"}; !slices.Equal(values(first), want) {
-		t.Errorf("seeded chooser = %v", values(first))
+	if want := []string{"https://seed.example", "sk-bf-seed", "pi", "p/seed", "seed"}; !slices.Equal(chooserValues(first), want) {
+		t.Errorf("seeded chooser = %v", chooserValues(first))
+	}
+	if !slices.Contains(f.requests, "GET https://seed.example/api/agent/auth/status ") {
+		t.Errorf("SSO not discovered on the seeded URL: %q", f.requests)
 	}
 	// The session belongs to the profile's gateway, not to the seeded one.
 	if first.AgentSignedIn || !second.AgentSignedIn {
 		t.Errorf("signed in = %t, %t", first.AgentSignedIn, second.AgentSignedIn)
 	}
-	if want := []string{testGateway, "sk-bf-edited", "nope", "p/edited", "edited"}; !slices.Equal(values(second), want) {
-		t.Errorf("second chooser = %v, want the seed applied only once", values(second))
+	if want := []string{testGateway, "sk-bf-edited", "nope", "p/edited", "edited"}; !slices.Equal(chooserValues(second), want) {
+		t.Errorf("second chooser = %v, want the seed applied only once", chooserValues(second))
 	}
 	if want := []string{"error: careful", "info: done"}; !slices.Equal(notices, want) {
 		t.Errorf("notices = %v", notices)
@@ -277,6 +310,7 @@ func TestRunTabbedChooserDismissals(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newRunFixture(t, Options{Tabs: true})
+			signedIn(t, f)
 			f.choosers = []chooserStep{func(tui.ChooserConfig) (tui.ChooserResult, error) { return test.result, nil }}
 			f.tabs(func(newTab cliruntime.NewTabFunc) error {
 				spec, err := newTab(context.Background(), nil, nil, nil, nil)
@@ -286,6 +320,10 @@ func TestRunTabbedChooserDismissals(t *testing.T) {
 				return cliruntime.ErrQuit
 			})
 			f.run()
+			// Their empty base URL is not an edit that ends the session.
+			if len(f.store) != 3 {
+				t.Errorf("store = %v", f.store)
+			}
 		})
 	}
 }
