@@ -66,8 +66,8 @@ type canaryRow struct {
 }
 
 // TestSecretCanary runs the non-interactive commands of canaryRows holding unique
-// credentials, with and without --debug, against a gateway that echoes what it
-// was sent on errors. No credential may reach the output or a file, except the
+// credentials, with table output and with JSON output and --debug, against a
+// gateway that echoes what it was sent on errors. No credential may reach the output or a file, except the
 // files configure writes (virtual key) and the stdout of auth print-token.
 //
 // Not run: the launcher (bare 'bifrost' and 'launch'), 'update' and browser
@@ -180,7 +180,7 @@ func canaryRows() []canaryRow {
 	return rows
 }
 
-// runCanaryScenario runs every row, with and without --debug.
+// runCanaryScenario runs every row with table output, then as JSON with --debug.
 func runCanaryScenario(t *testing.T, scenario canaryScenario, rows []canaryRow) {
 	// Stubs replace every agent, so run and the aliases never start a real one.
 	stubs := t.TempDir()
@@ -210,8 +210,9 @@ func runCanaryScenario(t *testing.T, scenario canaryScenario, rows []canaryRow) 
 	defer gateway.Close()
 	redacted := false
 	for _, row := range rows {
-		for _, globals := range []string{"--output json ", "--output json --debug "} {
+		for _, globals := range []string{"", "--output json --debug "} {
 			label := globals + row.command
+			t.Log(label) // names the row a scenario was on when it was killed
 			store := memorySecretStore{}
 			for kind, value := range credentials {
 				store["canary:"+string(kind)] = value
