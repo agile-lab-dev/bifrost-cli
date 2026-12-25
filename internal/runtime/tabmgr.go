@@ -211,39 +211,7 @@ func runTabbed(ctx context.Context, input inputTerminal, stdout, stderr io.Write
 	defer func() { _ = tm.stdinPollFd.Close() }()
 
 	tm.stdinCh = make(chan stdinResult, 1)
-	go func() {
-		buf := make([]byte, 4096)
-		for {
-			// Yield stdin to the chooser while paused.
-			for tm.stdinPaused.Load() {
-				time.Sleep(10 * time.Millisecond)
-			}
-			n, err := tm.stdinPollFd.Read(buf)
-			// Deadline-induced timeout — just retry.
-			if err != nil && os.IsTimeout(err) {
-				continue
-			}
-			// Re-check: may have been paused while blocked on Read.
-			if tm.stdinPaused.Load() {
-				if err != nil {
-					return
-				}
-				continue // discard — chooser owns stdin
-			}
-			res := stdinResult{}
-			if n > 0 {
-				res.data = make([]byte, n)
-				copy(res.data, buf[:n])
-			}
-			if err != nil {
-				res.err = err
-			}
-			tm.stdinCh <- res
-			if err != nil {
-				return
-			}
-		}
-	}()
+	go tm.readStdin()
 
 	// Main input loop
 	return tm.inputLoop(ctx, newTabFn, oldState)

@@ -178,6 +178,42 @@ func (tm *TabManager) inputLoop(ctx context.Context, newTabFn NewTabFunc, termSt
 	}
 }
 
+// readStdin sends what arrives on stdinPollFd to stdinCh until a read fails,
+// discarding it while the chooser owns the terminal.
+func (tm *TabManager) readStdin() {
+	buf := make([]byte, 4096)
+	for {
+		// Yield stdin to the chooser while paused.
+		for tm.stdinPaused.Load() {
+			time.Sleep(10 * time.Millisecond)
+		}
+		n, err := tm.stdinPollFd.Read(buf)
+		// Deadline-induced timeout — just retry.
+		if err != nil && os.IsTimeout(err) {
+			continue
+		}
+		// Re-check: may have been paused while blocked on Read.
+		if tm.stdinPaused.Load() {
+			if err != nil {
+				return
+			}
+			continue // discard — chooser owns stdin
+		}
+		res := stdinResult{}
+		if n > 0 {
+			res.data = make([]byte, n)
+			copy(res.data, buf[:n])
+		}
+		if err != nil {
+			res.err = err
+		}
+		tm.stdinCh <- res
+		if err != nil {
+			return
+		}
+	}
+}
+
 // waitForInput blocks until stdin data arrives, the context is cancelled,
 // or all tabs have closed — whichever comes first.
 func (tm *TabManager) waitForInput(ctx context.Context, pending *[]byte) error {
