@@ -3,6 +3,7 @@ package harness
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -164,6 +165,23 @@ func TestOpencodeRunArgs(t *testing.T) {
 		if got := opencodeArgs(tt.major, tt.model); !slices.Equal(got, tt.want) {
 			t.Errorf("opencodeArgs(%d, %q) = %#v, want %#v", tt.major, tt.model, got, tt.want)
 		}
+	}
+}
+
+// The version is detected once per process, so no other test may call
+// opencodeRunArgs.
+func TestOpencodeRunArgsUsesDetectedVersion(t *testing.T) {
+	stubs := t.TempDir()
+	name, script := "opencode", "#!/bin/sh\necho 2.0.0\n"
+	if runtime.GOOS == "windows" {
+		name, script = name+".cmd", "@echo 2.0.0\r\n"
+	}
+	if err := os.WriteFile(filepath.Join(stubs, name), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", stubs)
+	if got := opencodeRunArgs("gpt-4.1"); !slices.Equal(got, []string{"--standalone"}) {
+		t.Errorf("opencodeRunArgs() with OpenCode 2.0.0 on PATH = %#v", got)
 	}
 }
 
