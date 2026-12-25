@@ -1,3 +1,4 @@
 /bin/
 /internal/operations/openapi.json
 .tmp-skills/
+/dist/

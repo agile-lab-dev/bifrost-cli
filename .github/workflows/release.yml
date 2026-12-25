@@ -1,0 +1,65 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # release notes need the previous tag
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false # a release build takes nothing from other runs
+      # self-update only accepts these tags; GoReleaser also takes others, such as v1.0.0+1.
+      - name: Check the tag format
+        run: '[[ $GITHUB_REF_NAME =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]'
+      # A patch for an older line must not become "latest": installs and updates read it.
+      - name: Mark only the highest version as latest
+        run: |
+          highest=$(git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
+          echo "MAKE_LATEST=$([[ $GITHUB_REF_NAME == "$highest" ]] && echo true || echo false)" >>"$GITHUB_ENV"
+      - run: go run github.com/goreleaser/goreleaser/v2@v2.20.7 release --clean
+        env:
+          GOWORK: "off"
+          GITHUB_TOKEN: ${{ github.token }}
+          # One commit can carry both a release candidate and the release tag.
+          GORELEASER_CURRENT_TAG: ${{ github.ref_name }}
+
+  # Installs the published release the way a user does.
+  smoke:
+    needs: publish
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      BIFROST_VERSION: ${{ github.ref_name }}
+      ASSETS: ${{ github.server_url }}/${{ github.repository }}/releases/download/${{ github.ref_name }}
+    steps:
+      - if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -o pipefail
+          curl -fsSL "$ASSETS/install.sh" | sh
+          "$HOME/.bifrost/bin/bifrost" version | grep -F "bifrost $BIFROST_VERSION "
+      - if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          irm "$env:ASSETS/install.ps1" | iex
+          $version = & "$env:USERPROFILE\.bifrost\bin\bifrost.exe" version
+          if (-not $version.StartsWith("bifrost $env:BIFROST_VERSION ")) { throw "unexpected version: $version" }

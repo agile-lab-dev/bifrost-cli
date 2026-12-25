@@ -3,6 +3,7 @@ name: CI
 # No branch filter on pull_request: pull requests can be stacked.
 on:
   pull_request:
+  workflow_call: # release.yml runs every gate before publishing
   push:
     branches: [main]
   schedule:
@@ -67,3 +68,8 @@ jobs:
           go test ./...
           after=$(profile)
           diff <(echo "$before") <(echo "$after")
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: Test the install scripts
+        run: uv run --no-project --python '>=3.11' scripts/testinstall.py -v

@@ -91,7 +91,9 @@ func (a *App) Run(ctx context.Context) error {
 			return err
 		}
 		if shouldUpdate {
-			return a.updateAndRestart()
+			if installed, err := a.updateAndRestart(); installed || err != nil {
+				return err
+			}
 		}
 		updateVersion = ""
 	}
@@ -152,29 +154,42 @@ func (a *App) awaitUpdate(updateCh <-chan *update.CheckResult) string {
 	// Wait for update check to complete (up to 4s — the HTTP request has a 3s timeout).
 	select {
 	case result := <-updateCh:
-		if result != nil && result.UpdateAvailable {
-			a.state.LastVersionCheck = result.CheckedAt
-			a.state.LastKnownVersion = result.LatestVersion
-			_ = config.SaveState(a.statePath, a.state) // best-effort
-			return result.LatestVersion
+		if result != nil {
+			a.saveVersionCheck(result.LatestVersion, result.CheckedAt)
+			if result.UpdateAvailable {
+				return result.LatestVersion
+			}
 		}
 	case <-time.After(4 * time.Second):
 	}
 	return ""
 }
 
-// updateAndRestart installs the latest release and re-executes it.
-func (a *App) updateAndRestart() error {
-	if err := a.selfUpdate(a.out, a.opts.Version); err != nil {
-		return fmt.Errorf("update failed: %w", err)
+// saveVersionCheck caches the latest version; an empty one forces a new check.
+func (a *App) saveVersionCheck(latest string, checkedAt int64) {
+	a.state.LastKnownVersion = latest
+	a.state.LastVersionCheck = checkedAt
+	_ = config.SaveState(a.statePath, a.state) // best-effort
+}
+
+// updateAndRestart installs the latest release and re-executes it. When there is
+// nothing to install it drops the cached version and returns false.
+func (a *App) updateAndRestart() (bool, error) {
+	installed, err := a.selfUpdate(a.out, a.opts.Version)
+	if err != nil {
+		return false, fmt.Errorf("update failed: %w", err)
+	}
+	if !installed {
+		a.saveVersionCheck("", 0)
+		return false, nil
 	}
 	// Re-exec with the updated binary.
 	execPath, err := os.Executable()
 	if err != nil {
 		fmt.Fprintf(a.out, "Updated successfully. Please restart bifrost.\n")
-		return nil
+		return true, nil
 	}
-	return a.reexec(execPath, os.Args, os.Environ())
+	return true, a.reexec(execPath, os.Args, os.Environ())
 }
 
 // harnessOptions responds with available harness options with states like installed/not installed etc.

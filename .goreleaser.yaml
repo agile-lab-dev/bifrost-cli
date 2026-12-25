@@ -1,0 +1,30 @@
+# Release assets. internal/update and scripts/install.* request these names.
+version: 2
+project_name: bifrost
+
+builds:
+  - binary: bifrost
+    env: [CGO_ENABLED=0]
+    goos: [darwin, linux, windows]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags:
+      - -X main.version={{ .Tag }} -X main.commit={{ .ShortCommit }}
+
+archives:
+  - formats: [binary]
+    name_template: "bifrost_{{ .Os }}_{{ .Arch }}"
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  use: github-native
+
+release:
+  prerelease: auto # a tag such as v1.0.0-rc.1 is never "latest"
+  make_latest: '{{ envOrDefault "MAKE_LATEST" "true" }}' # release.yml sets it
+  extra_files:
+    - glob: scripts/install.sh
+    - glob: scripts/install.ps1
+    - glob: LICENSE

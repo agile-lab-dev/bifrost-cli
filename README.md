@@ -20,6 +20,30 @@ Project-scoped launches support Claude Code, Codex, OpenCode, Pi, and Gemini. Pe
 See [coding-agent project configuration](https://docs.getbifrost.ai/quickstart/cli/coding-agents#attribute-requests-to-a-project) and [Claude Desktop project attribution](https://docs.getbifrost.ai/cli-agents/claude-desktop#attribute-inference-to-a-bifrost-project) for setup, membership, and accounting details.
 
 
+## Install
+
+macOS and Linux:
+
+```bash
+curl -fsSL https://github.com/agile-lab-dev/bifrost-cli/releases/latest/download/install.sh | sh
+```
+
+Windows (PowerShell):
+
+```powershell
+irm https://github.com/agile-lab-dev/bifrost-cli/releases/latest/download/install.ps1 | iex
+```
+
+The scripts verify the SHA-256 checksum, install into `~/.bifrost/bin` and print
+how to add it to `PATH`. They change no shell profile. Set `BIFROST_VERSION` to
+install a given tag, for example `v1.0.0-rc.1`.
+
+The binaries are not signed: macOS Gatekeeper and Windows SmartScreen can block
+one downloaded with a browser. Use the scripts.
+
+`bifrost update` installs the latest release over a build of a `vX.Y.Z` tag.
+Source builds past a tag, with uncommitted changes or without a tag do not update.
+
 ## Build
 
 Needs Go, `curl` and network access.
@@ -35,6 +59,8 @@ The script downloads the gateway's `openapi.json` from
 regenerates the operation catalog and builds `bin/bifrost`. Set `OPENAPI_REF` to
 use another commit, tag or branch; this rewrites
 `internal/operations/catalog.gen.go` when the spec differs.
+
+The version comes from `git describe`: the `vX.Y.Z` tag, or `dev` without one.
 
 ## Configure a gateway context
 
@@ -314,7 +340,7 @@ formatting and vet, tests):
 scripts/check.sh        # --fix rewrites formatting
 ```
 
-Every gate: also shuffled race tests, build, the subprocess suite
+Every gate: also shuffled race tests, build, the subprocess and install script suites
 (needs [uv](https://docs.astral.sh/uv/)), a secret scan of the git history, and
 lint, dead code, vulnerability and licence checks for Linux, macOS and Windows:
 

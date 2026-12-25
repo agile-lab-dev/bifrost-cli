@@ -24,7 +24,7 @@ Bifrost CLI (`github.com/maximhq/bifrost/cli`, binary `bifrost`): an interactive
 | `ui/tui`, `ui/logo` | Bubble Tea chooser and confirm dialogs; boot header |
 | `installer` | npm install of harnesses |
 | `mcp` | Best-effort registration of the gateway MCP server |
-| `update` | Version check and checksum-verified self-update |
+| `update` | Version check and checksum-verified self-update from GitHub Releases |
 | `testenv` | Test-only: temporary home, caller variables cleared |
 
 ## Dependencies (internal imports only, "A -> B" = A imports B)
@@ -144,7 +144,15 @@ update      -> config
 - Inference auth: SSO token, else virtual key. Management: management key, else session token.
 - Refresh retries once; the rotated refresh token is stored first, under a per-context file lock.
 - Destructive resource and `api call` actions need `--yes` or `--dry-run`; raw `request` does not.
-- Self-update refuses a binary without a matching SHA-256.
+- Self-update refuses a binary without a matching SHA-256. Only a release build (a `vX.Y.Z[-pre]` tag) updates.
+
+## Releases
+
+A `v*` tag runs `.github/workflows/release.yml`: every CI gate, then GoReleaser (`.goreleaser.yaml`), then an
+install of the published release on Linux, macOS and Windows. The tag is the only version source.
+Assets: `bifrost_<os>_<arch>[.exe]`, `checksums.txt`, `install.sh`, `install.ps1`, `LICENSE`.
+`internal/update` and the install scripts request these names; the latest tag is read from the
+`releases/latest` redirect, which skips pre-releases. Only the highest version is marked latest.
 
 ## Limitations observed
 
@@ -159,7 +167,7 @@ update      -> config
 ## Checks
 
 `scripts/check.sh` (module tidiness, 500-line file limit, `.golangci.yml` lint with formatting and vet, tests);
-`scripts/check-full.sh` (adds race tests, build, `scripts/testconfigure.py`, secret check, and lint, dead code,
+`scripts/check-full.sh` (adds race tests, build, `scripts/testconfigure.py`, `scripts/testinstall.py`, secret check, and lint, dead code,
 vulnerability and licence checks for three OSes). CI (`.github/workflows/ci.yml`) runs them
 ([ADR-0002](documents/architecture/adr/0002-enforce-quality-gates-in-ci.md)).
 Weekly, `fuzz.yml` fuzzes the terminal stream, endpoint and redirect code, and `upstream-drift.yml`

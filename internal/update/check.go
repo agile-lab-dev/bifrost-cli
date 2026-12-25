@@ -4,9 +4,9 @@ package update
 import (
 	"context"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -15,11 +15,21 @@ import (
 )
 
 const (
-	baseURL        = "https://downloads.getmaxim.ai"
-	versionPath    = "/bifrost-cli/latest/version.txt"
+	releasesURL    = "https://github.com/agile-lab-dev/bifrost-cli/releases"
 	checkInterval  = 24 * time.Hour
 	requestTimeout = 3 * time.Second
 )
+
+var (
+	releaseVersion = regexp.MustCompile(`^v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$`)
+	// sourceBuildSuffix is what git describe adds to builds that are not at a clean tag.
+	sourceBuildSuffix = regexp.MustCompile(`-\d+-g[0-9a-f]+(-dirty)?$|-dirty$`)
+)
+
+// isReleaseBuild reports whether version is a published tag. Other builds never update.
+func isReleaseBuild(version string) bool {
+	return releaseVersion.MatchString(version) && !sourceBuildSuffix.MatchString(version)
+}
 
 // CheckResult holds the outcome of a version check.
 type CheckResult struct {
@@ -42,15 +52,15 @@ func CheckInBackground(currentVersion, statePath string) <-chan *CheckResult {
 			}
 		}()
 
-		result := doCheck(currentVersion, statePath)
+		result := doCheck(releasesURL, currentVersion, statePath)
 		ch <- result
 	}()
 
 	return ch
 }
 
-func doCheck(currentVersion, statePath string) *CheckResult {
-	if currentVersion == "dev" || strings.TrimSpace(currentVersion) == "" {
+func doCheck(base, currentVersion, statePath string) *CheckResult {
+	if !isReleaseBuild(currentVersion) {
 		return nil
 	}
 	if envSet("BIFROST_NO_UPDATE_CHECK") {
@@ -61,12 +71,15 @@ func doCheck(currentVersion, statePath string) *CheckResult {
 	state, err := config.LoadState(statePath)
 	if err == nil && state.LastKnownVersion != "" {
 		if time.Since(time.Unix(state.LastVersionCheck, 0)) < checkInterval {
-			return compareVersions(currentVersion, state.LastKnownVersion)
+			result := compareVersions(currentVersion, state.LastKnownVersion)
+			// The caller stores CheckedAt: keep it, or the cache never expires.
+			result.CheckedAt = state.LastVersionCheck
+			return result
 		}
 	}
 
 	// Fetch latest version
-	latest, err := fetchLatestVersion(baseURL)
+	latest, err := fetchLatestVersion(base)
 	if err != nil {
 		return nil
 	}
@@ -74,28 +87,29 @@ func doCheck(currentVersion, statePath string) *CheckResult {
 	return compareVersions(currentVersion, latest)
 }
 
+// fetchLatestVersion returns the tag that base/latest redirects to. Unlike the
+// GitHub API it has no rate limit, and it skips pre-releases.
 func fetchLatestVersion(base string) (string, error) {
-	client := &http.Client{Timeout: requestTimeout}
-	resp, err := get(client, base+versionPath)
+	client := &http.Client{
+		Timeout:       requestTimeout,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+	resp, err := get(client, base+"/latest")
 	if err != nil {
 		return "", err
 	}
 	defer func() { _ = resp.Body.Close() }()
 
-	if resp.StatusCode != http.StatusOK {
+	if resp.StatusCode != http.StatusFound {
 		return "", fmt.Errorf("version check: status %d", resp.StatusCode)
 	}
 
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 64))
-	if err != nil {
-		return "", err
+	// Without a release, GitHub redirects to the list instead of a tag.
+	_, tag, _ := strings.Cut(resp.Header.Get("Location"), "/tag/")
+	if !releaseVersion.MatchString(tag) {
+		return "", fmt.Errorf("version check: no published release")
 	}
-
-	version := strings.TrimSpace(string(body))
-	if version == "" {
-		return "", fmt.Errorf("version check: empty response")
-	}
-	return version, nil
+	return tag, nil
 }
 
 func compareVersions(current, latest string) *CheckResult {

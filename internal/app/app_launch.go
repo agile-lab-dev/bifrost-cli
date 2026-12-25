@@ -61,7 +61,11 @@ func (l *launcher) loop(ctx context.Context) error {
 		}
 
 		if errors.Is(err, runtime.ErrUpdateRequested) {
-			return a.updateAndRestart()
+			if installed, err := a.updateAndRestart(); installed || err != nil {
+				return err
+			}
+			l.updateVersion = ""
+			continue
 		}
 
 		if errors.Is(err, runtime.ErrQuit) {

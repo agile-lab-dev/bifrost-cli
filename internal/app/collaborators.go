@@ -24,7 +24,7 @@ type collaborators struct {
 	ensureNPM      func() error
 	runInstall     func(ctx context.Context, stdout, stderr io.Writer, h harness.Harness) error
 	checkUpdate    func(currentVersion, statePath string) <-chan *update.CheckResult
-	selfUpdate     func(out io.Writer, currentVersion string) error
+	selfUpdate     func(out io.Writer, currentVersion string) (bool, error)
 	reexec         func(execPath string, args, env []string) error
 }
 

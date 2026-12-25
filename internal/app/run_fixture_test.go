@@ -99,10 +99,10 @@ func newRunFixture(t *testing.T, opts Options) *runFixture {
 			ch <- f.updateResult
 			return ch
 		},
-		selfUpdate: func(out io.Writer, version string) error {
+		selfUpdate: func(out io.Writer, version string) (bool, error) {
 			f.writers(out, &f.errOut)
 			f.call("selfUpdate %s", version)
-			return nil
+			return true, nil
 		},
 		reexec: func(string, []string, []string) error {
 			t.Error("unexpected re-exec")
