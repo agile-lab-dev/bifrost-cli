@@ -1,0 +1,8 @@
+$ bifrost completion zsh
+#compdef bifrost
+_bifrost() {
+  local -a commands
+  commands=('access-profiles' 'adaptive-routing' 'adaptive-routing-history' 'agent-gateway' 'agent-history' 'alert-channels' 'alert-history' 'alert-rules' 'antigravity' 'api' 'audit-logs' 'auth' 'branding' 'budget-requests' 'budgets' 'business-units' 'chat' 'circuit-breakers' 'claude' 'cluster' 'codex' 'completion' 'complexity-analyzer' 'config' 'configure' 'context' 'credentials' 'customers' 'devices' 'doctor' 'edge' 'feature-flags' 'gateway-config' 'gemini' 'governance-providers' 'guardrail-rules' 'guardrails' 'help' 'http' 'identity-providers' 'infer' 'jobs' 'keys' 'large-payload-config' 'launch' 'license' 'load-balancer-config' 'logs' 'managed-apps' 'managed-mcp-servers' 'management-keys' 'mcp-clients' 'mcp-library' 'mcp-logs' 'mcp-sessions' 'model-configs' 'model-groups' 'models' 'my-budget-requests' 'network-trust' 'notifications' 'oauth2-sessions' 'opencode' 'org-chart' 'pi' 'plugins' 'pricing-overrides' 'projects' 'prompt-deployments' 'prompt-folders' 'prompt-sessions' 'prompt-versions' 'prompts' 'providers' 'provisioning' 'proxy-config' 'rate-limits' 'rbac' 'request' 'resources' 'responses' 'roles' 'rss' 'rss-feeds' 'run' 'skills' 'status' 'teams' 'unconfigure' 'update' 'usage' 'users' 'version' 'videos' 'virtual-keys' 'virtual-mcps' 'warp-config' 'warp-conversations' 'warp-log-index' 'webhooks')
+  _describe 'command' commands
+}
+compdef _bifrost bifrost
