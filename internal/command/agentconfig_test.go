@@ -737,7 +737,7 @@ func TestConfigureAllHarnessesRoundTrip(t *testing.T) {
 	t.Setenv("PI_CODING_AGENT_DIR", "")
 	t.Setenv("BIFROST_AGENT_TOKEN", "sso-token-must-not-be-written")
 	t.Setenv("BIFROST_VIRTUAL_KEY", "sk-bf-configure-test")
-	for _, agent := range []string{"claude", "codex", "opencode", "gemini", "pi", "anti-gravity", "AGUI"} {
+	for _, agent := range append(harness.IDs(), "anti-gravity", "AGUI") {
 		t.Run(agent, func(t *testing.T) {
 			home := t.TempDir()
 			testenv.SetHome(t, home)
