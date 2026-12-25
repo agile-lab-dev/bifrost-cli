@@ -192,13 +192,9 @@ func (tm *TabManager) forwardInput(token []byte) {
 	// events (dropped) and regular keys that were encoded as CSI u
 	// because a child process enabled the kitty protocol.
 	if isCSIu(token) {
-		if decoded := decodeCSIu(token); decoded != nil {
-			if tm.handleActiveCtrlC(decoded) {
-				return
-			}
-			tm.forwardToActive(decoded)
+		if token = decodeCSIu(token); token == nil {
+			return
 		}
-		return
 	}
 
 	if tm.handleActiveCtrlC(token) {

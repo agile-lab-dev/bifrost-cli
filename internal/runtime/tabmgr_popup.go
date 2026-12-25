@@ -167,13 +167,9 @@ func commandPopupTabRange(selected, total, height int) (start, end int) {
 		visibleTabs = total
 	}
 	if selected < total && visibleTabs > 0 {
-		start, _ = commandPopupScrollWindow(selected, total, visibleTabs)
+		return commandPopupScrollWindow(selected, total, visibleTabs)
 	}
-	end = start + visibleTabs
-	if end > total {
-		end = total
-	}
-	return start, end
+	return 0, visibleTabs
 }
 
 // commandPopupScrollWindow calculates the visible tab range for the command
