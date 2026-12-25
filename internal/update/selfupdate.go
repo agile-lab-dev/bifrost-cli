@@ -85,18 +85,17 @@ func selfUpdate(out io.Writer, base, currentVersion string) error {
 // downloadBinary downloads url into file, which it closes, and returns the
 // SHA-256 of what it wrote.
 func downloadBinary(out io.Writer, url string, file *os.File) (string, error) {
+	defer func() { _ = file.Close() }()
 	// Download binary (use a generous timeout for large binaries)
 	downloadClient := &http.Client{Timeout: 5 * time.Minute}
 	fmt.Fprintf(out, "Downloading update from %s\n", url)
 	resp, err := get(downloadClient, url)
 	if err != nil {
-		_ = file.Close()
 		return "", fmt.Errorf("download binary: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		_ = file.Close()
 		return "", fmt.Errorf("download binary: status %d", resp.StatusCode)
 	}
 
@@ -106,15 +105,12 @@ func downloadBinary(out io.Writer, url string, file *os.File) (string, error) {
 	writer := io.MultiWriter(file, hasher, progress)
 
 	if _, err := io.Copy(writer, resp.Body); err != nil {
-		_ = file.Close()
 		return "", fmt.Errorf("write binary: %w", err)
 	}
 	progress.Finish()
 	if err := file.Sync(); err != nil {
-		_ = file.Close()
 		return "", fmt.Errorf("sync binary: %w", err)
 	}
-	_ = file.Close()
 
 	return hex.EncodeToString(hasher.Sum(nil)), nil
 }
