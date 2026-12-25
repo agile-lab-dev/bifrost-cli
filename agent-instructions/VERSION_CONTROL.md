@@ -11,3 +11,17 @@ the monorepo this CLI comes from; never push or open pull requests there unless 
   [the template](../.github/pull_request_template.md). Use the `gh` CLI, with
   `-R agile-lab-dev/bifrost-cli`.
 - An uncommitted plan in `backlog/` is moved to `backlog/done/` with `mv`, not `git mv`.
+
+## Releases
+
+The tag is the only version source. Bump from the commits since the last tag:
+`fix` is patch, `feat` is minor, a breaking change is major.
+
+```bash
+git switch main && git pull
+git tag v1.0.0        # v1.0.0-rc.1 publishes a pre-release
+git push origin v1.0.0
+```
+
+[release.yml](../.github/workflows/release.yml) runs the gates, publishes the GitHub Release with
+generated notes and installs it on Linux, macOS and Windows. If an install job fails, delete the release.

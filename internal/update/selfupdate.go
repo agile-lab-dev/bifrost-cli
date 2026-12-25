@@ -17,11 +17,14 @@ import (
 // RunSelfUpdate downloads and replaces the current binary with the latest version,
 // reporting progress to out.
 func RunSelfUpdate(out io.Writer, currentVersion string) error {
-	return selfUpdate(out, baseURL, currentVersion)
+	return selfUpdate(out, releasesURL, currentVersion)
 }
 
-// selfUpdate is RunSelfUpdate against the download host at base.
+// selfUpdate is RunSelfUpdate against the releases page at base.
 func selfUpdate(out io.Writer, base, currentVersion string) error {
+	if !isReleaseBuild(currentVersion) {
+		return fmt.Errorf("not a release build (version %q): install a release to update", currentVersion)
+	}
 	fmt.Fprintln(out, "Checking latest bifrost version...")
 	latest, err := fetchLatestVersion(base)
 	if err != nil {
@@ -39,8 +42,10 @@ func selfUpdate(out io.Writer, base, currentVersion string) error {
 	if runtime.GOOS == "windows" {
 		binaryName = "bifrost.exe"
 	}
-	downloadURL := fmt.Sprintf("%s/bifrost-cli/%s/%s/%s/%s", base, latest, runtime.GOOS, runtime.GOARCH, binaryName)
-	checksumURL := downloadURL + ".sha256"
+	// Asset names match .goreleaser.yaml.
+	asset := "bifrost_" + runtime.GOOS + "_" + runtime.GOARCH + filepath.Ext(binaryName)
+	release := base + "/download/" + latest + "/"
+	downloadURL, checksumURL := release+asset, release+"checksums.txt"
 	fmt.Fprintf(out, "Resolved update artifact: %s/%s\n", runtime.GOOS, runtime.GOARCH)
 	targetPath, err := resolveManagedBinaryTarget(binaryName)
 	if err != nil {
@@ -65,7 +70,7 @@ func selfUpdate(out io.Writer, base, currentVersion string) error {
 
 	// Verify checksum (mandatory — refuse to install unverified binaries)
 	fmt.Fprintf(out, "Fetching checksum from %s\n", checksumURL)
-	expectedHash, err := fetchChecksum(checksumURL)
+	expectedHash, err := fetchChecksum(checksumURL, asset)
 	if err != nil {
 		return fmt.Errorf("checksum verification failed: %w", err)
 	}
@@ -329,7 +334,8 @@ func stageUpdateBinary(downloadPath, targetPath string, mode os.FileMode) (strin
 	return stagePath, nil
 }
 
-func fetchChecksum(url string) (string, error) {
+// fetchChecksum returns the SHA-256 of asset from the sha256sum-format file at url.
+func fetchChecksum(url, asset string) (string, error) {
 	client := &http.Client{Timeout: 10 * time.Second}
 	resp, err := get(client, url)
 	if err != nil {
@@ -341,14 +347,15 @@ func fetchChecksum(url string) (string, error) {
 		return "", fmt.Errorf("status %d", resp.StatusCode)
 	}
 
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 256))
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 64*1024))
 	if err != nil {
 		return "", err
 	}
 
-	hash := strings.TrimSpace(strings.Split(string(body), " ")[0])
-	if hash == "" {
-		return "", fmt.Errorf("empty checksum")
+	for line := range strings.Lines(string(body)) {
+		if fields := strings.Fields(line); len(fields) == 2 && fields[1] == asset {
+			return fields[0], nil
+		}
 	}
-	return hash, nil
+	return "", fmt.Errorf("no checksum for %s", asset)
 }

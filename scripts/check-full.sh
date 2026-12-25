@@ -8,6 +8,7 @@ scripts/check.sh
 go test -race -shuffle=on ./...
 scripts/build.sh
 uv run --no-project --python '>=3.11' scripts/testconfigure.py
+uv run --no-project --python '>=3.11' scripts/testinstall.py
 
 # The caller's git config (format.pretty) can leave gitleaks with no commits to scan.
 # When git writes a warning or error, gitleaks can skip commits and still exit 0.

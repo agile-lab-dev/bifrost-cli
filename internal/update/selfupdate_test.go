@@ -111,10 +111,19 @@ func TestStageUpdateBinaryCopiesIntoTargetDirectory(t *testing.T) {
 	}
 }
 
-// releaseServer serves files by path, the way the download host does, and returns its base URL.
-func releaseServer(t *testing.T, files map[string]string) string {
+// releaseServer serves a GitHub releases page: /latest redirects to the tag page of
+// latest, or to the list when latest is empty, and files are served by path.
+func releaseServer(t *testing.T, latest string, files map[string]string) string {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/latest" {
+			target := "/"
+			if latest != "" {
+				target = "/tag/" + latest
+			}
+			http.Redirect(w, r, target, http.StatusFound)
+			return
+		}
 		body, ok := files[r.URL.Path]
 		if !ok {
 			http.NotFound(w, r)
@@ -126,8 +135,6 @@ func releaseServer(t *testing.T, files map[string]string) string {
 	return server.URL
 }
 
-const latestVersionPath = "/bifrost-cli/latest/version.txt"
-
 func releaseBinaryName() string {
 	if runtime.GOOS == "windows" {
 		return "bifrost.exe"
@@ -135,8 +142,19 @@ func releaseBinaryName() string {
 	return "bifrost"
 }
 
+func releaseAsset() string {
+	return "bifrost_" + runtime.GOOS + "_" + runtime.GOARCH + filepath.Ext(releaseBinaryName())
+}
+
 func releaseArtifactPath(version string) string {
-	return "/bifrost-cli/" + version + "/" + runtime.GOOS + "/" + runtime.GOARCH + "/" + releaseBinaryName()
+	return "/download/" + version + "/" + releaseAsset()
+}
+
+const checksumsPath = "/download/v1.1.0/checksums.txt"
+
+// checksums is a checksums.txt that lists another asset before this platform's.
+func checksums(hash string) string {
+	return strings.Repeat("1", 64) + "  install.sh\n" + hash + "  " + releaseAsset() + "\n"
 }
 
 // selfUpdateDirs gives the update a temporary home and temporary directory and returns
@@ -187,10 +205,9 @@ func TestSelfUpdateReplacesManagedBinary(t *testing.T) {
 	target, tmp := selfUpdateDirs(t)
 	installBinary(t, target)
 	artifact := releaseArtifactPath("v1.1.0")
-	base := releaseServer(t, map[string]string{
-		latestVersionPath:    "v1.1.0\n",
-		artifact:             "new-binary",
-		artifact + ".sha256": sha256Hex("new-binary") + "  " + releaseBinaryName() + "\n",
+	base := releaseServer(t, "v1.1.0", map[string]string{
+		artifact:      "new-binary",
+		checksumsPath: checksums(sha256Hex("new-binary")),
 	})
 
 	var out bytes.Buffer
@@ -231,7 +248,7 @@ func TestSelfUpdateReplacesManagedBinary(t *testing.T) {
 		temporary + "TMP",
 		"Downloading update from " + base + artifact,
 		"Download progress: 100.0% (10 B/10 B)",
-		"Fetching checksum from " + base + artifact + ".sha256",
+		"Fetching checksum from " + base + checksumsPath,
 		"Checksum verified.",
 		"Preserving executable permissions...",
 		"Replacing binary at " + target,
@@ -246,7 +263,7 @@ func TestSelfUpdateReplacesManagedBinary(t *testing.T) {
 func TestSelfUpdateKeepsCurrentVersion(t *testing.T) {
 	target, _ := selfUpdateDirs(t)
 	installBinary(t, target)
-	base := releaseServer(t, map[string]string{latestVersionPath: "v1.0.0"})
+	base := releaseServer(t, "v1.0.0", nil)
 
 	var out bytes.Buffer
 	if err := selfUpdate(&out, base, "v1.0.0"); err != nil {
@@ -263,23 +280,26 @@ func TestSelfUpdateKeepsCurrentVersion(t *testing.T) {
 
 func TestSelfUpdateFailuresLeaveTheBinary(t *testing.T) {
 	artifact := releaseArtifactPath("v1.1.0")
-	release := func(files map[string]string) map[string]string {
-		files[latestVersionPath] = "v1.1.0"
-		return files
-	}
 	wrong := strings.Repeat("0", 64)
+	other := strings.Repeat("1", 64) + "  install.sh\n"
 	for _, test := range []struct {
-		name  string
-		files map[string]string
-		want  string
+		name   string
+		latest string
+		files  map[string]string
+		want   string
 	}{
-		{"version", map[string]string{}, "check latest version: version check: status 404"},
-		{"download", release(map[string]string{}), "download binary: status 404"},
-		{"no checksum", release(map[string]string{artifact: "new-binary"}), "checksum verification failed: status 404"},
-		{"empty checksum", release(map[string]string{artifact: "new-binary", artifact + ".sha256": "\n"}), "checksum verification failed: empty checksum"},
+		{"no release", "", nil, "check latest version: version check: no published release"},
+		{"bad tag", "nightly", nil, "check latest version: version check: no published release"},
+		{"download", "v1.1.0", nil, "download binary: status 404"},
+		{"no checksums", "v1.1.0", map[string]string{artifact: "new-binary"}, "checksum verification failed: status 404"},
 		{
-			"wrong checksum",
-			release(map[string]string{artifact: "new-binary", artifact + ".sha256": wrong}),
+			"no entry", "v1.1.0",
+			map[string]string{artifact: "new-binary", checksumsPath: other},
+			"checksum verification failed: no checksum for " + releaseAsset(),
+		},
+		{
+			"wrong checksum", "v1.1.0",
+			map[string]string{artifact: "new-binary", checksumsPath: checksums(wrong)},
 			"checksum mismatch: expected " + wrong + ", got " + sha256Hex("new-binary"),
 		},
 	} {
@@ -287,7 +307,7 @@ func TestSelfUpdateFailuresLeaveTheBinary(t *testing.T) {
 			target, tmp := selfUpdateDirs(t)
 			installBinary(t, target)
 
-			err := selfUpdate(io.Discard, releaseServer(t, test.files), "v1.0.0")
+			err := selfUpdate(io.Discard, releaseServer(t, test.latest, test.files), "v1.0.0")
 			if err == nil || err.Error() != test.want {
 				t.Fatalf("selfUpdate() error = %v, want %q", err, test.want)
 			}
@@ -307,10 +327,9 @@ func TestSelfUpdateFailuresLeaveTheBinary(t *testing.T) {
 func TestSelfUpdateNeedsAnInstalledBinary(t *testing.T) {
 	target, _ := selfUpdateDirs(t)
 	artifact := releaseArtifactPath("v1.1.0")
-	base := releaseServer(t, map[string]string{
-		latestVersionPath:    "v1.1.0",
-		artifact:             "new-binary",
-		artifact + ".sha256": sha256Hex("new-binary"),
+	base := releaseServer(t, "v1.1.0", map[string]string{
+		artifact:      "new-binary",
+		checksumsPath: checksums(sha256Hex("new-binary")),
 	})
 
 	err := selfUpdate(io.Discard, base, "v1.0.0")

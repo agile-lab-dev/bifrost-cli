@@ -11,3 +11,6 @@
 [fix]: request paths with a `.` or `..` segment, plain or percent-encoded, and path parameters containing one, are rejected before anything is sent
 [fix]: underline colour in `--tabs` mode no longer resets the text style or turns on blink
 [fix]: directories Bifrost creates for its config and state (`~/.bifrost` by default) are now 0700 instead of 0755; existing directories are not changed
+[feat]: install on macOS, Linux and Windows from GitHub Releases with `install.sh` or `install.ps1`
+[fix]: self-update reads GitHub Releases of agile-lab-dev/bifrost-cli instead of the upstream download host; reinstall builds made before this change
+[fix]: `bifrost update` on a build that is not a release fails instead of reporting that it is up to date

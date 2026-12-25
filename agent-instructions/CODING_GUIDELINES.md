@@ -16,11 +16,11 @@ The quality gates.
 
 - `scripts/check.sh [--fix]`: `go mod tidy -diff`, file size, fetch `openapi.json`, `golangci-lint` on the host
   (formatting and vet included), tests. `--fix` rewrites formatting.
-- `scripts/check-full.sh`: `check.sh`, shuffled race tests, `build.sh`, subprocess integration suite,
+- `scripts/check-full.sh`: `check.sh`, shuffled race tests, `build.sh`, subprocess integration suite, install script tests,
   `gitleaks` on the git history, and `golangci-lint`, `deadcode`, `govulncheck` and `go-licenses` for linux, darwin and windows.
   Run it before a pull request.
 
-CI ([ci.yml](../.github/workflows/ci.yml)) runs `check-full.sh` on Linux and the tests on macOS and Windows,
+CI ([ci.yml](../.github/workflows/ci.yml)) runs `check-full.sh` on Linux, and the tests and install script tests on macOS and Windows,
 for pull requests, pushes to `main` and weekly.
 The policy is in [ADR-0002](../docs/documents/architecture/adr/0002-enforce-quality-gates-in-ci.md).
 
