@@ -100,6 +100,34 @@ func TestClientErrorRedactsBeforeTruncating(t *testing.T) {
 	}
 }
 
+// TestClientErrorRedactsPartialEchoes verifies a gateway that echoes only part
+// of what was sent, such as a token without its scheme, gets it redacted too.
+func TestClientErrorRedactsPartialEchoes(t *testing.T) {
+	for _, test := range []struct {
+		headers     http.Header
+		bodySecrets []string
+		echo, want  string
+	}{
+		{headers: http.Header{"Authorization": {"Bearer canary-token"}}, echo: "bad key canary-token", want: "bad key [redacted]"},
+		{headers: http.Header{"Proxy-Authorization": {"Basic canary-proxy"}}, echo: "bad key canary-proxy", want: "bad key [redacted]"},
+		{headers: http.Header{"Cookie": {"a=canary-first; b=canary-second"}}, echo: "no session canary-second", want: "no session [redacted]"},
+		// A cookie without "=" has no value of its own: only the whole header matches.
+		{headers: http.Header{"Cookie": {"canary-nameless"}}, echo: "bad cookie canary-nameless", want: "bad cookie [redacted]"},
+		// The shorter secret must not cut the longer one in two.
+		{bodySecrets: []string{"canary", "canary-tail"}, echo: "rejected canary-tail", want: "rejected [redacted]"},
+	} {
+		api := New("https://gateway.example", Credentials{}, time.Second)
+		api.HTTPClient = &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: http.StatusUnauthorized, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(test.echo)), Request: request}, nil
+		})}
+		_, err := api.Do(context.Background(), Request{Path: "/x", Auth: AuthNone, Headers: test.headers, BodySecrets: test.bodySecrets})
+		var apiErr *APIError
+		if !errors.As(err, &apiErr) || apiErr.Body != test.want {
+			t.Errorf("echo %q: error = %v, want body %q", test.echo, err, test.want)
+		}
+	}
+}
+
 // TestPrintedURLsDropUserInfo verifies the --debug line, the request URL in
 // gateway and transport errors, and endpoint errors carry no user info.
 func TestPrintedURLsDropUserInfo(t *testing.T) {
