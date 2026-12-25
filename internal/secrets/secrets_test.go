@@ -8,14 +8,6 @@ import (
 	"github.com/zalando/go-keyring"
 )
 
-func restoreKeyringFunctions(t *testing.T) {
-	t.Helper()
-	get, set, remove := keyringGet, keyringSet, keyringDelete
-	t.Cleanup(func() {
-		keyringGet, keyringSet, keyringDelete = get, set, remove
-	})
-}
-
 func TestKeyForProfileSeparatesKindsAndProfiles(t *testing.T) {
 	if got := keyForProfile("engineering", VirtualKey); got != "profile:engineering:virtual-key" {
 		t.Fatalf("key = %q", got)
@@ -27,8 +19,7 @@ func TestKeyForProfileSeparatesKindsAndProfiles(t *testing.T) {
 }
 
 func TestGetTreatsMissingCredentialAsEmpty(t *testing.T) {
-	restoreKeyringFunctions(t)
-	keyringGet = func(string, string) (string, error) { return "", keyring.ErrNotFound }
+	keyring.MockInit()
 	value, err := Get("engineering", AgentToken)
 	if err != nil || value != "" {
 		t.Fatalf("Get() = %q, %v", value, err)
@@ -36,8 +27,7 @@ func TestGetTreatsMissingCredentialAsEmpty(t *testing.T) {
 }
 
 func TestGetWrapsBackendFailure(t *testing.T) {
-	restoreKeyringFunctions(t)
-	keyringGet = func(string, string) (string, error) { return "", errors.New("backend unavailable") }
+	keyring.MockInitWithError(errors.New("backend unavailable"))
 	_, err := Get("engineering", AgentToken)
 	if err == nil || !strings.Contains(err.Error(), "read agent-token") || !strings.Contains(err.Error(), "backend unavailable") {
 		t.Fatalf("Get() error = %v", err)
@@ -45,26 +35,20 @@ func TestGetWrapsBackendFailure(t *testing.T) {
 }
 
 func TestSetTrimsCredentialAndEmptyDeletes(t *testing.T) {
-	restoreKeyringFunctions(t)
-	var stored, deleted string
-	keyringSet = func(_, account, value string) error {
-		stored = account + "=" + value
-		return nil
-	}
-	keyringDelete = func(_, account string) error {
-		deleted = account
-		return keyring.ErrNotFound
-	}
+	keyring.MockInit()
 	if err := Set("engineering", VirtualKey, "  sk-bf-test  "); err != nil {
 		t.Fatal(err)
 	}
-	if stored != "profile:engineering:virtual-key=sk-bf-test" {
-		t.Fatalf("stored = %q", stored)
+	if stored, err := keyring.Get(service, "profile:engineering:virtual-key"); err != nil || stored != "sk-bf-test" {
+		t.Fatalf("stored = %q, %v", stored, err)
 	}
-	if err := Set("engineering", VirtualKey, "  "); err != nil {
-		t.Fatal(err)
-	}
-	if deleted != "profile:engineering:virtual-key" {
-		t.Fatalf("deleted = %q", deleted)
+	// The second empty value finds nothing to delete, which is not an error.
+	for range 2 {
+		if err := Set("engineering", VirtualKey, "  "); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := keyring.Get(service, "profile:engineering:virtual-key"); !errors.Is(err, keyring.ErrNotFound) {
+			t.Fatalf("Get() after empty Set = %v", err)
+		}
 	}
 }
