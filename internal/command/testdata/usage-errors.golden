@@ -1,0 +1,160 @@
+$ bifrost nonsense
+[stderr]
+bifrost: unknown command "nonsense"; run 'bifrost help'
+[exit 1]
+$ bifrost --timeout
+[stderr]
+bifrost: flag --timeout requires a value
+[exit 1]
+$ bifrost --timeout never help
+[stderr]
+invalid value "never" for flag -timeout: parse error
+Usage of bifrost:
+  -base-url string
+    	gateway base URL
+  -context string
+    	named gateway context
+  -debug
+    	print request diagnostics to stderr
+  -output string
+    	output format: table, json, yaml, raw (default "table")
+  -quiet
+    	suppress successful response output
+  -timeout duration
+    	request timeout (default 30s)
+bifrost: invalid value "never" for flag -timeout: parse error
+[exit 1]
+$ bifrost --output xml context list
+[stderr]
+bifrost: unsupported output format "xml"; use table, json, yaml, or raw
+[exit 1]
+$ bifrost completion
+[stderr]
+bifrost: usage: bifrost completion <bash|zsh|fish>
+[exit 1]
+$ bifrost completion powershell
+[stderr]
+bifrost: unsupported shell "powershell"; use bash, zsh, or fish
+[exit 1]
+$ bifrost context nonsense
+[stderr]
+bifrost: unknown context action "nonsense"
+[exit 1]
+$ bifrost context add
+[stderr]
+bifrost: usage: bifrost context add <name> --base-url <url>
+[exit 1]
+$ bifrost context use
+[stderr]
+bifrost: usage: bifrost context use <name-or-id>
+[exit 1]
+$ bifrost context delete test
+[stderr]
+bifrost: refusing to delete context "Test" without --yes
+[exit 1]
+$ bifrost context set-model nonsense x
+[stderr]
+bifrost: unknown model role "nonsense"; use opus, sonnet, haiku, fable, subagent, auto_mode, web_search
+[exit 1]
+$ bifrost config nonsense
+[stderr]
+bifrost: unknown config action "nonsense"
+[exit 1]
+$ bifrost auth nonsense
+[stderr]
+bifrost: unknown auth action "nonsense"
+[exit 1]
+$ bifrost status extra
+[stderr]
+bifrost: unexpected status arguments: extra
+[exit 1]
+$ bifrost doctor extra
+[stderr]
+bifrost: unexpected doctor arguments: extra
+[exit 1]
+$ bifrost usage nonsense
+[stderr]
+bifrost: unknown usage view "nonsense"; use summary, budgets, rate-limits, models, or apps
+[exit 1]
+$ bifrost request GET
+[stderr]
+bifrost: usage: bifrost request <METHOD> <PATH> [flags]
+[exit 1]
+$ bifrost http nonsense
+[stderr]
+bifrost: unknown http action "nonsense"; use 'bifrost http request'
+[exit 1]
+$ bifrost api nonsense
+[stderr]
+bifrost: unknown api action "nonsense"
+[exit 1]
+$ bifrost api call nonsense
+[stderr]
+bifrost: OpenAPI operation "nonsense" was not found
+[exit 1]
+$ bifrost chat test/model
+[stderr]
+bifrost: a model and at least one --message are required when a complete body is not supplied
+[exit 1]
+$ bifrost infer nonsense
+[stderr]
+bifrost: unknown inference operation "nonsense"
+[exit 1]
+$ bifrost infer embeddings
+[stderr]
+bifrost: infer embeddings requires --body or --file
+[exit 1]
+$ bifrost run nonsense
+[stderr]
+bifrost: unknown coding agent "nonsense"
+[exit 1]
+$ bifrost configure nonsense
+[stderr]
+bifrost: agent "nonsense" does not support persistent Bifrost configuration
+[exit 1]
+$ bifrost unconfigure nonsense
+[stderr]
+bifrost: agent "nonsense" does not support persistent Bifrost configuration
+[exit 1]
+$ bifrost resources nonsense
+[stderr]
+bifrost: unknown resources action "nonsense"
+[exit 1]
+$ bifrost models nonsense
+[stderr]
+bifrost: unknown models action "nonsense"
+[exit 1]
+$ bifrost teams get
+[stderr]
+bifrost: usage: bifrost teams get <team-id>
+[exit 1]
+$ bifrost teams delete t1
+[stderr]
+bifrost: refusing destructive operation without --yes; inspect it first with --dry-run
+[exit 1]
+$ bifrost models list --nonsense
+[stderr]
+flag provided but not defined: -nonsense
+Usage of bifrost models list:
+  -body string
+    	inline JSON request body
+  -dry-run
+    	print the request plan without applying it
+  -file string
+    	JSON request body file, or - for stdin
+  -limit int
+    	maximum list results (default -1)
+  -offset int
+    	list result offset (default -1)
+  -order string
+    	server-side sort order
+  -query value
+    	query parameter as key=value; repeatable
+  -search string
+    	server-side list search
+  -sort-by string
+    	server-side sort field
+  -yes
+    	confirm a destructive operation
+bifrost: flag provided but not defined: -nonsense
+[exit 1]

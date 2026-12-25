@@ -293,7 +293,7 @@ func opencodePreLaunch(baseURL, apiKey, model string) ([]string, func(), error) 
 	return env, combineCleanup(cleanupFns), nil
 }
 
-// opencodeMajorVersion is a variable so that tests can replace it.
+// opencodeMajorVersion detects the installed OpenCode major version once.
 var opencodeMajorVersion = sync.OnceValue(func() int {
 	return parseMajorVersion(DetectVersion(Harness{Binary: "opencode"}))
 })
@@ -312,8 +312,13 @@ func parseMajorVersion(out string) int {
 
 // opencodeRunArgs returns the launch flags for the installed OpenCode version.
 func opencodeRunArgs(model string) []string {
+	return opencodeArgs(opencodeMajorVersion(), model)
+}
+
+// opencodeArgs returns the launch flags for one OpenCode major version.
+func opencodeArgs(major int, model string) []string {
 	// OpenCode 2.x rejects --model on the TUI and its shared server ignores OPENCODE_CONFIG.
-	if opencodeMajorVersion() >= 2 {
+	if major >= 2 {
 		return []string{"--standalone"}
 	}
 	if strings.TrimSpace(model) == "" {

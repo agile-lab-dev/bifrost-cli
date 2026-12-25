@@ -82,7 +82,8 @@ func TestBuildCommandStringExecutesPathWithShellMetacharacters(t *testing.T) {
 	if err := os.WriteFile(helper, binary, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	// Guards against a hang, not a speed target: PowerShell starts slowly on a loaded CI runner.
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	command := exec.CommandContext(ctx, "cmd.exe", "/d", "/s", "/c", BuildCommandString(helper, "auth", "print-token"))
 	command.Env = append(os.Environ(), "BIFROST_HELPER_EXPANSION=expanded")

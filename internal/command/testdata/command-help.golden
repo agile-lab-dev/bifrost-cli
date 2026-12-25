@@ -1,0 +1,154 @@
+$ bifrost api --help
+Usage:
+  bifrost api list [--search TERM] [--tag TAG] [--include-deprecated]
+  bifrost api describe <operation-id>
+  bifrost api call <operation-id> [--param name=value] [--query key=value] [--body JSON|--file PATH]
+$ bifrost auth --help
+Usage: bifrost auth <status|login|logout|whoami|print-token|select-virtual-key|clear-selection|set-virtual-key|set-management-key|clear-virtual-key|clear-management-key>
+
+"bifrost auth login" uses Enterprise SSO in your browser.
+Use --username for the OSS dashboard password flow.
+$ bifrost chat --help
+Usage: bifrost chat [completions] [MODEL] [--message role:content ...] [--body JSON|--file PATH] [--stream] [--project-id ID|--project-name NAME] [flags]
+$ bifrost config --help
+Usage:
+  bifrost config get [base-url|default-model|context]
+  bifrost config set <base-url|default-model> <value>
+  bifrost config unset <default-model>
+$ bifrost configure --help
+Usage: bifrost configure <claude|codex|gemini|opencode|pi|antigravity> [--model MODEL] [--project-id ID|--project-name NAME] [--force]
+$ bifrost doctor --help
+Usage: bifrost doctor
+$ bifrost http --help
+Usage: bifrost http request <METHOD> <PATH> [flags]
+$ bifrost infer --help
+Usage: bifrost infer <operation> --body JSON|--file PATH [--header 'Name: value'] [--project-id ID|--project-name NAME] [--stream]
+
+Operations:
+  async-chat
+  async-completions
+  async-embeddings
+  async-image-edit
+  async-image-generation
+  async-image-variation
+  async-ocr
+  async-rerank
+  async-responses
+  async-speech
+  async-transcription
+  chat
+  compact
+  completions
+  count-tokens
+  embeddings
+  image-edit
+  image-generation
+  image-variation
+  mcp-tool
+  ocr
+  rerank
+  responses
+  speech
+  transcription
+  video-edit
+  video-generation
+$ bifrost keys --help
+virtual-keys: manage inference virtual keys
+
+Usage: bifrost virtual-keys <action> [identifiers] [flags]
+
+Actions:
+  assigned               GET
+  attach-users           POST <vk-id>
+  copy                   GET <vk-id>
+  create                 POST
+  delete                 DELETE <vk-id>
+  delete-budget-override DELETE <vk-id> <budget-id>
+  detach-user            DELETE <vk-id> <user-id>
+  generate               POST
+  get                    GET <vk-id>
+  info                   GET <vk-id>
+  list                   GET
+  quota                  GET
+  reveal                 GET <vk-id>
+  rotate                 POST <vk-id>
+  rotate-all             POST
+  set-budget-override    PUT <vk-id> <budget-id>
+  update                 PUT <vk-id>
+  users                  GET <vk-id>
+
+Mutation flags: --body JSON | --file PATH | --dry-run | --yes
+List flags: --limit N | --offset N | --search TERM | --sort-by FIELD | --order ORDER | --query key=value
+$ bifrost request --help
+Usage: bifrost request <METHOD> <PATH> [--query key=value] [--header 'Name: value'] [--body VALUE|--file PATH] [--auth auto|none|management|inference|agent] [--project-id ID|--project-name NAME] [--stream]
+$ bifrost run --help
+Usage: bifrost run <claude|codex|gemini|opencode|pi|antigravity> [--model MODEL] [--project-id ID|--project-name NAME] [--worktree NAME] [--skip-verify] [-- agent arguments]
+$ bifrost status --help
+Usage: bifrost status
+$ bifrost unconfigure --help
+Usage: bifrost unconfigure <claude|codex|gemini|opencode|pi|antigravity> [--force]
+$ bifrost usage --help
+Usage: bifrost usage [summary|budgets|rate-limits|models|apps]
+$ bifrost context --help
+Usage: bifrost context <list|show|add|use|delete|models|set-model|unset-model>
+$ bifrost context add --help
+Usage: bifrost context add <name> --base-url <url> [--default-model MODEL] [--use]
+$ bifrost context set-model --help
+Usage: bifrost context set-model <opus|sonnet|haiku|fable|subagent|auto_mode|web_search> <model>
+$ bifrost resources --help
+Usage: bifrost resources <list [--search TERM]|describe NAME>
+$ bifrost launch --help
+[stderr]
+Usage of bifrost launch:
+  -config string
+    	path to config.json
+  -no-resume
+    	skip resume flow and open setup
+  -tabs
+    	run harnesses in the Bifrost terminal multiplexer
+  -worktree string
+    	create a git worktree for the session
+$ bifrost claude --help
+Usage: bifrost claude [--model MODEL] [--project-id ID|--project-name NAME] [--worktree NAME] [--skip-verify] [-- agent arguments]
+$ bifrost virtual-keys --help
+virtual-keys: manage inference virtual keys
+
+Usage: bifrost virtual-keys <action> [identifiers] [flags]
+
+Actions:
+  assigned               GET
+  attach-users           POST <vk-id>
+  copy                   GET <vk-id>
+  create                 POST
+  delete                 DELETE <vk-id>
+  delete-budget-override DELETE <vk-id> <budget-id>
+  detach-user            DELETE <vk-id> <user-id>
+  generate               POST
+  get                    GET <vk-id>
+  info                   GET <vk-id>
+  list                   GET
+  quota                  GET
+  reveal                 GET <vk-id>
+  rotate                 POST <vk-id>
+  rotate-all             POST
+  set-budget-override    PUT <vk-id> <budget-id>
+  update                 PUT <vk-id>
+  users                  GET <vk-id>
+
+Mutation flags: --body JSON | --file PATH | --dry-run | --yes
+List flags: --limit N | --offset N | --search TERM | --sort-by FIELD | --order ORDER | --query key=value
+$ bifrost models --help
+models: discover gateway and catalog models
+
+Usage: bifrost models <action> [identifiers] [flags]
+
+Actions:
+  base            GET
+  catalog-update  PUT
+  details         GET
+  info            GET
+  list            GET
+  parameters      GET
+
+Mutation flags: --body JSON | --file PATH | --dry-run | --yes
+List flags: --limit N | --offset N | --search TERM | --sort-by FIELD | --order ORDER | --query key=value

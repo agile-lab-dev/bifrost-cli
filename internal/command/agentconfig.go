@@ -47,16 +47,17 @@ type configSnapshot struct {
 	LinkTarget       string `json:"link_target,omitempty"`
 }
 
-// lookupConfigHarness resolves the agent configure writes; tests wrap its writer.
-var lookupConfigHarness = harness.Get
-
 // configureHarness explicitly writes reversible native configuration for an agent.
 func (r *Runner) configureHarness(env *environment, args []string) error {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
 		_, err := fmt.Fprint(r.Out, "Usage: bifrost configure <claude|codex|gemini|opencode|pi|antigravity> [--model MODEL] [--project-id ID|--project-name NAME] [--force]\n")
 		return err
 	}
-	agent, ok := lookupConfigHarness(args[0])
+	lookup := r.lookupConfigHarness
+	if lookup == nil {
+		lookup = harness.Get
+	}
+	agent, ok := lookup(args[0])
 	if !ok || agent.WriteNativeConfig == nil {
 		return fmt.Errorf("agent %q does not support persistent Bifrost configuration", args[0])
 	}

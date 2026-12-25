@@ -91,6 +91,9 @@ type Runner struct {
 	Secrets    SecretStore
 	HTTPClient *http.Client
 	StatePath  string
+	// lookupConfigHarness resolves the agent configure writes; nil means
+	// harness.Get, and tests wrap its writer.
+	lookupConfigHarness func(string) (harness.Harness, bool)
 }
 
 // globalOptions contains flags shared by all non-interactive commands.
