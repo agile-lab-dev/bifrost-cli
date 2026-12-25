@@ -29,24 +29,8 @@ func (r *Runner) configureHarness(env *environment, args []string) error {
 	if !ok || agent.WriteNativeConfig == nil {
 		return fmt.Errorf("agent %q does not support persistent Bifrost configuration", args[0])
 	}
-	fs := flag.NewFlagSet("bifrost configure "+agent.ID, flag.ContinueOnError)
-	fs.SetOutput(r.ErrOut)
-	var model string
-	var force bool
-	var project config.Project
-	project.BindFlags(fs)
-	fs.StringVar(&model, "model", defaultModel(env), "default model")
-	fs.BoolVar(&force, "force", false, "replace files changed since the last Bifrost configuration")
-	if err := fs.Parse(args[1:]); err != nil {
-		return err
-	}
-	if fs.NArg() != 0 {
-		return fmt.Errorf("unexpected configure arguments: %s", strings.Join(fs.Args(), " "))
-	}
-	if err := project.ValidateFlags(fs); err != nil {
-		return err
-	}
-	if err := harness.ValidateProject(agent.ID, project, true); err != nil {
+	options, err := r.parseConfigureFlags(env, agent.ID, args[1:])
+	if err != nil {
 		return err
 	}
 	if strings.TrimSpace(env.VirtualKey) == "" {
@@ -67,24 +51,9 @@ func (r *Runner) configureHarness(env *environment, args []string) error {
 	}
 	paths = receiptConfigPaths(agent.ID, paths, receipt)
 	reconfiguring := receipt != nil && !receipt.Pending
-	if receipt != nil {
-		if !receiptMatchesManifest(receipt, env.ProfileID, agent.ID, paths) {
-			return fmt.Errorf("configuration receipt for %s in context %q does not match the current file manifest; discard it with 'bifrost unconfigure %s --force' before reconfiguring", agent.Label, env.ProfileID, agent.ID)
-		}
-		if receipt.Pending && !force {
-			return fmt.Errorf("a previous configuration attempt for %s did not complete; rerun with --force to continue, or 'bifrost unconfigure %s --force' to discard it", agent.Label, agent.ID)
-		}
-		if err := verifyConfiguredFiles(receipt, force); err != nil {
-			return err
-		}
-	} else {
-		receipt, err = snapshotConfigFiles(env.ProfileID, agent.ID, paths)
-		if err != nil {
-			return err
-		}
-		if err := saveConfigReceipt(receiptPath, receipt); err != nil {
-			return err
-		}
+	receipt, err = prepareConfigReceipt(receipt, receiptPath, env.ProfileID, agent, paths, options.force)
+	if err != nil {
+		return err
 	}
 	// Reconfiguring an already-configured agent (receipt.Original still
 	// holds the very first pre-Bifrost snapshot) needs its own rollback
@@ -101,33 +70,113 @@ func (r *Runner) configureHarness(env *environment, args []string) error {
 	}
 	managed := receipt.ManagedEnv
 	if agent.ID == "claude" && reconfiguring && managed == nil {
-		if managed, err = harness.ClaudeManagedEnv(paths[0]); err != nil && !force {
+		if managed, err = harness.ClaudeManagedEnv(paths[0]); err != nil && !options.force {
 			return err
 		}
 	}
-	// settings.json is shared by all contexts: undo their role models first.
-	var writeErr error
-	if agent.ID == "claude" {
-		writeErr = releaseClaudeModels(receiptPath, paths[0], receipt, managed)
+	write := nativeWrite{
+		env: env, agent: agent, options: options, endpoint: endpoint,
+		receiptPath: receiptPath, paths: paths, receipt: receipt, managed: managed,
 	}
-	if writeErr == nil {
-		writeErr = agent.WriteNativeConfig(endpoint, env.VirtualKey, strings.TrimSpace(model))
-	}
-	if writeErr == nil {
-		writeErr = harness.WriteProjectConfig(agent.ID, paths, project)
-	}
-	if writeErr == nil && agent.ID == "claude" {
-		var original []byte
-		if original, writeErr = originalContent(receipt.Files[0]); writeErr == nil {
-			receipt.ManagedEnv, writeErr = harness.WriteClaudeModels(paths[0], model, claudeModels(env), managed, original, receipt.InheritedEnv)
-		}
-	}
-	if err := writeErr; err != nil {
+	if err := write.run(); err != nil {
 		if reconfiguring {
 			return rollbackReconfigureFailure(attemptSnapshot, err)
 		}
 		return rollbackFailedConfigure(receipt, receiptPath, err)
 	}
+	if err := finalizeConfigReceipt(receipt, receiptPath); err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(r.Out, "Configured %s for context %q. Restore it with 'bifrost unconfigure %s'.\n", agent.Label, env.ProfileID, agent.ID)
+	return err
+}
+
+// configureOptions are the flags of `bifrost configure`.
+type configureOptions struct {
+	model   string
+	force   bool
+	project config.Project
+}
+
+// parseConfigureFlags parses and validates the flags that follow the agent name.
+func (r *Runner) parseConfigureFlags(env *environment, agentID string, args []string) (configureOptions, error) {
+	fs := flag.NewFlagSet("bifrost configure "+agentID, flag.ContinueOnError)
+	fs.SetOutput(r.ErrOut)
+	var options configureOptions
+	options.project.BindFlags(fs)
+	fs.StringVar(&options.model, "model", defaultModel(env), "default model")
+	fs.BoolVar(&options.force, "force", false, "replace files changed since the last Bifrost configuration")
+	if err := fs.Parse(args); err != nil {
+		return options, err
+	}
+	if fs.NArg() != 0 {
+		return options, fmt.Errorf("unexpected configure arguments: %s", strings.Join(fs.Args(), " "))
+	}
+	if err := options.project.ValidateFlags(fs); err != nil {
+		return options, err
+	}
+	return options, harness.ValidateProject(agentID, options.project, true)
+}
+
+// prepareConfigReceipt checks an existing receipt against this attempt or,
+// without one, saves a pending receipt of the current files.
+func prepareConfigReceipt(receipt *configReceipt, receiptPath, profileID string, agent harness.Harness, paths []string, force bool) (*configReceipt, error) {
+	if receipt == nil {
+		receipt, err := snapshotConfigFiles(profileID, agent.ID, paths)
+		if err != nil {
+			return nil, err
+		}
+		return receipt, saveConfigReceipt(receiptPath, receipt)
+	}
+	if !receiptMatchesManifest(receipt, profileID, agent.ID, paths) {
+		return nil, fmt.Errorf("configuration receipt for %s in context %q does not match the current file manifest; discard it with 'bifrost unconfigure %s --force' before reconfiguring", agent.Label, profileID, agent.ID)
+	}
+	if receipt.Pending && !force {
+		return nil, fmt.Errorf("a previous configuration attempt for %s did not complete; rerun with --force to continue, or 'bifrost unconfigure %s --force' to discard it", agent.Label, agent.ID)
+	}
+	return receipt, verifyConfiguredFiles(receipt, force)
+}
+
+// nativeWrite is what one configure attempt writes into an agent's files.
+type nativeWrite struct {
+	env         *environment
+	agent       harness.Harness
+	options     configureOptions
+	endpoint    string
+	receiptPath string
+	paths       []string
+	receipt     *configReceipt
+	managed     map[string]string // Claude model variables Bifrost last wrote
+}
+
+// run writes the native config, project headers and Claude role models,
+// stopping at the first failure.
+func (w nativeWrite) run() error {
+	// settings.json is shared by all contexts: undo their role models first.
+	if w.agent.ID == "claude" {
+		if err := releaseClaudeModels(w.receiptPath, w.paths[0], w.receipt, w.managed); err != nil {
+			return err
+		}
+	}
+	if err := w.agent.WriteNativeConfig(w.endpoint, w.env.VirtualKey, strings.TrimSpace(w.options.model)); err != nil {
+		return err
+	}
+	if err := harness.WriteProjectConfig(w.agent.ID, w.paths, w.options.project); err != nil {
+		return err
+	}
+	if w.agent.ID != "claude" {
+		return nil
+	}
+	original, err := originalContent(w.receipt.Files[0])
+	if err != nil {
+		return err
+	}
+	w.receipt.ManagedEnv, err = harness.WriteClaudeModels(w.paths[0], w.options.model, claudeModels(w.env), w.managed, original, w.receipt.InheritedEnv)
+	return err
+}
+
+// finalizeConfigReceipt records what was written and clears the pending mark.
+func finalizeConfigReceipt(receipt *configReceipt, receiptPath string) error {
 	if err := recordConfiguredHashes(receipt); err != nil {
 		return fmt.Errorf("configuration was written but its restoration receipt could not be finalized: %w", err)
 	}
@@ -135,8 +184,7 @@ func (r *Runner) configureHarness(env *environment, args []string) error {
 	if err := saveConfigReceipt(receiptPath, receipt); err != nil {
 		return fmt.Errorf("configuration was written but its restoration receipt could not be finalized: %w", err)
 	}
-	_, err = fmt.Fprintf(r.Out, "Configured %s for context %q. Restore it with 'bifrost unconfigure %s'.\n", agent.Label, env.ProfileID, agent.ID)
-	return err
+	return nil
 }
 
 // releaseClaudeModels reverts, in the shared settings file, the role models
