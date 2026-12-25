@@ -1,9 +1,17 @@
 package update
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/maximhq/bifrost/cli/internal/testenv"
@@ -100,5 +108,216 @@ func TestStageUpdateBinaryCopiesIntoTargetDirectory(t *testing.T) {
 		t.Fatalf("read staged file: %v", err)
 	} else if string(got) != "new-binary" {
 		t.Fatalf("staged file contents = %q, want %q", string(got), "new-binary")
+	}
+}
+
+// releaseServer serves files by path, the way the download host does, and returns its base URL.
+func releaseServer(t *testing.T, files map[string]string) string {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, ok := files[r.URL.Path]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = io.WriteString(w, body)
+	}))
+	t.Cleanup(server.Close)
+	return server.URL
+}
+
+const latestVersionPath = "/bifrost-cli/latest/version.txt"
+
+func releaseBinaryName() string {
+	if runtime.GOOS == "windows" {
+		return "bifrost.exe"
+	}
+	return "bifrost"
+}
+
+func releaseArtifactPath(version string) string {
+	return "/bifrost-cli/" + version + "/" + runtime.GOOS + "/" + runtime.GOARCH + "/" + releaseBinaryName()
+}
+
+// selfUpdateDirs gives the update a temporary home and temporary directory and returns
+// the managed binary path and that directory. The test binary has another name, so it
+// is never the target.
+func selfUpdateDirs(t *testing.T) (target, tmp string) {
+	t.Helper()
+	home, tmp := t.TempDir(), t.TempDir()
+	testenv.SetHome(t, home)
+	for _, name := range []string{"TMPDIR", "TMP", "TEMP"} {
+		t.Setenv(name, tmp)
+	}
+	return filepath.Join(home, ".bifrost", "bin", releaseBinaryName()), tmp
+}
+
+func installBinary(t *testing.T, target string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	if err := os.WriteFile(target, []byte("old-binary"), 0o600); err != nil {
+		t.Fatalf("write target: %v", err)
+	}
+	if err := os.Chmod(target, 0o750); err != nil {
+		t.Fatalf("chmod target: %v", err)
+	}
+}
+
+func dirNames(t *testing.T, dir string) []string {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatalf("read %s: %v", dir, err)
+	}
+	var names []string
+	for _, entry := range entries {
+		names = append(names, entry.Name())
+	}
+	return names
+}
+
+func sha256Hex(data string) string {
+	sum := sha256.Sum256([]byte(data))
+	return hex.EncodeToString(sum[:])
+}
+
+func TestSelfUpdateReplacesManagedBinary(t *testing.T) {
+	target, tmp := selfUpdateDirs(t)
+	installBinary(t, target)
+	artifact := releaseArtifactPath("v1.1.0")
+	base := releaseServer(t, map[string]string{
+		latestVersionPath:    "v1.1.0\n",
+		artifact:             "new-binary",
+		artifact + ".sha256": sha256Hex("new-binary") + "  " + releaseBinaryName() + "\n",
+	})
+
+	var out bytes.Buffer
+	if err := selfUpdate(&out, base, "v1.0.0"); err != nil {
+		t.Fatalf("selfUpdate() error = %v\n%s", err, out.String())
+	}
+
+	if got, err := os.ReadFile(target); err != nil || string(got) != "new-binary" {
+		t.Fatalf("target = %q, %v, want new-binary", got, err)
+	}
+	if info, err := os.Stat(target); err != nil {
+		t.Fatalf("stat target: %v", err)
+	} else if runtime.GOOS != "windows" && info.Mode().Perm() != 0o750 {
+		t.Fatalf("target mode = %o, want 750", info.Mode().Perm())
+	}
+	if got := dirNames(t, filepath.Dir(target)); !slices.Equal(got, []string{releaseBinaryName()}) {
+		t.Fatalf("install directory = %v, want only the binary", got)
+	}
+	if got := dirNames(t, tmp); len(got) != 0 {
+		t.Fatalf("temporary files left: %v", got)
+	}
+
+	lines := strings.Split(out.String(), "\n")
+	const temporary = "Temporary download path: "
+	for i, line := range lines {
+		if path, ok := strings.CutPrefix(line, temporary); ok {
+			if !strings.HasPrefix(path, filepath.Join(tmp, ".bifrost-update-")) {
+				t.Fatalf("temporary download path = %q, want one in %q", path, tmp)
+			}
+			lines[i] = temporary + "TMP"
+		}
+	}
+	want := []string{
+		"Checking latest bifrost version...",
+		"Updating bifrost from v1.0.0 to v1.1.0...",
+		"Resolved update artifact: " + runtime.GOOS + "/" + runtime.GOARCH,
+		"Managed binary target: " + target,
+		temporary + "TMP",
+		"Downloading update from " + base + artifact,
+		"Download progress: 100.0% (10 B/10 B)",
+		"Fetching checksum from " + base + artifact + ".sha256",
+		"Checksum verified.",
+		"Preserving executable permissions...",
+		"Replacing binary at " + target,
+		"Updated bifrost from v1.0.0 to v1.1.0. Please restart.",
+		"",
+	}
+	if !slices.Equal(lines, want) {
+		t.Fatalf("output = %q, want %q", lines, want)
+	}
+}
+
+func TestSelfUpdateKeepsCurrentVersion(t *testing.T) {
+	target, _ := selfUpdateDirs(t)
+	installBinary(t, target)
+	base := releaseServer(t, map[string]string{latestVersionPath: "v1.0.0"})
+
+	var out bytes.Buffer
+	if err := selfUpdate(&out, base, "v1.0.0"); err != nil {
+		t.Fatalf("selfUpdate() error = %v", err)
+	}
+	want := "Checking latest bifrost version...\nAlready up to date (v1.0.0).\n"
+	if out.String() != want {
+		t.Fatalf("output = %q, want %q", out.String(), want)
+	}
+	if got, err := os.ReadFile(target); err != nil || string(got) != "old-binary" {
+		t.Fatalf("target = %q, %v, want it unchanged", got, err)
+	}
+}
+
+func TestSelfUpdateFailuresLeaveTheBinary(t *testing.T) {
+	artifact := releaseArtifactPath("v1.1.0")
+	release := func(files map[string]string) map[string]string {
+		files[latestVersionPath] = "v1.1.0"
+		return files
+	}
+	wrong := strings.Repeat("0", 64)
+	for _, test := range []struct {
+		name  string
+		files map[string]string
+		want  string
+	}{
+		{"version", map[string]string{}, "check latest version: version check: status 404"},
+		{"download", release(map[string]string{}), "download binary: status 404"},
+		{"no checksum", release(map[string]string{artifact: "new-binary"}), "checksum verification failed: status 404"},
+		{"empty checksum", release(map[string]string{artifact: "new-binary", artifact + ".sha256": "\n"}), "checksum verification failed: empty checksum"},
+		{
+			"wrong checksum",
+			release(map[string]string{artifact: "new-binary", artifact + ".sha256": wrong}),
+			"checksum mismatch: expected " + wrong + ", got " + sha256Hex("new-binary"),
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			target, tmp := selfUpdateDirs(t)
+			installBinary(t, target)
+
+			err := selfUpdate(io.Discard, releaseServer(t, test.files), "v1.0.0")
+			if err == nil || err.Error() != test.want {
+				t.Fatalf("selfUpdate() error = %v, want %q", err, test.want)
+			}
+			if got, err := os.ReadFile(target); err != nil || string(got) != "old-binary" {
+				t.Fatalf("target = %q, %v, want it unchanged", got, err)
+			}
+			if got := dirNames(t, filepath.Dir(target)); !slices.Equal(got, []string{releaseBinaryName()}) {
+				t.Fatalf("install directory = %v, want only the binary", got)
+			}
+			if got := dirNames(t, tmp); len(got) != 0 {
+				t.Fatalf("temporary files left: %v", got)
+			}
+		})
+	}
+}
+
+func TestSelfUpdateNeedsAnInstalledBinary(t *testing.T) {
+	target, _ := selfUpdateDirs(t)
+	artifact := releaseArtifactPath("v1.1.0")
+	base := releaseServer(t, map[string]string{
+		latestVersionPath:    "v1.1.0",
+		artifact:             "new-binary",
+		artifact + ".sha256": sha256Hex("new-binary"),
+	})
+
+	err := selfUpdate(io.Discard, base, "v1.0.0")
+	if err == nil || !strings.HasPrefix(err.Error(), "stat target binary: ") {
+		t.Fatalf("selfUpdate() error = %v, want a stat failure", err)
+	}
+	if _, err := os.Stat(target); !os.IsNotExist(err) {
+		t.Fatalf("target was created: %v", err)
 	}
 }

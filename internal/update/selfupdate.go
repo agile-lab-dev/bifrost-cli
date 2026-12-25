@@ -14,33 +14,39 @@ import (
 	"time"
 )
 
-// RunSelfUpdate downloads and replaces the current binary with the latest version.
-func RunSelfUpdate(currentVersion string) error {
-	fmt.Println("Checking latest bifrost version...")
-	latest, err := fetchLatestVersion()
+// RunSelfUpdate downloads and replaces the current binary with the latest version,
+// reporting progress to out.
+func RunSelfUpdate(out io.Writer, currentVersion string) error {
+	return selfUpdate(out, baseURL, currentVersion)
+}
+
+// selfUpdate is RunSelfUpdate against the download host at base.
+func selfUpdate(out io.Writer, base, currentVersion string) error {
+	fmt.Fprintln(out, "Checking latest bifrost version...")
+	latest, err := fetchLatestVersion(base)
 	if err != nil {
 		return fmt.Errorf("check latest version: %w", err)
 	}
 
 	if !isNewer(latest, currentVersion) {
-		fmt.Printf("Already up to date (%s).\n", currentVersion)
+		fmt.Fprintf(out, "Already up to date (%s).\n", currentVersion)
 		return nil
 	}
 
-	fmt.Printf("Updating bifrost from %s to %s...\n", currentVersion, latest)
+	fmt.Fprintf(out, "Updating bifrost from %s to %s...\n", currentVersion, latest)
 
 	binaryName := "bifrost"
 	if runtime.GOOS == "windows" {
 		binaryName = "bifrost.exe"
 	}
-	downloadURL := fmt.Sprintf("%s/bifrost-cli/%s/%s/%s/%s", baseURL, latest, runtime.GOOS, runtime.GOARCH, binaryName)
+	downloadURL := fmt.Sprintf("%s/bifrost-cli/%s/%s/%s/%s", base, latest, runtime.GOOS, runtime.GOARCH, binaryName)
 	checksumURL := downloadURL + ".sha256"
-	fmt.Printf("Resolved update artifact: %s/%s\n", runtime.GOOS, runtime.GOARCH)
+	fmt.Fprintf(out, "Resolved update artifact: %s/%s\n", runtime.GOOS, runtime.GOARCH)
 	targetPath, err := resolveManagedBinaryTarget(binaryName)
 	if err != nil {
 		return fmt.Errorf("resolve managed binary path: %w", err)
 	}
-	fmt.Printf("Managed binary target: %s\n", targetPath)
+	fmt.Fprintf(out, "Managed binary target: %s\n", targetPath)
 
 	// Download to the OS temp directory first so partial downloads never touch
 	// the managed install location.
@@ -50,11 +56,11 @@ func RunSelfUpdate(currentVersion string) error {
 	}
 	tmpPath := tmpFile.Name()
 	defer os.Remove(tmpPath)
-	fmt.Printf("Temporary download path: %s\n", tmpPath)
+	fmt.Fprintf(out, "Temporary download path: %s\n", tmpPath)
 
 	// Download binary (use a generous timeout for large binaries)
 	downloadClient := &http.Client{Timeout: 5 * time.Minute}
-	fmt.Printf("Downloading update from %s\n", downloadURL)
+	fmt.Fprintf(out, "Downloading update from %s\n", downloadURL)
 	resp, err := downloadClient.Get(downloadURL)
 	if err != nil {
 		tmpFile.Close()
@@ -68,7 +74,7 @@ func RunSelfUpdate(currentVersion string) error {
 	}
 
 	hasher := sha256.New()
-	progress := newProgressLogger(resp.ContentLength)
+	progress := newProgressLogger(out, resp.ContentLength)
 	defer progress.Finish()
 	writer := io.MultiWriter(tmpFile, hasher, progress)
 
@@ -86,7 +92,7 @@ func RunSelfUpdate(currentVersion string) error {
 	actualHash := hex.EncodeToString(hasher.Sum(nil))
 
 	// Verify checksum (mandatory — refuse to install unverified binaries)
-	fmt.Printf("Fetching checksum from %s\n", checksumURL)
+	fmt.Fprintf(out, "Fetching checksum from %s\n", checksumURL)
 	expectedHash, err := fetchChecksum(checksumURL)
 	if err != nil {
 		return fmt.Errorf("checksum verification failed: %w", err)
@@ -94,10 +100,10 @@ func RunSelfUpdate(currentVersion string) error {
 	if actualHash != expectedHash {
 		return fmt.Errorf("checksum mismatch: expected %s, got %s", expectedHash, actualHash)
 	}
-	fmt.Println("Checksum verified.")
+	fmt.Fprintln(out, "Checksum verified.")
 
 	// Preserve permissions from old binary
-	fmt.Println("Preserving executable permissions...")
+	fmt.Fprintln(out, "Preserving executable permissions...")
 	info, err := os.Stat(targetPath)
 	if err != nil {
 		return fmt.Errorf("stat target binary: %w", err)
@@ -112,16 +118,17 @@ func RunSelfUpdate(currentVersion string) error {
 	}
 
 	// Atomic replace: rename new over old
-	fmt.Printf("Replacing binary at %s\n", targetPath)
+	fmt.Fprintf(out, "Replacing binary at %s\n", targetPath)
 	if err := atomicReplace(targetPath, stagePath); err != nil {
 		return fmt.Errorf("replace binary: %w", err)
 	}
 
-	fmt.Printf("Updated bifrost from %s to %s. Please restart.\n", currentVersion, latest)
+	fmt.Fprintf(out, "Updated bifrost from %s to %s. Please restart.\n", currentVersion, latest)
 	return nil
 }
 
 type progressLogger struct {
+	out        io.Writer
 	total      int64
 	written    int64
 	lastReport time.Time
@@ -129,8 +136,9 @@ type progressLogger struct {
 	mu         sync.Mutex
 }
 
-func newProgressLogger(total int64) *progressLogger {
+func newProgressLogger(out io.Writer, total int64) *progressLogger {
 	return &progressLogger{
+		out:        out,
 		total:      total,
 		lastReport: time.Now(),
 	}
@@ -146,7 +154,7 @@ func (p *progressLogger) Write(data []byte) (int, error) {
 	p.written += int64(n)
 	now := time.Now()
 	if now.Sub(p.lastReport) >= time.Second {
-		fmt.Println(p.statusLine())
+		fmt.Fprintln(p.out, p.statusLine())
 		p.lastReport = now
 	}
 
@@ -162,7 +170,7 @@ func (p *progressLogger) Finish() {
 		return
 	}
 	p.finished = true
-	fmt.Println(p.statusLine())
+	fmt.Fprintln(p.out, p.statusLine())
 }
 
 func (p *progressLogger) statusLine() string {

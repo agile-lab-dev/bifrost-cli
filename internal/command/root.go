@@ -285,7 +285,7 @@ func (r *Runner) Run(ctx context.Context, args []string) error {
 		_, err := fmt.Fprintf(r.Out, "bifrost %s (%s)\n", r.Build.Version, r.Build.Commit)
 		return err
 	case "update":
-		return update.RunSelfUpdate(r.Build.Version)
+		return update.RunSelfUpdate(r.Out, r.Build.Version)
 	case "launch":
 		return r.runLauncher(ctx, commandArgs)
 	case "context":

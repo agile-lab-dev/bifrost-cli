@@ -355,7 +355,7 @@ func (a *App) Run(ctx context.Context) error {
 			return err
 		}
 		if shouldUpdate {
-			if err := update.RunSelfUpdate(a.opts.Version); err != nil {
+			if err := update.RunSelfUpdate(a.out, a.opts.Version); err != nil {
 				return fmt.Errorf("update failed: %w", err)
 			}
 			execPath, err := os.Executable()
@@ -381,7 +381,7 @@ func (a *App) Run(ctx context.Context) error {
 		}
 
 		if errors.Is(err, runtime.ErrUpdateRequested) {
-			if err := update.RunSelfUpdate(a.opts.Version); err != nil {
+			if err := update.RunSelfUpdate(a.out, a.opts.Version); err != nil {
 				return fmt.Errorf("update failed: %w", err)
 			}
 			// Re-exec with the updated binary.

@@ -14,7 +14,7 @@ import (
 
 const (
 	baseURL        = "https://downloads.getmaxim.ai"
-	versionURL     = baseURL + "/bifrost-cli/latest/version.txt"
+	versionPath    = "/bifrost-cli/latest/version.txt"
 	checkInterval  = 24 * time.Hour
 	requestTimeout = 3 * time.Second
 )
@@ -64,7 +64,7 @@ func doCheck(currentVersion, statePath string) *CheckResult {
 	}
 
 	// Fetch latest version
-	latest, err := fetchLatestVersion()
+	latest, err := fetchLatestVersion(baseURL)
 	if err != nil {
 		return nil
 	}
@@ -72,9 +72,9 @@ func doCheck(currentVersion, statePath string) *CheckResult {
 	return compareVersions(currentVersion, latest)
 }
 
-func fetchLatestVersion() (string, error) {
+func fetchLatestVersion(base string) (string, error) {
 	client := &http.Client{Timeout: requestTimeout}
-	resp, err := client.Get(versionURL)
+	resp, err := client.Get(base + versionPath)
 	if err != nil {
 		return "", err
 	}
