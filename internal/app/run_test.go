@@ -160,6 +160,14 @@ func TestRunLaunchesAndReturnsToChooser(t *testing.T) {
 	choice := pick(tui.ChooserResult{BaseURL: " " + testGateway + " ", VirtualKey: " sk-bf-vk ", Harness: " codex ", Model: " p/m ", Worktree: " wt "})
 	f.choosers = []chooserStep{choice, choice}
 	var saved config.Selection
+	attach := f.app.attachMCP
+	f.app.attachMCP = func(ctx context.Context, out, errOut io.Writer, h harness.Harness, baseURL, vk string) {
+		// Preferences are saved first, so a slow or failing attach cannot lose them.
+		if f.state().Selections["default"].Harness != h.ID {
+			t.Error("MCP attached before the selection was saved")
+		}
+		attach(ctx, out, errOut, h, baseURL, vk)
+	}
 	run := f.app.runInteractive
 	f.app.runInteractive = func(ctx context.Context, out, errOut io.Writer, spec cliruntime.LaunchSpec) error {
 		saved = f.state().Selections["default"] // preferences are saved before launch

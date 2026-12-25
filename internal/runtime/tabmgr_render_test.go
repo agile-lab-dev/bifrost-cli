@@ -80,6 +80,8 @@ func TestRenderFrame(t *testing.T) {
 		{name: "scroll", output: screen, setup: func(tm *TabManager, tab *Tab) {
 			tab.sb = scrollbackOf(t, "old one", "old two", "old three")
 			tm.scrollMode, tm.scrollOffset = true, 2
+			// Scrollback hides the cursor, whatever the live screen says.
+			tab.cursorVisible.Store(false)
 		}},
 		{name: "app_cursor", output: screen, setup: func(_ *TabManager, tab *Tab) {
 			tab.label = "Claude Code"

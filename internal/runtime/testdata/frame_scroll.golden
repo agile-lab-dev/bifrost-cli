@@ -5,4 +5,4 @@
 "\x1b[0msecond line                                                             \x1b[0m\r\n"
 "\x1b[0m                                                                        \x1b[0m"
 "\x1b[6;1H\x1b[2K\x1b[48;5;236m\x1b[48;5;236m \x1b[1;36mBifrost CLI \x1b[0;48;5;238;1;37m ✅ 1:Codex \x1b[48;5;236m\x1b[37m ✅ 2:Pi \x1b[48;5;236m\x1b[2m SCROLL -2/3  j/k PgUp/PgDn…\x1b[48;5;236m\x1b[36m v1.2.3 \x1b[0m"
-"\x1b[2;12H\x1b[0 q\x1b[?25h\x1b[?2026l"
+"\x1b[2;12H\x1b[?2026l"
