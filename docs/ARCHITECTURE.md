@@ -87,7 +87,8 @@ update      -> config
 - Also update the hard-coded usage strings (`infer.go`, `agentconfig.go`, `printHelp`), `AGENTS` and `config_paths()` in `scripts/testconfigure.py`, and `HARNESS_SOURCES.md`.
 
 **Management resource**
-- Add to `resourceRegistry` (`command/resource.go`), using `crudActions`, `withActions`, etc. Set `Auth` and `Destructive`.
+- Add to `coreResources` (`command/resource_core.go`) or `platformResources` (`command/resource_platform.go`),
+  using `crudActions`, `withActions`, etc. Set `Auth` and `Destructive`. `resourceRegistry` merges both.
 - Each route must be in `operations.Catalog` (see Operation) or in `knownPublicCatalogGap` (`command/root_test.go`).
 - Dispatch, help, `resources` and completion read the registry; `printHelp` is hand-written.
 
