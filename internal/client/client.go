@@ -458,7 +458,8 @@ func (c *Client) buildRequest(ctx context.Context, input Request) (*http.Request
 	return req, nil
 }
 
-// BuildEndpoint resolves a gateway-relative path without permitting host changes.
+// BuildEndpoint resolves a gateway-relative path without permitting host changes
+// or "." and ".." segments, which can leave the base path or name another route.
 func BuildEndpoint(baseURL, path string, query url.Values) (string, error) {
 	base, err := url.Parse(strings.TrimSpace(baseURL))
 	if err != nil || base.Scheme == "" || base.Host == "" {
@@ -476,6 +477,12 @@ func BuildEndpoint(baseURL, path string, query url.Values) (string, error) {
 	}
 	if requestPath.IsAbs() || requestPath.Host != "" {
 		return "", fmt.Errorf("request path must be relative to the configured gateway")
+	}
+	// requestPath.Path is percent-decoded, so this also catches %2e%2e and ..%2f.
+	for _, segment := range strings.Split(requestPath.Path, "/") {
+		if segment == "." || segment == ".." {
+			return "", fmt.Errorf(`invalid request path %q: "." and ".." segments are not allowed`, path)
+		}
 	}
 	if !strings.HasPrefix(requestPath.Path, "/") {
 		requestPath.Path = "/" + requestPath.Path

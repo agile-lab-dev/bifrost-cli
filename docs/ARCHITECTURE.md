@@ -126,7 +126,7 @@ update      -> config
 - `configure` never persists SSO tokens.
 - With `--base-url` and no `--context`, no stored credentials are loaded (env only).
 - `client` and `browserauth` URLs require HTTPS except loopback; `client` redirects may not change host or effective port.
-- Request paths must be gateway-relative.
+- Request paths must be gateway-relative, with no `.` or `..` segment once percent-decoded.
 - Gateway errors redact the secrets the request carried and those the CLI put in its body; a user's `--body`/`--file`
   is not inspected. Request URLs are printed without user info.
 - The launcher sends the SSO token only to the context's saved URL; changing the URL logs out of the old one first.

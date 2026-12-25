@@ -167,7 +167,8 @@ bifrost api call updateVirtualKey \
 
 For a runtime route that is not in the bundled catalog, use the raw gateway
 transport. Paths must remain relative to the configured gateway, preventing a
-credential-bearing request from being redirected to another host.
+credential-bearing request from being redirected to another host. Paths and path
+parameters with a `.` or `..` segment, also percent-encoded, are rejected.
 
 ```bash
 bifrost request GET /api/version --auth none
