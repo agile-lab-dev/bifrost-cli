@@ -768,7 +768,7 @@ func (r *Runner) createProviderCredential(ctx context.Context, env *environment,
 	}
 	request := client.Request{
 		Method: http.MethodPost, Path: "/api/providers/" + url.PathEscape(provider) + "/keys",
-		Body: body, Auth: client.AuthManagement,
+		Body: body, Auth: client.AuthManagement, BodySecrets: []string{value},
 	}
 	if dryRun {
 		// The dry-run plan deliberately reports only body presence, never the secret.
@@ -864,7 +864,7 @@ func (r *Runner) printRequestPlan(env *environment, request client.Request) erro
 		return err
 	}
 	plan := map[string]any{
-		"dry_run": true, "method": request.Method, "url": endpoint,
+		"dry_run": true, "method": request.Method, "url": client.StripUserInfo(endpoint),
 		"has_body": len(request.Body) > 0, "auth_mode": request.Auth,
 	}
 	body, err := json.Marshal(plan)
