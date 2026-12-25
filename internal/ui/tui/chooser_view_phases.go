@@ -37,6 +37,7 @@ func popUp(body *strings.Builder, title string, width int) {
 	body.WriteString(renderChooserPopup(title, content, width))
 }
 
+// viewBaseURL renders the base URL entry.
 func (m chooserModel) viewBaseURL(body *strings.Builder, st chooserStyles) (title, footer string) {
 	title = st.accent.Render("Base URL (Bifrost Base URL)")
 	body.WriteString(m.baseInput.View())
@@ -46,6 +47,7 @@ func (m chooserModel) viewBaseURL(body *strings.Builder, st chooserStyles) (titl
 	return title, st.hint.Render("enter: continue  ctrl+c: quit")
 }
 
+// viewVirtualKey renders the virtual key entry.
 func (m chooserModel) viewVirtualKey(body *strings.Builder, st chooserStyles) (title, footer string) {
 	title = st.accent.Render("Virtual Key") + st.label.Render(" (optional)")
 	if m.enterpriseSSOVisible() {
@@ -65,6 +67,7 @@ func (m chooserModel) viewVirtualKey(body *strings.Builder, st chooserStyles) (t
 	return title, st.hint.Render("enter: continue" + ssoAction + "  esc: back  f1: open dashboard")
 }
 
+// viewHarness renders the harness list; from the Ready screen it is a popup.
 func (m chooserModel) viewHarness(body *strings.Builder, st chooserStyles, w int) (title, footer string) {
 	body.WriteString("\n")
 	for i, ho := range m.cfg.Harnesses {
@@ -91,6 +94,7 @@ func (m chooserModel) viewHarness(body *strings.Builder, st chooserStyles, w int
 	return st.accent.Render("Choose Harness"), st.hint.Render("up/down: move  enter: select  esc: back")
 }
 
+// viewModelPicker renders the model search; from the Ready screen it is a popup.
 func (m chooserModel) viewModelPicker(body *strings.Builder, st chooserStyles, w int) (title, footer string) {
 	name := "Model"
 	if m.pickerRole != "" {
@@ -112,6 +116,7 @@ func (m chooserModel) viewModelPicker(body *strings.Builder, st chooserStyles, w
 	return st.accent.Render(name), st.hint.Render("type: filter  up/down: move  enter: select  esc: back")
 }
 
+// viewClaudeModels renders the Claude role models popup.
 func (m chooserModel) viewClaudeModels(body *strings.Builder, st chooserStyles, w int) (title, footer string) {
 	for i, role := range harness.ClaudeRoleValues(m.currentModel(), m.cfg.ClaudeModels) {
 		cursor := "  "
@@ -137,6 +142,7 @@ func (m chooserModel) viewClaudeModels(body *strings.Builder, st chooserStyles, 
 	return st.accent.Render("Bifrost CLI"), st.hint.Render("up/down: move  enter: pick model  x: clear  esc: back")
 }
 
+// viewWorktree renders the worktree name entry.
 func (m chooserModel) viewWorktree(body *strings.Builder, st chooserStyles, w int) (title, footer string) {
 	title = st.accent.Render("Worktree") + st.label.Render(" (optional)")
 	body.WriteString(m.worktreeInput.View())

@@ -8,11 +8,12 @@ import (
 	"github.com/maximhq/bifrost/cli/internal/ui/logo"
 )
 
-// chooserStyles are the text styles of the chooser.
+// chooserStyles are the text styles the chooser shares between phases.
 type chooserStyles struct {
 	hint, label, errorStyle, accent, cyan lipgloss.Style
 }
 
+// newChooserStyles returns the colours of the chooser.
 func newChooserStyles() chooserStyles {
 	return chooserStyles{
 		hint:       lipgloss.NewStyle().Foreground(lipgloss.Color("241")),
