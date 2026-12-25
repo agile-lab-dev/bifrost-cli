@@ -71,6 +71,7 @@ type NewTabFunc func(ctx context.Context, notify func(level TabNoticeLevel, mess
 // with a virtual terminal emulator capturing output. A 30fps render loop composites
 // the active tab's screen content with the tab bar into atomic frames.
 type TabManager struct {
+	stdin   *os.File // terminal in raw mode, handed back while the chooser runs
 	stdout  io.Writer
 	stderr  io.Writer
 	version string
@@ -113,7 +114,19 @@ type TabManager struct {
 // the main event loop. Returns ErrQuit if the user quits the initial chooser
 // without creating any tabs.
 func RunTabbed(ctx context.Context, stdout, stderr io.Writer, version string, updateVersion string, newTabFn NewTabFunc) error {
+	return runTabbed(ctx, inputTerminal{file: os.Stdin, path: "/dev/tty"}, stdout, stderr, version, updateVersion, newTabFn)
+}
+
+// inputTerminal is the terminal RunTabbed reads keys from.
+type inputTerminal struct {
+	file *os.File // put into raw mode
+	path string   // opened again, non-blocking, by the key reader
+}
+
+// runTabbed is RunTabbed on the given input terminal.
+func runTabbed(ctx context.Context, input inputTerminal, stdout, stderr io.Writer, version, updateVersion string, newTabFn NewTabFunc) error {
 	tm := &TabManager{
+		stdin:         input.file,
 		stdout:        stdout,
 		stderr:        stderr,
 		version:       version,
@@ -132,7 +145,7 @@ func RunTabbed(ctx context.Context, stdout, stderr io.Writer, version string, up
 	defer tm.closeCursorTrace()
 
 	// Enter raw mode so the home screen and tab mode render cleanly.
-	oldState, err := term.MakeRaw(int(os.Stdin.Fd()))
+	oldState, err := term.MakeRaw(int(tm.stdin.Fd()))
 	if err != nil {
 		// Can't go raw — fall back: open chooser directly, then single-session
 		spec, err := newTabFn(ctx, tm.emitNotice, nil, nil, nil)
@@ -144,7 +157,7 @@ func RunTabbed(ctx context.Context, stdout, stderr io.Writer, version string, up
 		}
 		return RunInteractive(ctx, stdout, stderr, *spec)
 	}
-	defer func() { _ = term.Restore(int(os.Stdin.Fd()), oldState) }()
+	defer func() { _ = term.Restore(int(tm.stdin.Fd()), oldState) }()
 
 	defer func() {
 		tm.resetHostInputModes()
@@ -191,9 +204,9 @@ func RunTabbed(ctx context.Context, stdout, stderr io.Writer, version string, up
 	// poller register the fd, making SetReadDeadline work — which lets
 	// openNewTab interrupt a blocked Read so the goroutine yields the
 	// terminal to the chooser.
-	tm.stdinPollFd, err = os.OpenFile("/dev/tty", os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	tm.stdinPollFd, err = os.OpenFile(input.path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {
-		return fmt.Errorf("open /dev/tty: %w", err)
+		return fmt.Errorf("open %s: %w", input.path, err)
 	}
 	defer func() { _ = tm.stdinPollFd.Close() }()
 
