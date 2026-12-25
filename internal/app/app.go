@@ -15,8 +15,6 @@ import (
 	"github.com/maximhq/bifrost/cli/internal/config"
 	"github.com/maximhq/bifrost/cli/internal/harness"
 	"github.com/maximhq/bifrost/cli/internal/installer"
-	"github.com/maximhq/bifrost/cli/internal/mcp"
-	"github.com/maximhq/bifrost/cli/internal/runtime"
 	"github.com/maximhq/bifrost/cli/internal/secrets"
 	"github.com/maximhq/bifrost/cli/internal/sessionauth"
 	"github.com/maximhq/bifrost/cli/internal/ui/tui"
@@ -47,6 +45,7 @@ type App struct {
 	sessionStore sessionauth.SessionStore
 	httpClient   *http.Client
 	openBrowser  func(string) error
+	collaborators
 
 	statePath    string
 	configPath   string
@@ -61,6 +60,8 @@ func New(in io.Reader, out, errOut io.Writer, opts Options) *App {
 		out:    out,
 		errOut: errOut,
 		opts:   opts,
+
+		collaborators: realCollaborators(),
 	}
 }
 
@@ -73,19 +74,45 @@ func (a *App) Run(ctx context.Context) error {
 		return err
 	}
 
-	updateCh := update.CheckInBackground(a.opts.Version, a.statePath)
+	updateCh := a.checkUpdate(a.opts.Version, a.statePath)
 
 	activeProfile := a.getOrCreateProfile()
 	if activeProfile == nil {
 		return errors.New("failed to initialize profile")
 	}
 
-	vk, err := secrets.GetVirtualKey(activeProfile.ID)
+	vk := a.loadVirtualKey(activeProfile.ID)
+	selection := a.initialSelection(activeProfile.ID)
+
+	updateVersion := a.awaitUpdate(updateCh)
+	if updateVersion != "" {
+		shouldUpdate, err := a.confirmUpdate(a.bootHeader, updateVersion, a.in, a.out)
+		if err != nil {
+			return err
+		}
+		if shouldUpdate {
+			return a.updateAndRestart()
+		}
+		updateVersion = ""
+	}
+
+	l := &launcher{
+		app: a, profile: activeProfile, virtualKey: vk, selection: selection,
+		worktree: strings.TrimSpace(a.opts.Worktree), updateVersion: updateVersion,
+		ssoAvailability: make(map[string]bool),
+	}
+	return l.loop(ctx)
+}
+
+// loadVirtualKey returns the profile's virtual key from the keyring, after
+// moving one found in the config file there.
+func (a *App) loadVirtualKey(profileID string) string {
+	vk, err := secrets.GetVirtualKey(profileID)
 	if err != nil {
 		fmt.Fprintf(a.errOut, "warning: %v\n", err)
 	}
 	if vk == "" && a.cfgFile != nil && strings.TrimSpace(a.cfgFile.VirtualKey) != "" {
-		if err := secrets.SetVirtualKey(activeProfile.ID, strings.TrimSpace(a.cfgFile.VirtualKey)); err == nil {
+		if err := secrets.SetVirtualKey(profileID, strings.TrimSpace(a.cfgFile.VirtualKey)); err == nil {
 			vk = strings.TrimSpace(a.cfgFile.VirtualKey)
 			a.cfgFile.VirtualKey = ""
 			if a.configPath != "" {
@@ -97,8 +124,12 @@ func (a *App) Run(ctx context.Context) error {
 			fmt.Fprintf(a.errOut, "warning: %v\n", err)
 		}
 	}
+	return vk
+}
 
-	selection := a.state.Selections[activeProfile.ID]
+// initialSelection is what the profile's first chooser starts from.
+func (a *App) initialSelection(profileID string) config.Selection {
+	selection := a.state.Selections[profileID]
 	if a.opts.NoResume {
 		selection = config.Selection{}
 	}
@@ -112,299 +143,38 @@ func (a *App) Run(ctx context.Context) error {
 			selection.Model = strings.TrimSpace(a.cfgFile.DefaultModel)
 		}
 	}
+	return selection
+}
 
-	worktree := strings.TrimSpace(a.opts.Worktree)
-	var updateVersion string
-	enterpriseSSOAvailability := make(map[string]bool)
-	enterpriseSSOChecked := make(map[string]bool)
-	resolveEnterpriseSSOAvailability := func(checkCtx context.Context, baseURL string) bool {
-		baseURL = strings.TrimSpace(baseURL)
-		if enterpriseSSOChecked[baseURL] {
-			return enterpriseSSOAvailability[baseURL]
-		}
-		available := a.enterpriseSSOAvailable(checkCtx, baseURL)
-		enterpriseSSOChecked[baseURL] = true
-		enterpriseSSOAvailability[baseURL] = available
-		return available
-	}
-
-	// chooseAndPrepare runs the chooser TUI, handles installation flows,
-	// persists state, and returns a launch spec. Loops internally until
-	// the user picks a valid harness or quits.
-	chooseAndPrepare := func(chooserCtx context.Context, notify func(runtime.TabNoticeLevel, string), tabBarLine func() string, stdinReader io.Reader, msg string, isAfterSession bool, seed *runtime.LaunchSpec) (*runtime.LaunchSpec, error) {
-		seedApplied := false
-		for {
-			harnesses := a.harnessOptions()
-			baseURL := activeProfile.BaseURL
-			currentVK := vk
-			currentSelection := selection
-			currentWorktree := worktree
-			if seed != nil && !seedApplied {
-				baseURL = seed.BaseURL
-				currentVK = seed.VirtualKey
-				currentSelection.Harness = seed.Harness.ID
-				currentSelection.Model = seed.Model
-				currentWorktree = seed.Worktree
-				seedApplied = true
-			}
-			enterpriseSSOAvailable := resolveEnterpriseSSOAvailability(chooserCtx, baseURL)
-			agentToken, tokenErr := a.agentSessionStore().Get(activeProfile.ID, secrets.AgentToken)
-			if tokenErr != nil {
-				_, _ = fmt.Fprintf(a.errOut, "warning: load Enterprise SSO session: %v\n", tokenErr)
-			}
-			agentIdentity := ""
-			if strings.TrimSpace(agentToken) != "" {
-				identity, identityErr := sessionauth.StoredUserLabel(a.agentSessionStore(), activeProfile.ID)
-				if identityErr != nil {
-					_, _ = fmt.Fprintf(a.errOut, "warning: load Enterprise SSO identity: %v\n", identityErr)
-				} else {
-					agentIdentity = identity
-				}
-			}
-
-			a.reloadClaudeModels()
-			reservedRows := 0
-			if tabBarLine != nil {
-				reservedRows = 1
-			}
-			choice, err := tui.RunChooser(tui.ChooserConfig{
-				Version:                a.opts.Version,
-				Commit:                 a.opts.Commit,
-				ConfigSrc:              a.configSource,
-				Message:                msg,
-				UpdateVersion:          updateVersion,
-				BaseURL:                baseURL,
-				VirtualKey:             currentVK,
-				EnterpriseSSOAvailable: enterpriseSSOAvailable,
-				AgentSignedIn: strings.TrimSpace(agentToken) != "" &&
-					strings.TrimSpace(baseURL) == strings.TrimSpace(activeProfile.BaseURL),
-				AgentIdentity: agentIdentity,
-				Harness:       currentSelection.Harness,
-				Model:         currentSelection.Model,
-				Worktree:      currentWorktree,
-				AfterSession:  isAfterSession,
-				ReservedRows:  reservedRows,
-				Harnesses:     harnesses,
-				TabBarLine:    tabBarLine,
-				ClaudeModels:  activeProfile.ClaudeModels,
-				SaveClaudeModel: func(role, model string) (map[string]string, error) {
-					return a.saveClaudeModel(activeProfile, role, model)
-				},
-				FetchModels: func(fetchCtx context.Context, requestedBaseURL, requestedVirtualKey string) ([]string, error) {
-					return a.listModels(fetchCtx, activeProfile.ID, activeProfile.BaseURL, requestedBaseURL, requestedVirtualKey)
-				},
-				Input: stdinReader,
-				Notify: func(message string, isError bool) {
-					level := runtime.TabNoticeInfo
-					if isError {
-						level = runtime.TabNoticeError
-					}
-					if notify != nil {
-						notify(level, message)
-					}
-				},
-			})
-			if err != nil {
-				return nil, err
-			}
-			if choice.BackToTabs {
-				return nil, runtime.ErrBackToTabs
-			}
-			if choice.UpdateRequested {
-				return nil, runtime.ErrUpdateRequested
-			}
-			if choice.Quit {
-				return nil, nil
-			}
-
-			previousBaseURL := strings.TrimSpace(activeProfile.BaseURL)
-			newBaseURL := strings.TrimSpace(choice.BaseURL)
-			if newBaseURL != previousBaseURL {
-				// A session belongs to the origin where it was issued. Revoke it
-				// against the old gateway and clear local state before persisting
-				// the edited URL, so a later chooser cycle cannot reuse it.
-				if logoutErr := a.updateProfileBaseURL(ctx, activeProfile, newBaseURL); logoutErr != nil {
-					var revocationErr *sessionauth.RevocationError
-					if !errors.As(logoutErr, &revocationErr) {
-						msg = "Could not change gateway URL: " + logoutErr.Error()
-						isAfterSession = false
-						continue
-					}
-					_, _ = fmt.Fprintf(a.errOut, "warning: %v\n", logoutErr)
-				}
-			} else {
-				activeProfile.BaseURL = newBaseURL
-			}
-			selection.Harness = strings.TrimSpace(choice.Harness)
-			selection.Model = strings.TrimSpace(choice.Model)
-			vk = strings.TrimSpace(choice.VirtualKey)
-			worktree = strings.TrimSpace(choice.Worktree)
-
-			if choice.LoginRequested || choice.LogoutRequested {
-				a.persistChooserPreferences(activeProfile, selection, vk)
-				if choice.LoginRequested {
-					identity, loginErr := a.loginEnterpriseSSO(ctx, activeProfile.ID, activeProfile.BaseURL)
-					if loginErr != nil {
-						msg = "Enterprise SSO sign-in failed: " + loginErr.Error()
-					} else if identity != "" {
-						msg = "Signed in with Enterprise SSO as " + identity
-					} else {
-						msg = "Signed in with Enterprise SSO"
-					}
-				} else if logoutErr := a.enterpriseAuthenticator(activeProfile.ID, activeProfile.BaseURL).Logout(ctx); logoutErr != nil {
-					msg = logoutErr.Error()
-				} else {
-					msg = "Signed out of Enterprise SSO"
-				}
-				isAfterSession = false
-				continue
-			}
-
-			h, ok := harness.Get(selection.Harness)
-			if !ok {
-				msg = "invalid harness selected"
-				isAfterSession = false
-				continue
-			}
-
-			// Handle install request
-			if choice.InstallHarness {
-				if h.InstallPkg == "" {
-					msg = h.Label + " requires manual installation"
-					if h.InstallURL != "" {
-						msg += "; see " + h.InstallURL
-					}
-					continue
-				}
-				cmd, args := installer.InstallCommand(h)
-				shouldInstall, err := tui.RunConfirmInstall(a.bootHeader, h.Label, cmd+" "+strings.Join(args, " "))
-				if err != nil {
-					return nil, err
-				}
-				if !shouldInstall {
-					msg = h.Label + " installation skipped"
-					continue
-				}
-				if err := installer.EnsureNPM(); err != nil {
-					msg = err.Error()
-					continue
-				}
-				fmt.Fprintf(a.out, "\nInstalling %s...\n", h.Label)
-				if err := installer.RunInstall(ctx, a.out, a.errOut, h); err != nil {
-					msg = err.Error()
-					continue
-				}
-				if !installer.IsInstalled(h) {
-					msg = h.Label + " installed but binary still not in PATH"
-					continue
-				}
-				msg = h.Label + " installed successfully"
-				continue
-			}
-
-			a.persistChooserPreferences(activeProfile, selection, vk)
-
-			mcp.AttachBestEffort(ctx, a.out, a.errOut, h, activeProfile.BaseURL, vk)
-			agentToken, tokenErr = a.agentSessionStore().Get(activeProfile.ID, secrets.AgentToken)
-			if tokenErr != nil {
-				fmt.Fprintf(a.errOut, "warning: load Enterprise SSO session: %v\n", tokenErr)
-				agentToken = ""
-			}
-			agentToken = launchAgentToken(agentToken, activeProfile.BaseURL, choice.BaseURL)
-			tokenHelperCommand, authErr := runtime.PrepareLaunchAuthentication(h, agentToken, vk)
-			if authErr != nil {
-				msg = authErr.Error()
-				isAfterSession = false
-				continue
-			}
-
-			return &runtime.LaunchSpec{
-				Harness: h, BaseURL: activeProfile.BaseURL, VirtualKey: vk, AgentToken: agentToken,
-				Context: activeProfile.ID, StatePath: a.statePath, TokenHelperCommand: tokenHelperCommand,
-				Model: selection.Model, ClaudeModels: activeProfile.ClaudeModels, Worktree: worktree,
-			}, nil
-		}
-	}
-
-	// Main loop — each iteration opens the chooser, gives the selected harness
-	// direct access to the terminal, then returns to the chooser after exit.
-	message := ""
-	afterSession := false
-
+// awaitUpdate waits for the background update check and records what it found.
+// It returns the newer version, or "" when there is none to offer.
+func (a *App) awaitUpdate(updateCh <-chan *update.CheckResult) string {
 	// Wait for update check to complete (up to 4s — the HTTP request has a 3s timeout).
 	select {
 	case result := <-updateCh:
 		if result != nil && result.UpdateAvailable {
-			updateVersion = result.LatestVersion
 			a.state.LastVersionCheck = result.CheckedAt
 			a.state.LastKnownVersion = result.LatestVersion
 			_ = config.SaveState(a.statePath, a.state) // best-effort
+			return result.LatestVersion
 		}
 	case <-time.After(4 * time.Second):
 	}
+	return ""
+}
 
-	if updateVersion != "" {
-		shouldUpdate, err := tui.RunConfirmUpdateIO(a.bootHeader, updateVersion, a.in, a.out)
-		if err != nil {
-			return err
-		}
-		if shouldUpdate {
-			if err := update.RunSelfUpdate(a.out, a.opts.Version); err != nil {
-				return fmt.Errorf("update failed: %w", err)
-			}
-			execPath, err := os.Executable()
-			if err != nil {
-				fmt.Fprintf(a.out, "Updated successfully. Please restart bifrost.\n")
-				return nil
-			}
-			return reexecSelf(execPath, os.Args, os.Environ())
-		}
-		updateVersion = ""
+// updateAndRestart installs the latest release and re-executes it.
+func (a *App) updateAndRestart() error {
+	if err := a.selfUpdate(a.out, a.opts.Version); err != nil {
+		return fmt.Errorf("update failed: %w", err)
 	}
-
-	for {
-		launched := false
-		if a.opts.Tabs {
-			err = runtime.RunTabbed(ctx, a.out, a.errOut, a.opts.Version, updateVersion, func(sessionCtx context.Context, notify func(runtime.TabNoticeLevel, string), tabBarLine func() string, stdinReader io.Reader, seed *runtime.LaunchSpec) (*runtime.LaunchSpec, error) {
-				return chooseAndPrepare(sessionCtx, notify, tabBarLine, stdinReader, message, afterSession, seed)
-			})
-		} else {
-			launched, err = runNativeSession(ctx, a.out, a.errOut, func(sessionCtx context.Context, notify func(runtime.TabNoticeLevel, string), tabBarLine func() string, stdinReader io.Reader, seed *runtime.LaunchSpec) (*runtime.LaunchSpec, error) {
-				return chooseAndPrepare(sessionCtx, notify, tabBarLine, stdinReader, message, afterSession, seed)
-			}, runtime.RunInteractive)
-		}
-
-		if errors.Is(err, runtime.ErrUpdateRequested) {
-			if err := update.RunSelfUpdate(a.out, a.opts.Version); err != nil {
-				return fmt.Errorf("update failed: %w", err)
-			}
-			// Re-exec with the updated binary.
-			execPath, err := os.Executable()
-			if err != nil {
-				fmt.Fprintf(a.out, "Updated successfully. Please restart bifrost.\n")
-				return nil
-			}
-			return reexecSelf(execPath, os.Args, os.Environ())
-		}
-
-		if errors.Is(err, runtime.ErrQuit) {
-			return nil
-		}
-		if launched {
-			afterSession = true
-			message = ""
-			if err != nil {
-				message = err.Error()
-			}
-			continue
-		}
-		if err != nil {
-			return err
-		}
-
-		message = ""
-		afterSession = true
+	// Re-exec with the updated binary.
+	execPath, err := os.Executable()
+	if err != nil {
+		fmt.Fprintf(a.out, "Updated successfully. Please restart bifrost.\n")
+		return nil
 	}
+	return a.reexec(execPath, os.Args, os.Environ())
 }
 
 // harnessOptions responds with available harness options with states like installed/not installed etc.

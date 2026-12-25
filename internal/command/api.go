@@ -96,37 +96,11 @@ func (r *Runner) callOperation(ctx context.Context, env *environment, args []str
 	if !ok {
 		return fmt.Errorf("OpenAPI operation %q was not found", args[0])
 	}
-	fs := flag.NewFlagSet("bifrost api call "+operation.ID, flag.ContinueOnError)
-	fs.SetOutput(r.ErrOut)
-	var parameterFlags repeatedValue
-	var queryFlags repeatedValue
-	var headerFlags repeatedValue
-	var bodyValue string
-	var bodyFile string
-	var authValue string
-	var dryRun bool
-	var yes bool
-	var stream bool
-	fs.Var(&parameterFlags, "param", "path parameter as name=value; repeatable")
-	fs.Var(&queryFlags, "query", "query parameter as key=value; repeatable")
-	fs.Var(&headerFlags, "header", "request header as Name: value; repeatable")
-	fs.StringVar(&bodyValue, "body", "", "inline request body")
-	fs.StringVar(&bodyFile, "file", "", "request body file, or - for stdin")
-	defaultAuth := operation.Auth
-	if defaultAuth == "" {
-		defaultAuth = "auto"
-	}
-	fs.StringVar(&authValue, "auth", defaultAuth, "credential mode: auto, none, management, inference, agent")
-	fs.BoolVar(&dryRun, "dry-run", false, "print the request plan without applying it")
-	fs.BoolVar(&yes, "yes", false, "confirm destructive operations")
-	fs.BoolVar(&stream, "stream", false, "copy the response incrementally")
-	if err := fs.Parse(args[1:]); err != nil {
+	flags, err := r.parseAPICallFlags(operation, args[1:])
+	if err != nil {
 		return err
 	}
-	if fs.NArg() != 0 {
-		return fmt.Errorf("unexpected api call arguments: %s", strings.Join(fs.Args(), " "))
-	}
-	parameters, err := parseAssignments(parameterFlags, "path parameter")
+	parameters, err := parseAssignments(flags.parameters, "path parameter")
 	if err != nil {
 		return err
 	}
@@ -134,27 +108,27 @@ func (r *Runner) callOperation(ctx context.Context, env *environment, args []str
 	if err != nil {
 		return err
 	}
-	query, err := parseQuery(queryFlags)
+	query, err := parseQuery(flags.query)
 	if err != nil {
 		return err
 	}
-	headers, err := parseHeaders(headerFlags)
+	headers, err := parseHeaders(flags.headers)
 	if err != nil {
 		return err
 	}
-	body, err := r.readBody(bodyValue, bodyFile)
+	body, err := r.readBody(flags.body, flags.file)
 	if err != nil {
 		return err
 	}
-	authMode, err := parseAuthMode(authValue)
+	authMode, err := parseAuthMode(flags.auth)
 	if err != nil {
 		return err
 	}
 	request := client.Request{Method: operation.Method, Path: path, Query: query, Headers: headers, Body: body, Auth: authMode}
-	if operation.Destructive && !yes && !dryRun {
+	if operation.Destructive && !flags.yes && !flags.dryRun {
 		return fmt.Errorf("refusing destructive operation without --yes; inspect it first with --dry-run")
 	}
-	if dryRun {
+	if flags.dryRun {
 		return r.printRequestPlan(env, request)
 	}
 	if operation.Deprecated {
@@ -162,7 +136,7 @@ func (r *Runner) callOperation(ctx context.Context, env *environment, args []str
 			return err
 		}
 	}
-	if stream {
+	if flags.stream {
 		writer := r.Out
 		if env.Quiet {
 			writer = io.Discard
@@ -170,6 +144,40 @@ func (r *Runner) callOperation(ctx context.Context, env *environment, args []str
 		return authErrorHint(env, request, env.Client.Stream(ctx, request, writer))
 	}
 	return r.executeAndPrint(ctx, env, request)
+}
+
+// apiCallFlags are the flags of `bifrost api call`.
+type apiCallFlags struct {
+	parameters, query, headers repeatedValue
+	body, file, auth           string
+	dryRun, yes, stream        bool
+}
+
+// parseAPICallFlags parses the flags that follow the operation ID.
+func (r *Runner) parseAPICallFlags(operation operations.Operation, args []string) (apiCallFlags, error) {
+	fs := flag.NewFlagSet("bifrost api call "+operation.ID, flag.ContinueOnError)
+	fs.SetOutput(r.ErrOut)
+	var flags apiCallFlags
+	fs.Var(&flags.parameters, "param", "path parameter as name=value; repeatable")
+	fs.Var(&flags.query, "query", "query parameter as key=value; repeatable")
+	fs.Var(&flags.headers, "header", "request header as Name: value; repeatable")
+	fs.StringVar(&flags.body, "body", "", "inline request body")
+	fs.StringVar(&flags.file, "file", "", "request body file, or - for stdin")
+	defaultAuth := operation.Auth
+	if defaultAuth == "" {
+		defaultAuth = "auto"
+	}
+	fs.StringVar(&flags.auth, "auth", defaultAuth, "credential mode: auto, none, management, inference, agent")
+	fs.BoolVar(&flags.dryRun, "dry-run", false, "print the request plan without applying it")
+	fs.BoolVar(&flags.yes, "yes", false, "confirm destructive operations")
+	fs.BoolVar(&flags.stream, "stream", false, "copy the response incrementally")
+	if err := fs.Parse(args); err != nil {
+		return flags, err
+	}
+	if fs.NArg() != 0 {
+		return flags, fmt.Errorf("unexpected api call arguments: %s", strings.Join(fs.Args(), " "))
+	}
+	return flags, nil
 }
 
 // parseAssignments parses unique key=value flags into a map.

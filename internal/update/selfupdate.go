@@ -58,38 +58,10 @@ func selfUpdate(out io.Writer, base, currentVersion string) error {
 	defer func() { _ = os.Remove(tmpPath) }()
 	fmt.Fprintf(out, "Temporary download path: %s\n", tmpPath)
 
-	// Download binary (use a generous timeout for large binaries)
-	downloadClient := &http.Client{Timeout: 5 * time.Minute}
-	fmt.Fprintf(out, "Downloading update from %s\n", downloadURL)
-	resp, err := get(downloadClient, downloadURL)
+	actualHash, err := downloadBinary(out, downloadURL, tmpFile)
 	if err != nil {
-		_ = tmpFile.Close()
-		return fmt.Errorf("download binary: %w", err)
+		return err
 	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode != http.StatusOK {
-		_ = tmpFile.Close()
-		return fmt.Errorf("download binary: status %d", resp.StatusCode)
-	}
-
-	hasher := sha256.New()
-	progress := newProgressLogger(out, resp.ContentLength)
-	defer progress.Finish()
-	writer := io.MultiWriter(tmpFile, hasher, progress)
-
-	if _, err := io.Copy(writer, resp.Body); err != nil {
-		_ = tmpFile.Close()
-		return fmt.Errorf("write binary: %w", err)
-	}
-	progress.Finish()
-	if err := tmpFile.Sync(); err != nil {
-		_ = tmpFile.Close()
-		return fmt.Errorf("sync binary: %w", err)
-	}
-	_ = tmpFile.Close()
-
-	actualHash := hex.EncodeToString(hasher.Sum(nil))
 
 	// Verify checksum (mandatory — refuse to install unverified binaries)
 	fmt.Fprintf(out, "Fetching checksum from %s\n", checksumURL)
@@ -102,13 +74,57 @@ func selfUpdate(out io.Writer, base, currentVersion string) error {
 	}
 	fmt.Fprintln(out, "Checksum verified.")
 
+	if err := replaceBinary(out, tmpPath, targetPath); err != nil {
+		return err
+	}
+
+	fmt.Fprintf(out, "Updated bifrost from %s to %s. Please restart.\n", currentVersion, latest)
+	return nil
+}
+
+// downloadBinary downloads url into file, which it closes, and returns the
+// SHA-256 of what it wrote.
+func downloadBinary(out io.Writer, url string, file *os.File) (string, error) {
+	defer func() { _ = file.Close() }()
+	// Download binary (use a generous timeout for large binaries)
+	downloadClient := &http.Client{Timeout: 5 * time.Minute}
+	fmt.Fprintf(out, "Downloading update from %s\n", url)
+	resp, err := get(downloadClient, url)
+	if err != nil {
+		return "", fmt.Errorf("download binary: %w", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("download binary: status %d", resp.StatusCode)
+	}
+
+	hasher := sha256.New()
+	progress := newProgressLogger(out, resp.ContentLength)
+	defer progress.Finish()
+	writer := io.MultiWriter(file, hasher, progress)
+
+	if _, err := io.Copy(writer, resp.Body); err != nil {
+		return "", fmt.Errorf("write binary: %w", err)
+	}
+	progress.Finish()
+	if err := file.Sync(); err != nil {
+		return "", fmt.Errorf("sync binary: %w", err)
+	}
+
+	return hex.EncodeToString(hasher.Sum(nil)), nil
+}
+
+// replaceBinary replaces the binary at targetPath with the one at downloadPath,
+// keeping its permissions.
+func replaceBinary(out io.Writer, downloadPath, targetPath string) error {
 	// Preserve permissions from old binary
 	fmt.Fprintln(out, "Preserving executable permissions...")
 	info, err := os.Stat(targetPath)
 	if err != nil {
 		return fmt.Errorf("stat target binary: %w", err)
 	}
-	stagePath, err := stageUpdateBinary(tmpPath, targetPath, info.Mode())
+	stagePath, err := stageUpdateBinary(downloadPath, targetPath, info.Mode())
 	if err != nil {
 		return fmt.Errorf("stage binary: %w", err)
 	}
@@ -122,8 +138,6 @@ func selfUpdate(out io.Writer, base, currentVersion string) error {
 	if err := atomicReplace(targetPath, stagePath); err != nil {
 		return fmt.Errorf("replace binary: %w", err)
 	}
-
-	fmt.Fprintf(out, "Updated bifrost from %s to %s. Please restart.\n", currentVersion, latest)
 	return nil
 }
 

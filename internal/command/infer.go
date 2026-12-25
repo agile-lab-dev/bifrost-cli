@@ -61,42 +61,12 @@ func (r *Runner) runChat(ctx context.Context, env *environment, args []string) e
 		positionalModel = args[0]
 		args = args[1:]
 	}
-	fs := flag.NewFlagSet("bifrost chat", flag.ContinueOnError)
-	fs.SetOutput(r.ErrOut)
-	var project config.Project
-	project.BindFlags(fs)
-	var model string
-	var messages repeatedValue
-	var system string
-	var bodyValue string
-	var bodyFile string
-	var stream bool
-	var temperature float64
-	var topP float64
-	var count int
-	var maxTokens int
-	var presencePenalty float64
-	var frequencyPenalty float64
-	var user string
-	fs.StringVar(&model, "model", defaultModel(env), "model identifier")
-	fs.Var(&messages, "message", "message as role:content; repeatable")
-	fs.Var(&messages, "m", "message as role:content; repeatable")
-	fs.StringVar(&system, "system", "", "optional system message")
-	fs.StringVar(&bodyValue, "body", "", "complete JSON request body")
-	fs.StringVar(&bodyFile, "file", "", "complete JSON request body file, or - for stdin")
-	fs.BoolVar(&stream, "stream", false, "request an SSE stream")
-	fs.Float64Var(&temperature, "temperature", 0, "sampling temperature")
-	fs.Float64Var(&temperature, "t", 0, "sampling temperature")
-	fs.Float64Var(&topP, "top-p", 0, "nucleus sampling probability")
-	fs.IntVar(&count, "n", 0, "number of completions")
-	fs.IntVar(&maxTokens, "max-tokens", 0, "maximum output tokens")
-	fs.Float64Var(&presencePenalty, "presence-penalty", 0, "presence penalty")
-	fs.Float64Var(&frequencyPenalty, "frequency-penalty", 0, "frequency penalty")
-	fs.StringVar(&user, "user", "", "end-user identifier")
+	var flags chatFlags
+	fs := r.chatFlagSet(env, &flags)
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	if err := project.ValidateFlags(fs); err != nil {
+	if err := flags.project.ValidateFlags(fs); err != nil {
 		return err
 	}
 	if len(fs.Args()) > 0 {
@@ -106,34 +76,15 @@ func (r *Runner) runChat(ctx context.Context, env *environment, args []string) e
 		if visitedFlag(fs, "model") {
 			return fmt.Errorf("model may be supplied positionally or with --model, not both")
 		}
-		model = positionalModel
+		flags.model = positionalModel
 	}
-	body, err := r.readBody(bodyValue, bodyFile)
+	body, err := r.readBody(flags.body, flags.file)
 	if err != nil {
 		return err
 	}
+	stream := flags.stream
 	if len(body) == 0 {
-		if strings.TrimSpace(model) == "" || len(messages) == 0 {
-			return fmt.Errorf("a model and at least one --message are required when a complete body is not supplied")
-		}
-		requestMessages := []map[string]string{}
-		if strings.TrimSpace(system) != "" {
-			requestMessages = append(requestMessages, map[string]string{"role": "system", "content": system})
-		}
-		for _, message := range messages {
-			role, content := "user", message
-			if parsedRole, parsedContent, ok := strings.Cut(message, ":"); ok && strings.TrimSpace(parsedRole) != "" {
-				role, content = strings.TrimSpace(parsedRole), parsedContent
-			}
-			if strings.TrimSpace(content) == "" {
-				return fmt.Errorf("chat messages cannot be empty")
-			}
-			requestMessages = append(requestMessages, map[string]string{"role": role, "content": content})
-		}
-		payload := map[string]any{"model": model, "messages": requestMessages, "stream": stream}
-		setChatOptionalParameters(fs, payload, temperature, topP, count, maxTokens, presencePenalty, frequencyPenalty, user)
-		body, err = json.Marshal(payload)
-		if err != nil {
+		if body, err = chatBody(fs, flags); err != nil {
 			return err
 		}
 	} else if !json.Valid(body) {
@@ -144,11 +95,70 @@ func (r *Runner) runChat(ctx context.Context, env *environment, args []string) e
 			stream, _ = payload["stream"].(bool)
 		}
 	}
-	request := client.Request{Method: http.MethodPost, Path: inferencePaths["chat"], Headers: project.Apply(nil), Body: body, Auth: client.AuthInference}
+	request := client.Request{Method: http.MethodPost, Path: inferencePaths["chat"], Headers: flags.project.Apply(nil), Body: body, Auth: client.AuthInference}
 	if stream {
 		return env.Client.Stream(ctx, request, r.Out)
 	}
 	return r.executeAndPrint(ctx, env, request)
+}
+
+// chatFlags are the flags of `bifrost chat`.
+type chatFlags struct {
+	project                           config.Project
+	model, system, user               string
+	body, file                        string
+	messages                          repeatedValue
+	stream                            bool
+	temperature, topP                 float64
+	presencePenalty, frequencyPenalty float64
+	count, maxTokens                  int
+}
+
+// chatFlagSet returns the chat flag set, which parses into flags.
+func (r *Runner) chatFlagSet(env *environment, flags *chatFlags) *flag.FlagSet {
+	fs := flag.NewFlagSet("bifrost chat", flag.ContinueOnError)
+	fs.SetOutput(r.ErrOut)
+	flags.project.BindFlags(fs)
+	fs.StringVar(&flags.model, "model", defaultModel(env), "model identifier")
+	fs.Var(&flags.messages, "message", "message as role:content; repeatable")
+	fs.Var(&flags.messages, "m", "message as role:content; repeatable")
+	fs.StringVar(&flags.system, "system", "", "optional system message")
+	fs.StringVar(&flags.body, "body", "", "complete JSON request body")
+	fs.StringVar(&flags.file, "file", "", "complete JSON request body file, or - for stdin")
+	fs.BoolVar(&flags.stream, "stream", false, "request an SSE stream")
+	fs.Float64Var(&flags.temperature, "temperature", 0, "sampling temperature")
+	fs.Float64Var(&flags.temperature, "t", 0, "sampling temperature")
+	fs.Float64Var(&flags.topP, "top-p", 0, "nucleus sampling probability")
+	fs.IntVar(&flags.count, "n", 0, "number of completions")
+	fs.IntVar(&flags.maxTokens, "max-tokens", 0, "maximum output tokens")
+	fs.Float64Var(&flags.presencePenalty, "presence-penalty", 0, "presence penalty")
+	fs.Float64Var(&flags.frequencyPenalty, "frequency-penalty", 0, "frequency penalty")
+	fs.StringVar(&flags.user, "user", "", "end-user identifier")
+	return fs
+}
+
+// chatBody builds the request body from the flags, when no complete one is supplied.
+func chatBody(fs *flag.FlagSet, flags chatFlags) ([]byte, error) {
+	if strings.TrimSpace(flags.model) == "" || len(flags.messages) == 0 {
+		return nil, fmt.Errorf("a model and at least one --message are required when a complete body is not supplied")
+	}
+	requestMessages := []map[string]string{}
+	if strings.TrimSpace(flags.system) != "" {
+		requestMessages = append(requestMessages, map[string]string{"role": "system", "content": flags.system})
+	}
+	for _, message := range flags.messages {
+		role, content := "user", message
+		if parsedRole, parsedContent, ok := strings.Cut(message, ":"); ok && strings.TrimSpace(parsedRole) != "" {
+			role, content = strings.TrimSpace(parsedRole), parsedContent
+		}
+		if strings.TrimSpace(content) == "" {
+			return nil, fmt.Errorf("chat messages cannot be empty")
+		}
+		requestMessages = append(requestMessages, map[string]string{"role": role, "content": content})
+	}
+	payload := map[string]any{"model": flags.model, "messages": requestMessages, "stream": flags.stream}
+	setChatOptionalParameters(fs, payload, flags.temperature, flags.topP, flags.count, flags.maxTokens, flags.presencePenalty, flags.frequencyPenalty, flags.user)
+	return json.Marshal(payload)
 }
 
 // visitedFlag reports whether a specific flag was explicitly supplied.

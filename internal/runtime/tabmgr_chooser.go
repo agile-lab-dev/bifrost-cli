@@ -186,7 +186,7 @@ func (tm *TabManager) runChooser(ctx context.Context, newTabFn NewTabFunc, termS
 		tm.drawTabBar()
 	}
 	if termState != nil {
-		_ = term.Restore(int(os.Stdin.Fd()), termState)
+		_ = term.Restore(int(tm.stdin.Fd()), termState)
 	}
 
 	// Pause the stdinCh goroutine so Bubble Tea can own os.Stdin exclusively.
@@ -215,7 +215,7 @@ drained:
 	tm.stdinPaused.Store(false)
 
 	if termState != nil {
-		_, _ = term.MakeRaw(int(os.Stdin.Fd()))
+		_, _ = term.MakeRaw(int(tm.stdin.Fd()))
 	}
 	tm.writeString("\x1b[r\x1b[?6l")
 

@@ -126,20 +126,8 @@ func PrepareCommand(ctx context.Context, spec LaunchSpec) (*PreparedCmd, error) 
 	if err := harness.ValidateProject(spec.Harness.ID, spec.Project, false); err != nil {
 		return nil, err
 	}
-	if spec.Project != (config.Project{}) {
-		if spec.Harness.ID == "opencode" && strings.TrimSpace(spec.Model) == "" {
-			return nil, fmt.Errorf("project-scoped OpenCode launch requires --model")
-		}
-		if spec.Harness.ID == "claude" {
-			for _, arg := range spec.Args {
-				if arg == "--settings" || strings.HasPrefix(arg, "--settings=") {
-					return nil, fmt.Errorf("project selection cannot be combined with Claude --settings; put other headers in repository settings")
-				}
-			}
-		}
-		if spec.Harness.ID == "opencode" && os.Getenv("OPENCODE_CONFIG_CONTENT") != "" {
-			return nil, fmt.Errorf("unset OPENCODE_CONFIG_CONTENT before a project-scoped OpenCode launch")
-		}
+	if err := checkProjectLaunch(spec); err != nil {
+		return nil, err
 	}
 	env, err := BuildEnv(spec)
 	if err != nil {
@@ -148,34 +136,12 @@ func PrepareCommand(ctx context.Context, spec LaunchSpec) (*PreparedCmd, error) 
 
 	var cleanupFunctions []func()
 	if spec.Harness.PreLaunch != nil {
-		endpoint, err := apis.BuildEndpoint(spec.BaseURL, spec.Harness.BasePath)
-		if err != nil {
-			return nil, fmt.Errorf("build endpoint for pre-launch: %w", err)
-		}
-		credential := strings.TrimSpace(spec.AgentToken)
-		if strings.TrimSpace(spec.TokenHelperCommand) != "" || spec.Harness.AgentTokenEnv == "" {
-			credential = ""
-		}
-		if credential == "" {
-			credential = strings.TrimSpace(spec.VirtualKey)
-		}
-		if credential == "" {
-			credential = "dummy-key"
-		}
-		extraEnv, cleanup, err := spec.Harness.PreLaunch(endpoint, credential, spec.Model)
-		if err != nil {
-			return nil, fmt.Errorf("pre-launch %s: %w", spec.Harness.Label, err)
+		var cleanup func()
+		if env, cleanup, err = applyPreLaunch(spec, env); err != nil {
+			return nil, err
 		}
 		if cleanup != nil {
 			cleanupFunctions = append(cleanupFunctions, cleanup)
-		}
-		for _, entry := range extraEnv {
-			name, value, ok := strings.Cut(entry, "=")
-			if !ok || strings.TrimSpace(name) == "" {
-				runCleanup(cleanupFunctions)
-				return nil, fmt.Errorf("pre-launch %s returned invalid environment entry %q", spec.Harness.Label, entry)
-			}
-			env = setEnv(env, name, value)
 		}
 	}
 	if spec.Harness.ID == "claude" {
@@ -219,6 +185,61 @@ func PrepareCommand(ctx context.Context, spec LaunchSpec) (*PreparedCmd, error) 
 	cmd.Env = env
 
 	return &PreparedCmd{Cmd: cmd, Cleanup: func() { runCleanup(cleanupFunctions) }}, nil
+}
+
+// checkProjectLaunch rejects what a project-scoped launch cannot be combined with.
+func checkProjectLaunch(spec LaunchSpec) error {
+	if spec.Project == (config.Project{}) {
+		return nil
+	}
+	if spec.Harness.ID == "opencode" && strings.TrimSpace(spec.Model) == "" {
+		return fmt.Errorf("project-scoped OpenCode launch requires --model")
+	}
+	if spec.Harness.ID == "claude" {
+		for _, arg := range spec.Args {
+			if arg == "--settings" || strings.HasPrefix(arg, "--settings=") {
+				return fmt.Errorf("project selection cannot be combined with Claude --settings; put other headers in repository settings")
+			}
+		}
+	}
+	if spec.Harness.ID == "opencode" && os.Getenv("OPENCODE_CONFIG_CONTENT") != "" {
+		return fmt.Errorf("unset OPENCODE_CONFIG_CONTENT before a project-scoped OpenCode launch")
+	}
+	return nil
+}
+
+// applyPreLaunch runs the harness pre-launch hook and adds its variables to
+// env. It returns the hook's cleanup, which may be nil.
+func applyPreLaunch(spec LaunchSpec, env []string) ([]string, func(), error) {
+	endpoint, err := apis.BuildEndpoint(spec.BaseURL, spec.Harness.BasePath)
+	if err != nil {
+		return nil, nil, fmt.Errorf("build endpoint for pre-launch: %w", err)
+	}
+	credential := strings.TrimSpace(spec.AgentToken)
+	if strings.TrimSpace(spec.TokenHelperCommand) != "" || spec.Harness.AgentTokenEnv == "" {
+		credential = ""
+	}
+	if credential == "" {
+		credential = strings.TrimSpace(spec.VirtualKey)
+	}
+	if credential == "" {
+		credential = "dummy-key"
+	}
+	extraEnv, cleanup, err := spec.Harness.PreLaunch(endpoint, credential, spec.Model)
+	if err != nil {
+		return nil, nil, fmt.Errorf("pre-launch %s: %w", spec.Harness.Label, err)
+	}
+	for _, entry := range extraEnv {
+		name, value, ok := strings.Cut(entry, "=")
+		if !ok || strings.TrimSpace(name) == "" {
+			if cleanup != nil {
+				cleanup()
+			}
+			return nil, nil, fmt.Errorf("pre-launch %s returned invalid environment entry %q", spec.Harness.Label, entry)
+		}
+		env = setEnv(env, name, value)
+	}
+	return env, cleanup, nil
 }
 
 // PrepareLaunchAuthentication validates whether a harness can consume the

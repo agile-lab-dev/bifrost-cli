@@ -1,0 +1,8 @@
+"\x1b[?1006l\x1b[?1004l\x1b[?1003l\x1b[?1002l\x1b[?1000l\x1b[?9l\x1b[?1006h\x1b[?1000h\x1b[?2026h\x1b[?25l\x1b[r"
+"\x1b[H\x1b[0;1;91mred bold\x1b[0m plain                                                          \x1b[0m\r\n"
+"\x1b[0msecond line                                                             \x1b[0m\r\n"
+"\x1b[0m                                                                        \x1b[0m\r\n"
+"\x1b[0m                                                                        \x1b[0m\r\n"
+"\x1b[0m                                                                        \x1b[0m"
+"\x1b[6;1H\x1b[2K\x1b[48;5;236m\x1b[48;5;236m \x1b[1;36mBifrost CLI \x1b[0;48;5;238;1;37m ✅ 1:Codex \x1b[48;5;236m\x1b[37m ✅ 2:Pi \x1b[48;5;236m               \x1b[48;5;236m\x1b[2m ^B tab mode \x1b[48;5;236m\x1b[36m v1.2.3 \x1b[0m"
+"\x1b[2;12H\x1b[?2026l"

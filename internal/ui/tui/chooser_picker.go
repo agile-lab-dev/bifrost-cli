@@ -6,6 +6,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/maximhq/bifrost/cli/internal/harness"
 )
 
 // openPicker shows the model picker for a Claude role, or for the main model
@@ -58,6 +59,148 @@ func (m *chooserModel) setClaudeModel(role, model string) {
 		return
 	}
 	m.cfg.ClaudeModels = models
+}
+
+// updateModelPicker handles a key in the model picker.
+func (m chooserModel) updateModelPicker(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	s := msg.String()
+	if m.loading {
+		if s == "esc" {
+			if m.returnToSummary {
+				m.closePicker(m.mainModel)
+				return m, nil
+			}
+			m.phase = phaseHarness
+			return m, nil
+		}
+		return m, nil
+	}
+
+	switch s {
+	case "esc":
+		m.clearSearchOrClosePicker()
+		return m, nil
+	case "up":
+		m.selectPreviousModel()
+		return m, nil
+	case "down":
+		m.selectNextModel()
+		return m, nil
+	case "enter":
+		m.pickModel()
+		return m, nil
+	}
+
+	// All other keys go to the filter input
+	var cmd tea.Cmd
+	m.filterInput, cmd = m.filterInput.Update(msg)
+	m.filtered = filterModelIndices(m.models, m.filterInput.Value())
+	m.modelIdx = 0
+	m.modelManualSelected = false
+	m.message = ""
+	return m, cmd
+}
+
+// clearSearchOrClosePicker handles esc: it clears the search first, and closes
+// the picker when there is nothing to clear.
+func (m *chooserModel) clearSearchOrClosePicker() {
+	if strings.TrimSpace(m.filterInput.Value()) != "" || m.filtered != nil || m.modelManualSelected || m.message != "" {
+		m.filterInput.SetValue("")
+		m.filtered = nil
+		m.modelIdx = 0
+		m.modelManualSelected = false
+		m.message = ""
+		m.loadErr = ""
+		return
+	}
+	m.filterInput.Blur()
+	if m.returnToSummary {
+		m.closePicker(m.mainModel)
+		return
+	}
+	m.phase = phaseHarness
+}
+
+// selectPreviousModel moves up the list, over the manual entry at its end.
+func (m *chooserModel) selectPreviousModel() {
+	visible := m.visibleModels()
+	if m.modelManualSelected {
+		m.modelManualSelected = false
+		if len(visible) > 0 {
+			m.modelIdx = len(visible) - 1
+		}
+		return
+	}
+	if m.modelIdx > 0 {
+		m.modelIdx--
+	} else if len(visible) > 0 {
+		if m.manualModelName() != "" {
+			m.modelManualSelected = true
+		} else {
+			m.modelIdx = len(visible) - 1
+		}
+	} else if m.manualModelName() != "" {
+		m.modelManualSelected = true
+	}
+}
+
+// selectNextModel moves down the list, over the manual entry at its end.
+func (m *chooserModel) selectNextModel() {
+	visible := m.visibleModels()
+	if m.modelManualSelected {
+		m.modelManualSelected = false
+		m.modelIdx = 0
+		return
+	}
+	if m.modelIdx < len(visible)-1 {
+		m.modelIdx++
+	} else if m.manualModelName() != "" {
+		m.modelManualSelected = true
+	} else {
+		m.modelIdx = 0
+	}
+}
+
+// pickModel takes the selected or typed model and closes the picker.
+func (m *chooserModel) pickModel() {
+	model := ""
+	if m.modelManualSelected {
+		model = m.manualModelName()
+	} else {
+		model = m.currentModel()
+	}
+	if model == "" {
+		model = m.manualModelName()
+	}
+	if model == "" {
+		m.notify("select a model", true)
+		return
+	}
+	if m.pickerRole != "" {
+		m.setClaudeModel(m.pickerRole, model)
+		model = m.mainModel
+	}
+	m.closePicker(model)
+}
+
+// updateClaudeModels handles a key on the Claude role models popup.
+func (m chooserModel) updateClaudeModels(s string) (tea.Model, tea.Cmd) {
+	roles := harness.ClaudeRoles()
+	switch s {
+	case "up", "k":
+		m.roleIdx = (m.roleIdx + len(roles) - 1) % len(roles)
+	case "down", "j":
+		m.roleIdx = (m.roleIdx + 1) % len(roles)
+	case "enter":
+		m.roleErr = ""
+		return m.openPicker(roles[m.roleIdx])
+	case "x", "backspace", "delete":
+		m.setClaudeModel(roles[m.roleIdx], "")
+	case "esc":
+		m.roleErr = ""
+		m.phase = phaseSummary
+	}
+	return m, nil
 }
 
 // renderModelPicker renders the model search box with the input above the

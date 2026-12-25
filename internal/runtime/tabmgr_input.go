@@ -79,32 +79,8 @@ func (tm *TabManager) inputLoop(ctx context.Context, newTabFn NewTabFunc, termSt
 			// Mouse events must run before the scroll-mode catch-all so
 			// wheel notches reach handleWheelEvent instead of being
 			// swallowed by handleScrollKey as an unknown CSI sequence.
-			if ev, ok := parseMouseEvent(token); ok {
-				if tm.handleTabBarMouseEvent(ev) {
-					if tm.isScrollMode() {
-						tm.exitScrollMode()
-					}
-					continue
-				}
-				if ev.wheel && (tm.isScrollMode() || tm.hostOwnsMouse()) {
-					if tm.handleWheelEvent(ev) {
-						continue
-					}
-				}
-				if tm.isCommandMode() {
-					continue
-				}
-				if tm.isScrollMode() {
-					// Non-wheel mouse activity while browsing scrollback
-					// shouldn't reach the harness or jump the view.
-					continue
-				}
-				if tm.hostOwnsMouse() {
-					// Host enabled mouse capture for tab-bar/wheel use,
-					// but the harness never asked for it — don't forward
-					// stray click/motion bytes it isn't equipped to parse.
-					continue
-				}
+			if tm.handleMouseToken(token) {
+				continue
 			}
 
 			if tm.isScrollMode() {
@@ -123,57 +99,142 @@ func (tm *TabManager) inputLoop(ctx context.Context, newTabFn NewTabFunc, termSt
 				continue
 			}
 
-			// Ctrl+1..9 — jump to tab (works in any mode)
-			if idx := parseCtrlDigit(token); idx >= 0 {
-				if tm.isCommandMode() {
-					tm.exitCommandMode()
-				}
-				tm.switchTab(idx)
-				continue
-			}
-
-			// Ctrl+Tab — cycle to next tab (works in any mode)
-			if isCtrlTab(token) {
-				if tm.isCommandMode() {
-					tm.exitCommandMode()
-				}
-				tm.cycleTab()
+			if tm.handleTabShortcut(token) {
 				continue
 			}
 
 			if tm.isCommandMode() {
-				if b, ok := decodeCommandNavigationByte(token); ok {
-					if err := tm.handleCommandKey(ctx, newTabFn, termState, b); err != nil {
-						return err
-					}
-					continue
-				}
-				if b, ok := decodeCommandByte(token); ok {
-					if err := tm.handleCommandKey(ctx, newTabFn, termState, b); err != nil {
-						return err
-					}
+				if err := tm.handleCommandToken(ctx, newTabFn, termState, token); err != nil {
+					return err
 				}
 				continue
 			}
 
-			// Decode kitty keyboard protocol CSI u sequences into standard
-			// terminal input before forwarding. This handles key release
-			// events (dropped) and regular keys that were encoded as CSI u
-			// because a child process enabled the kitty protocol.
-			if isCSIu(token) {
-				if decoded := decodeCSIu(token); decoded != nil {
-					if tm.handleActiveCtrlC(decoded) {
-						continue
-					}
-					tm.forwardToActive(decoded)
-				}
-				continue
-			}
+			tm.forwardInput(token)
+		}
+	}
+}
 
-			if tm.handleActiveCtrlC(token) {
-				continue
+// handleMouseToken handles a mouse report that bifrost keeps for itself. It
+// reports false for other input, and for a mouse report the harness asked for.
+func (tm *TabManager) handleMouseToken(token []byte) bool {
+	ev, ok := parseMouseEvent(token)
+	if !ok {
+		return false
+	}
+	if tm.handleTabBarMouseEvent(ev) {
+		if tm.isScrollMode() {
+			tm.exitScrollMode()
+		}
+		return true
+	}
+	if ev.wheel && (tm.isScrollMode() || tm.hostOwnsMouse()) {
+		if tm.handleWheelEvent(ev) {
+			return true
+		}
+	}
+	if tm.isCommandMode() {
+		return true
+	}
+	if tm.isScrollMode() {
+		// Non-wheel mouse activity while browsing scrollback
+		// shouldn't reach the harness or jump the view.
+		return true
+	}
+	if tm.hostOwnsMouse() {
+		// Host enabled mouse capture for tab-bar/wheel use,
+		// but the harness never asked for it — don't forward
+		// stray click/motion bytes it isn't equipped to parse.
+		return true
+	}
+	return false
+}
+
+// handleTabShortcut handles the tab shortcuts that work in any mode.
+func (tm *TabManager) handleTabShortcut(token []byte) bool {
+	// Ctrl+1..9 — jump to tab (works in any mode)
+	if idx := parseCtrlDigit(token); idx >= 0 {
+		if tm.isCommandMode() {
+			tm.exitCommandMode()
+		}
+		tm.switchTab(idx)
+		return true
+	}
+
+	// Ctrl+Tab — cycle to next tab (works in any mode)
+	if isCtrlTab(token) {
+		if tm.isCommandMode() {
+			tm.exitCommandMode()
+		}
+		tm.cycleTab()
+		return true
+	}
+	return false
+}
+
+// handleCommandToken handles a token typed in tab command mode. Tokens that
+// are not a command key are dropped.
+func (tm *TabManager) handleCommandToken(ctx context.Context, newTabFn NewTabFunc, termState *term.State, token []byte) error {
+	if b, ok := decodeCommandNavigationByte(token); ok {
+		return tm.handleCommandKey(ctx, newTabFn, termState, b)
+	}
+	if b, ok := decodeCommandByte(token); ok {
+		return tm.handleCommandKey(ctx, newTabFn, termState, b)
+	}
+	return nil
+}
+
+// forwardInput sends a token of typed input to the active tab, unless it is a
+// Ctrl+C that closes the tab.
+func (tm *TabManager) forwardInput(token []byte) {
+	// Decode kitty keyboard protocol CSI u sequences into standard
+	// terminal input before forwarding. This handles key release
+	// events (dropped) and regular keys that were encoded as CSI u
+	// because a child process enabled the kitty protocol.
+	if isCSIu(token) {
+		if token = decodeCSIu(token); token == nil {
+			return
+		}
+	}
+
+	if tm.handleActiveCtrlC(token) {
+		return
+	}
+	tm.forwardToActive(token)
+}
+
+// readStdin sends what arrives on stdinPollFd to stdinCh until a read fails,
+// discarding it while the chooser owns the terminal.
+func (tm *TabManager) readStdin() {
+	buf := make([]byte, 4096)
+	for {
+		// Yield stdin to the chooser while paused.
+		for tm.stdinPaused.Load() {
+			time.Sleep(10 * time.Millisecond)
+		}
+		n, err := tm.stdinPollFd.Read(buf)
+		// Deadline-induced timeout — just retry.
+		if err != nil && os.IsTimeout(err) {
+			continue
+		}
+		// Re-check: may have been paused while blocked on Read.
+		if tm.stdinPaused.Load() {
+			if err != nil {
+				return
 			}
-			tm.forwardToActive(token)
+			continue // discard — chooser owns stdin
+		}
+		res := stdinResult{}
+		if n > 0 {
+			res.data = make([]byte, n)
+			copy(res.data, buf[:n])
+		}
+		if err != nil {
+			res.err = err
+		}
+		tm.stdinCh <- res
+		if err != nil {
+			return
 		}
 	}
 }

@@ -128,71 +128,19 @@ func (r *Runner) runResource(ctx context.Context, env *environment, resourceName
 		path = strings.Replace(path, placeholder, url.PathEscape(provided[index]), 1)
 	}
 
-	fs := flag.NewFlagSet("bifrost "+resourceName+" "+actionName, flag.ContinueOnError)
-	fs.SetOutput(r.ErrOut)
-	var bodyValue string
-	var bodyFile string
-	var queryFlags repeatedValue
-	var dryRun bool
-	var yes bool
-	var limit int
-	var offset int
-	var search string
-	var sortBy string
-	var order string
-	fs.StringVar(&bodyValue, "body", "", "inline JSON request body")
-	fs.StringVar(&bodyFile, "file", "", "JSON request body file, or - for stdin")
-	fs.Var(&queryFlags, "query", "query parameter as key=value; repeatable")
-	fs.BoolVar(&dryRun, "dry-run", false, "print the request plan without applying it")
-	fs.BoolVar(&yes, "yes", false, "confirm a destructive operation")
-	if actionName == "list" {
-		fs.IntVar(&limit, "limit", -1, "maximum list results")
-		fs.IntVar(&offset, "offset", -1, "list result offset")
-		fs.StringVar(&search, "search", "", "server-side list search")
-		fs.StringVar(&sortBy, "sort-by", "", "server-side sort field")
-		fs.StringVar(&order, "order", "", "server-side sort order")
-	}
-	if err := fs.Parse(provided[len(action.Arguments):]); err != nil {
-		return err
-	}
-	if len(fs.Args()) > 0 {
-		return fmt.Errorf("unexpected arguments: %s", strings.Join(fs.Args(), " "))
-	}
-	body, err := r.readBody(bodyValue, bodyFile)
+	flags, err := r.parseResourceFlags(resourceName, actionName, provided[len(action.Arguments):])
 	if err != nil {
 		return err
 	}
-	if len(body) > 0 && !action.AcceptsBody {
-		return fmt.Errorf("%s %s does not accept a request body", resourceName, actionName)
-	}
-	if action.NeedsBody && len(body) == 0 {
-		return fmt.Errorf("%s %s requires --body or --file", resourceName, actionName)
-	}
-	if len(body) > 0 && !action.RawBody && !json.Valid(body) {
-		return fmt.Errorf("request body must be valid JSON")
-	}
-	query, err := parseQuery(queryFlags)
+	body, err := r.resourceBody(resourceName, actionName, action, flags)
 	if err != nil {
 		return err
 	}
-	if actionName == "list" {
-		if limit >= 0 {
-			query.Set("limit", fmt.Sprint(limit))
-		}
-		if offset >= 0 {
-			query.Set("offset", fmt.Sprint(offset))
-		}
-		if strings.TrimSpace(search) != "" {
-			query.Set("search", strings.TrimSpace(search))
-		}
-		if strings.TrimSpace(sortBy) != "" {
-			query.Set("sort_by", strings.TrimSpace(sortBy))
-		}
-		if strings.TrimSpace(order) != "" {
-			query.Set("order", strings.TrimSpace(order))
-		}
+	query, err := resourceQuery(actionName, flags)
+	if err != nil {
+		return err
 	}
-	if action.Destructive && !yes && !dryRun {
+	if action.Destructive && !flags.yes && !flags.dryRun {
 		return fmt.Errorf("refusing destructive operation without --yes; inspect it first with --dry-run")
 	}
 	headers := http.Header{}
@@ -200,10 +148,90 @@ func (r *Runner) runResource(ctx context.Context, env *environment, resourceName
 		headers.Set("Content-Type", action.ContentType)
 	}
 	request := client.Request{Method: action.Method, Path: path, Query: query, Headers: headers, Body: body, Auth: action.Auth}
-	if dryRun {
+	if flags.dryRun {
 		return r.printRequestPlan(env, request)
 	}
 	return r.executeAndPrint(ctx, env, request)
+}
+
+// resourceFlags are the flags of one resource action.
+type resourceFlags struct {
+	body, file            string
+	query                 repeatedValue
+	dryRun, yes           bool
+	limit, offset         int
+	search, sortBy, order string
+}
+
+// parseResourceFlags parses the flags that follow the positional arguments.
+func (r *Runner) parseResourceFlags(resourceName, actionName string, args []string) (resourceFlags, error) {
+	fs := flag.NewFlagSet("bifrost "+resourceName+" "+actionName, flag.ContinueOnError)
+	fs.SetOutput(r.ErrOut)
+	var flags resourceFlags
+	fs.StringVar(&flags.body, "body", "", "inline JSON request body")
+	fs.StringVar(&flags.file, "file", "", "JSON request body file, or - for stdin")
+	fs.Var(&flags.query, "query", "query parameter as key=value; repeatable")
+	fs.BoolVar(&flags.dryRun, "dry-run", false, "print the request plan without applying it")
+	fs.BoolVar(&flags.yes, "yes", false, "confirm a destructive operation")
+	if actionName == "list" {
+		fs.IntVar(&flags.limit, "limit", -1, "maximum list results")
+		fs.IntVar(&flags.offset, "offset", -1, "list result offset")
+		fs.StringVar(&flags.search, "search", "", "server-side list search")
+		fs.StringVar(&flags.sortBy, "sort-by", "", "server-side sort field")
+		fs.StringVar(&flags.order, "order", "", "server-side sort order")
+	}
+	if err := fs.Parse(args); err != nil {
+		return flags, err
+	}
+	if len(fs.Args()) > 0 {
+		return flags, fmt.Errorf("unexpected arguments: %s", strings.Join(fs.Args(), " "))
+	}
+	return flags, nil
+}
+
+// resourceBody reads the request body and checks it against what the action takes.
+func (r *Runner) resourceBody(resourceName, actionName string, action resourceAction, flags resourceFlags) ([]byte, error) {
+	body, err := r.readBody(flags.body, flags.file)
+	if err != nil {
+		return nil, err
+	}
+	if len(body) > 0 && !action.AcceptsBody {
+		return nil, fmt.Errorf("%s %s does not accept a request body", resourceName, actionName)
+	}
+	if action.NeedsBody && len(body) == 0 {
+		return nil, fmt.Errorf("%s %s requires --body or --file", resourceName, actionName)
+	}
+	if len(body) > 0 && !action.RawBody && !json.Valid(body) {
+		return nil, fmt.Errorf("request body must be valid JSON")
+	}
+	return body, nil
+}
+
+// resourceQuery builds the query from --query and, for list, the list flags.
+func resourceQuery(actionName string, flags resourceFlags) (url.Values, error) {
+	query, err := parseQuery(flags.query)
+	if err != nil {
+		return nil, err
+	}
+	if actionName != "list" {
+		return query, nil
+	}
+	if flags.limit >= 0 {
+		query.Set("limit", fmt.Sprint(flags.limit))
+	}
+	if flags.offset >= 0 {
+		query.Set("offset", fmt.Sprint(flags.offset))
+	}
+	if strings.TrimSpace(flags.search) != "" {
+		query.Set("search", strings.TrimSpace(flags.search))
+	}
+	if strings.TrimSpace(flags.sortBy) != "" {
+		query.Set("sort_by", strings.TrimSpace(flags.sortBy))
+	}
+	if strings.TrimSpace(flags.order) != "" {
+		query.Set("order", strings.TrimSpace(flags.order))
+	}
+	return query, nil
 }
 
 // containsBodyFlag reports whether a caller requested the complete JSON workflow.
