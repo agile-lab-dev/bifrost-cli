@@ -6,7 +6,12 @@ import (
 )
 
 // rewriteSGRParams converts colon-separated SGR sub-parameters to semicolon-
-// separated equivalents. Each semicolon-delimited group is processed:
+// separated equivalents that vt10x's CSI parser can handle. vt10x uses
+// strconv.Atoi on each semicolon-delimited parameter. A colon in any parameter
+// causes Atoi to fail and the parser to BREAK, discarding all remaining
+// parameters in the sequence — including colors that follow.
+//
+// Each semicolon-delimited group is processed:
 //
 //   - 4:x         -> 4          (underline style -> basic underline)
 //   - 38:2:cs:r:g:b -> 38;2;r;g;b (fg true-color, drop colorspace)
@@ -14,13 +19,27 @@ import (
 //   - 38:5:n      -> 38;5;n     (fg 256-color)
 //   - 48:5:n      -> 48;5;n     (bg 256-color)
 //   - 58:...      -> (dropped - underline color, unsupported by vt10x)
+//   - 58;5;n      -> (dropped, as is 58;2;r;g;b)
+//   - 38;..., 48;... -> unchanged, so that a color component of 58 survives
 //   - other:x     -> other      (keep first sub-param only)
-func rewriteSGRParams(params []byte) []byte {
+//
+// keep is false when nothing is left: an empty SGR sequence would be a reset.
+func rewriteSGRParams(params []byte) (rewritten []byte, keep bool) {
 	parts := bytes.Split(params, []byte{';'})
 	var out [][]byte
-	for _, part := range parts {
+	for i := 0; i < len(parts); i++ {
+		part := parts[i]
 		if !bytes.ContainsRune(part, ':') {
-			out = append(out, part)
+			switch code, _ := strconv.Atoi(string(part)); code {
+			case 38, 48:
+				end := i + 1 + colorArgs(parts[i+1:])
+				out = append(out, parts[i:end]...)
+				i = end - 1
+			case 58:
+				i += colorArgs(parts[i+1:])
+			default:
+				out = append(out, part)
+			}
 			continue
 		}
 		subs := bytes.Split(part, []byte{':'})
@@ -67,5 +86,20 @@ func rewriteSGRParams(params []byte) []byte {
 			out = append(out, subs[0])
 		}
 	}
-	return bytes.Join(out, []byte{';'})
+	return bytes.Join(out, []byte{';'}), len(out) > 0
+}
+
+// colorArgs counts the parameters in rest that belong to a preceding 38, 48 or
+// 58 in semicolon form: 5;n or 2;r;g;b, or fewer when the sequence is cut short.
+func colorArgs(rest [][]byte) int {
+	if len(rest) == 0 {
+		return 0
+	}
+	switch mode, _ := strconv.Atoi(string(rest[0])); mode {
+	case 5:
+		return min(2, len(rest))
+	case 2:
+		return min(4, len(rest))
+	}
+	return 0
 }

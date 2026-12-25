@@ -9,3 +9,4 @@
 [fix]: gateway errors redact the keys, tokens, cookies and passwords the CLI sent, and errors, `--debug` and `--dry-run` no longer print user:password from a URL
 [fix]: gateway redirects to another port are refused, including loopback https to http and http to https, and the refusal names only scheme, host and path
 [fix]: request paths and path parameters with a `.` or `..` segment, plain or percent-encoded, are rejected before anything is sent
+[fix]: underline colour in `--tabs` mode no longer resets the text style or turns on blink
