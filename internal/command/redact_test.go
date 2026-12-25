@@ -5,6 +5,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 )
@@ -60,5 +61,19 @@ func TestDebugAndDryRunDropUserInfo(t *testing.T) {
 		if strings.Contains(printed, "canary") || !strings.Contains(printed, "https://gateway.example/api/") {
 			t.Fatalf("%v printed %q", args, printed)
 		}
+	}
+}
+
+// TestRefusedRedirectExitsWithGeneralError pins the exit code of a redirect the
+// client will not follow.
+func TestRefusedRedirectExitsWithGeneralError(t *testing.T) {
+	gateway := httptest.NewServer(http.RedirectHandler("https://canary:canary@other.example/x?token=canary", http.StatusTemporaryRedirect))
+	defer gateway.Close()
+	runner, _, _ := newTestRunner(t, nil)
+	runner.HTTPClient = nil // keep the client's own redirect policy
+	err := runner.Run(context.Background(), []string{"--base-url", gateway.URL, "request", "GET", "/api/x"})
+	if err == nil || ExitCode(err) != ExitGeneral || strings.Contains(err.Error(), "canary") ||
+		!strings.Contains(err.Error(), "different host or port") {
+		t.Fatalf("exit code %d, error = %v", ExitCode(err), err)
 	}
 }

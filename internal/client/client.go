@@ -135,7 +135,11 @@ func New(baseURL string, credentials Credentials, timeout time.Duration) *Client
 	}
 }
 
-// rejectInsecureRedirect blocks a redirect that changes scheme or host.
+// errRedirectRefused marks a redirect rejectInsecureRedirect would not follow.
+var errRedirectRefused = errors.New("refusing to follow")
+
+// rejectInsecureRedirect blocks a redirect that changes scheme, host or
+// effective port.
 // Go's default client only strips the Authorization and Cookie-family
 // headers, and only when a redirect changes host — a custom header this
 // client sends, such as x-bf-vk (the virtual key), is always forwarded
@@ -144,18 +148,32 @@ func New(baseURL string, credentials Credentials, timeout time.Duration) *Client
 // the former over a plaintext connection, the latter to an arbitrary origin.
 // A same-host HTTPS-to-HTTP redirect is allowed only for loopback development
 // endpoints; changing hosts is never allowed, including redirects to loopback.
+// Neither is changing the effective port, where another service may listen.
+// A refused target is named by scheme, host and path only.
 func rejectInsecureRedirect(req *http.Request, via []*http.Request) error {
 	if len(via) == 0 {
 		return nil
 	}
 	previous := via[len(via)-1].URL
-	if !strings.EqualFold(previous.Hostname(), req.URL.Hostname()) {
-		return fmt.Errorf("refusing to follow redirect to a different host: %s", req.URL)
+	target := &url.URL{Scheme: req.URL.Scheme, Host: req.URL.Host, Path: req.URL.Path, RawPath: req.URL.RawPath}
+	if !strings.EqualFold(previous.Hostname(), req.URL.Hostname()) || effectivePort(previous) != effectivePort(req.URL) {
+		return fmt.Errorf("%w redirect to a different host or port: %s", errRedirectRefused, target)
 	}
 	if previous.Scheme == "https" && req.URL.Scheme != "https" && !isLoopbackHost(req.URL.Hostname()) {
-		return fmt.Errorf("refusing to follow HTTPS to %s redirect to %s", req.URL.Scheme, req.URL)
+		return fmt.Errorf("%w HTTPS to %s redirect to %s", errRedirectRefused, req.URL.Scheme, target)
 	}
 	return nil
+}
+
+// effectivePort is the port a URL connects to, defaulted from its scheme.
+func effectivePort(target *url.URL) string {
+	if port := target.Port(); port != "" {
+		return port
+	}
+	if target.Scheme == "https" {
+		return "443"
+	}
+	return "80"
 }
 
 // isLoopbackHost reports whether host refers to the local machine.

@@ -100,11 +100,17 @@ func StripUserInfo(raw string) string {
 	return raw[:start] + raw[at+1:]
 }
 
-// TransportError makes the error of a failed HTTP exchange safe to print.
+// TransportError makes the error of a failed HTTP exchange safe to print. A
+// refused redirect loses its *url.Error, which repeats the raw Location; any
+// other *url.Error loses the user info of its URL.
 func TransportError(err error) error {
 	var urlErr *url.Error
-	if errors.As(err, &urlErr) {
-		urlErr.URL = StripUserInfo(urlErr.URL)
+	if !errors.As(err, &urlErr) {
+		return err
 	}
+	if errors.Is(urlErr.Err, errRedirectRefused) {
+		return urlErr.Err
+	}
+	urlErr.URL = StripUserInfo(urlErr.URL)
 	return err
 }

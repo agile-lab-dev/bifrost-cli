@@ -125,7 +125,7 @@ update      -> config
   - Claude MCP attach passes the virtual key to `claude mcp add-json` as an argument.
 - `configure` never persists SSO tokens.
 - With `--base-url` and no `--context`, no stored credentials are loaded (env only).
-- `client` and `browserauth` URLs require HTTPS except loopback; `client` redirects may not change host.
+- `client` and `browserauth` URLs require HTTPS except loopback; `client` redirects may not change host or effective port.
 - Request paths must be gateway-relative.
 - Gateway errors redact the secrets the request carried and those the CLI put in its body; a user's `--body`/`--file`
   is not inspected. Request URLs are printed without user info.
