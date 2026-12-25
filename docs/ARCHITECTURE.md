@@ -153,4 +153,6 @@ update      -> config
 `scripts/check-full.sh` (adds race tests, build, `scripts/testconfigure.py`, secret check, and lint, dead code,
 vulnerability and licence checks for three OSes). CI (`.github/workflows/ci.yml`) runs them
 ([ADR-0002](documents/architecture/adr/0002-enforce-quality-gates-in-ci.md)).
+Weekly, `fuzz.yml` fuzzes the terminal stream, endpoint and redirect code, and `upstream-drift.yml`
+compares the operation catalog with upstream `dev`.
 `scripts/auditmanagement.py` compares server routes with the catalog; it needs gateway and Enterprise source checkouts.

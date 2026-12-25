@@ -24,6 +24,11 @@ CI ([ci.yml](../.github/workflows/ci.yml)) runs `check-full.sh` on Linux and the
 for pull requests, pushes to `main` and weekly.
 The policy is in [ADR-0002](../docs/documents/architecture/adr/0002-enforce-quality-gates-in-ci.md).
 
+Two more workflows run weekly and on manual dispatch:
+[fuzz.yml](../.github/workflows/fuzz.yml) fuzzes each target for 60 s and uploads a failing input;
+[upstream-drift.yml](../.github/workflows/upstream-drift.yml) regenerates the catalog from upstream `dev`,
+or from its `ref` input, and fails when `catalog.gen.go` or a test differs.
+
 The gates need network access for `openapi.json`, the tools and the vulnerability database.
 
 ---
@@ -56,6 +61,9 @@ Version control: see [VERSION_CONTROL.md](VERSION_CONTROL.md).
 - Golden files in `internal/command/testdata` hold help, completion and usage errors. After an intended change,
   run `go test ./internal/command -run Golden -update`.
   `internal/runtime/testdata` holds tab frames and popups: `go test ./internal/runtime -run Render -update`.
+- Fuzz targets check properties of the code that reads terminal output, URLs and paths. Their seeds run with
+  `go test`. Run one with `go test -run '^$' -fuzz '^FuzzNormalize$' -fuzztime 60s ./internal/runtime`.
+  List a new target in `fuzz.yml`, and commit a failing input from `testdata/fuzz` together with its fix.
 - Process-level behaviour (configure, launch, exit codes) is covered by
   [scripts/testconfigure.py](../scripts/testconfigure.py).
 
