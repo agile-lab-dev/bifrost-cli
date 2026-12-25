@@ -211,8 +211,10 @@ func setAntigravitySettings(settings map[string]any, model string) error {
 	return nil
 }
 
-const agyBlockStart = "# >>> bifrost antigravity >>>"
-const agyBlockEnd = "# <<< bifrost antigravity <<<"
+const (
+	agyBlockStart = "# >>> bifrost antigravity >>>"
+	agyBlockEnd   = "# <<< bifrost antigravity <<<"
+)
 
 func shellLiteral(value string) (string, error) {
 	if strings.ContainsAny(value, "\x00\r\n") {

@@ -304,7 +304,7 @@ func TestChooserSummaryAlignsEnterpriseSSOValue(t *testing.T) {
 	m.summaryIdx = m.summaryIndexForAction(summaryActionEnterpriseSSO)
 	m.plainLayout = true
 
-	var baseURLColumn, ssoColumn = -1, -1
+	baseURLColumn, ssoColumn := -1, -1
 	for line := range strings.SplitSeq(m.View(), "\n") {
 		switch {
 		case strings.Contains(line, "Base URL"):

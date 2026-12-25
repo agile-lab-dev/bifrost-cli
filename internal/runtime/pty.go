@@ -6,14 +6,13 @@ import (
 	"context"
 	"io"
 	"os"
+	"os/exec"
 	"os/signal"
 	"syscall"
 	"time"
 
 	"github.com/creack/pty"
 	"golang.org/x/term"
-
-	"os/exec"
 )
 
 // runWithPTY starts cmd attached to a new pseudo-terminal and relays I/O

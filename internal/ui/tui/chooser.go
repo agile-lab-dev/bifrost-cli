@@ -18,9 +18,11 @@ import (
 	"github.com/maximhq/bifrost/cli/internal/ui/logo"
 )
 
-const issuesURL = "https://github.com/maximhq/bifrost/issues/new"
-const repoURL = "https://github.com/maximhq/bifrost"
-const docsURL = "https://docs.getbifrost.ai/quickstart/cli/getting-started"
+const (
+	issuesURL = "https://github.com/maximhq/bifrost/issues/new"
+	repoURL   = "https://github.com/maximhq/bifrost"
+	docsURL   = "https://docs.getbifrost.ai/quickstart/cli/getting-started"
+)
 
 // HarnessOption represents a selectable coding harness (e.g. Claude Code, Codex)
 // with its installation status.

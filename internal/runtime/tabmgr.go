@@ -2512,11 +2512,13 @@ func writeColor(b *strings.Builder, c vt10x.Color, bg bool) {
 // Tab bar rendering
 // ─────────────────────────────────────────────────────────────────────────────
 
-const tabProgressWindow = 1500 * time.Millisecond
-const tabProgressConsistencyWindow = 3 * time.Second
-const tabStartingWindow = 5 * time.Second
-const tabCtrlCExitWindow = 1500 * time.Millisecond
-const tabTypingWindow = time.Second
+const (
+	tabProgressWindow            = 1500 * time.Millisecond
+	tabProgressConsistencyWindow = 3 * time.Second
+	tabStartingWindow            = 5 * time.Second
+	tabCtrlCExitWindow           = 1500 * time.Millisecond
+	tabTypingWindow              = time.Second
+)
 
 // buildTabBarString returns the styled tab bar content (one row of ANSI-styled
 // text) without any cursor positioning. Used by both renderFrame and drawTabBar.
