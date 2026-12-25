@@ -65,35 +65,9 @@ func (tm *TabManager) renderFrame() {
 		contentRows = 1
 	}
 
-	// Read screen state from VT emulator under its lock.
-	// When cursor is visible, save its position — this is the child's
-	// intended cursor location (after CUP + \x1b[?25h). We'll use this
-	// saved position for rendering even when a subsequent hide+content
-	// write has moved the live cursor to end-of-content.
-	scrollMode := tm.isScrollMode()
-	tm.mu.Lock()
-	scrollOffset := tm.scrollOffset
-	commandMode := tm.commandMode
-	tm.mu.Unlock()
-
-	tab.vt.Lock()
-	var screenContent string
-	var liveGridSnap [][]vt10x.Glyph
-	if scrollMode {
-		liveGridSnap = snapshotLiveGrid(tab.vt, cols, contentRows)
-	} else {
-		screenContent = renderVTScreen(tab.vt, cols, contentRows)
-	}
-	cursor := tab.vt.Cursor()
-	vtCursorVisible := tab.vt.CursorVisible()
-	vtMode := tab.vt.Mode()
-	tab.vt.Unlock()
-
-	if scrollMode {
-		sbTail := tab.sb.snapshotTail(scrollOffset + contentRows)
-		screenContent = composeScrollbackView(sbTail, liveGridSnap, cols, contentRows, scrollOffset)
-		vtCursorVisible = false
-	}
+	screen := tm.snapshotScreen(tab, cols, contentRows)
+	screenContent, commandMode := screen.content, screen.commandMode
+	cursor, vtCursorVisible, vtMode := screen.cursor, screen.cursorVisible, screen.mode
 
 	curX, curY, showCursor := resolveRenderCursor(
 		tab,
@@ -144,6 +118,53 @@ func (tm *TabManager) renderFrame() {
 	frame.WriteString("\x1b[?2026l") // end synchronized update
 
 	tm.writeString(frame.String())
+}
+
+// frameScreen is what one frame shows of the active tab.
+type frameScreen struct {
+	content       string
+	cursor        vt10x.Cursor
+	cursorVisible bool
+	mode          vt10x.ModeFlag
+	commandMode   bool // whether the command popup goes on top
+}
+
+// snapshotScreen reads the tab's screen or, in scroll mode, the frozen view of
+// its scrollback, which has no cursor.
+func (tm *TabManager) snapshotScreen(tab *Tab, cols, contentRows int) frameScreen {
+	// Read screen state from VT emulator under its lock.
+	// When cursor is visible, save its position — this is the child's
+	// intended cursor location (after CUP + \x1b[?25h). We'll use this
+	// saved position for rendering even when a subsequent hide+content
+	// write has moved the live cursor to end-of-content.
+	scrollMode := tm.isScrollMode()
+	tm.mu.Lock()
+	scrollOffset := tm.scrollOffset
+	commandMode := tm.commandMode
+	tm.mu.Unlock()
+
+	tab.vt.Lock()
+	var screenContent string
+	var liveGridSnap [][]vt10x.Glyph
+	if scrollMode {
+		liveGridSnap = snapshotLiveGrid(tab.vt, cols, contentRows)
+	} else {
+		screenContent = renderVTScreen(tab.vt, cols, contentRows)
+	}
+	cursor := tab.vt.Cursor()
+	vtCursorVisible := tab.vt.CursorVisible()
+	vtMode := tab.vt.Mode()
+	tab.vt.Unlock()
+
+	if scrollMode {
+		sbTail := tab.sb.snapshotTail(scrollOffset + contentRows)
+		screenContent = composeScrollbackView(sbTail, liveGridSnap, cols, contentRows, scrollOffset)
+		vtCursorVisible = false
+	}
+	return frameScreen{
+		content: screenContent, cursor: cursor, cursorVisible: vtCursorVisible,
+		mode: vtMode, commandMode: commandMode,
+	}
 }
 
 // VT attribute flags — mirrors unexported vt10x constants.
