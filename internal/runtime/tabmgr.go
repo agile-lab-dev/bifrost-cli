@@ -399,6 +399,13 @@ func (tm *TabManager) removePendingTab(tab *Tab, restoreActive int) *Tab {
 	return tm.tabs[tm.activeIdx]
 }
 
+// saveCursor records the cursor position to draw for this tab.
+func (tab *Tab) saveCursor(cursor vt10x.Cursor) {
+	tab.cursorSavedX.Store(int32(cursor.X)) //nolint:gosec // G115: bounded by the terminal size
+	tab.cursorSavedY.Store(int32(cursor.Y)) //nolint:gosec // G115: bounded by the terminal size
+	tab.cursorSavedValid.Store(true)
+}
+
 // readPTY reads from a tab's PTY master and writes into its VT emulator.
 // When the tab is active, it sets the dirty flag so the render loop
 // composites a new frame.
@@ -438,9 +445,7 @@ func (tm *TabManager) readPTY(tab *Tab) {
 					tab.vt.Lock()
 					cursor := tab.vt.Cursor()
 					tab.vt.Unlock()
-					tab.cursorSavedX.Store(int32(cursor.X)) //nolint:gosec // G115: bounded by the terminal size
-					tab.cursorSavedY.Store(int32(cursor.Y)) //nolint:gosec // G115: bounded by the terminal size
-					tab.cursorSavedValid.Store(true)
+					tab.saveCursor(cursor)
 					tm.traceClaudeCursorf(tab, "cursor_saved_from_show vt_cursor=(%d,%d)", cursor.X, cursor.Y)
 
 					if showEnd < len(data) {
@@ -456,9 +461,7 @@ func (tm *TabManager) readPTY(tab *Tab) {
 					cursor := tab.vt.Cursor()
 					vtVisible := tab.vt.CursorVisible()
 					tab.vt.Unlock()
-					tab.cursorSavedX.Store(int32(cursor.X)) //nolint:gosec // G115: bounded by the terminal size
-					tab.cursorSavedY.Store(int32(cursor.Y)) //nolint:gosec // G115: bounded by the terminal size
-					tab.cursorSavedValid.Store(true)
+					tab.saveCursor(cursor)
 					tm.traceClaudeCursorf(tab, "cursor_saved_visible_chunk vt_cursor=(%d,%d) vt_visible=%t raw_visible=%t",
 						cursor.X, cursor.Y, vtVisible, tab.cursorVisible.Load())
 				}
