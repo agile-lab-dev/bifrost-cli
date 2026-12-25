@@ -3,6 +3,7 @@ package command
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"io/fs"
@@ -239,10 +240,19 @@ func runCanaryRow(t *testing.T, label, gateway string, store memorySecretStore, 
 	root := t.TempDir()
 	home, tmp := filepath.Join(root, "home"), filepath.Join(root, "tmp")
 	statePath := filepath.Join(home, ".bifrost", "state.json")
-	if err := config.SaveState(statePath, &config.State{
+	state, err := json.Marshal(&config.State{
 		Profiles:      []config.Profile{{ID: "canary", Name: "canary", BaseURL: gateway}},
 		LastProfileID: "canary",
-	}); err != nil {
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Not config.SaveState: it syncs to disk, and hundreds of concurrent syncs
+	// stall every scenario.
+	if err := os.MkdirAll(filepath.Dir(statePath), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(statePath, state, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.MkdirAll(tmp, 0o700); err != nil {
@@ -280,7 +290,6 @@ func runCanaryRow(t *testing.T, label, gateway string, store memorySecretStore, 
 	}
 
 	var configured []string
-	var err error
 	if agent, ok := strings.CutPrefix(row.command, "configure "); ok {
 		agent, _, _ = strings.Cut(agent, " ")
 		if configured, err = nativeConfigPaths(agent); err != nil {
