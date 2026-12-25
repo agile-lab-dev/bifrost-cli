@@ -1,3 +1,4 @@
+// Package harness is the registry of coding agents and writes their temporary and persistent configuration.
 package harness
 
 import (

@@ -1,3 +1,4 @@
+// Package update checks for a newer CLI version and installs it after verifying its checksum.
 package update
 
 import (

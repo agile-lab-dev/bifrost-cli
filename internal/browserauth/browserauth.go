@@ -88,7 +88,7 @@ type TokenResponse struct {
 
 // Status describes the browser authentication capability of a gateway.
 type Status struct {
-	IdPConfigured         bool  `json:"idp_configured"`
+	IDPConfigured         bool  `json:"idp_configured"`
 	VirtualKeyAuthEnabled *bool `json:"virtual_key_auth_enabled"`
 }
 
@@ -131,7 +131,7 @@ func (c *Client) SignIn(ctx context.Context, noBrowser bool) (TokenResponse, err
 	if err != nil {
 		return response, fmt.Errorf("discover browser sign-in: %w", err)
 	}
-	if !status.IdPConfigured {
+	if !status.IDPConfigured {
 		return response, errors.New("browser SSO is not enabled on this gateway")
 	}
 

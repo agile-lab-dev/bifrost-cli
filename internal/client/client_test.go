@@ -311,7 +311,7 @@ func (w *erroringWriter) Write([]byte) (int, error) { return 0, w.err }
 // pipe while logging the outgoing request line is reported.
 func TestClientDoRequestDebugWriteFailureReturnsError(t *testing.T) {
 	api := New("https://gateway.example", Credentials{}, time.Second)
-	api.HTTPClient = &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+	api.HTTPClient = &http.Client{Transport: roundTripFunc(func(_ *http.Request) (*http.Response, error) {
 		t.Fatal("request unexpectedly sent after debug write failure")
 		return nil, nil
 	})}

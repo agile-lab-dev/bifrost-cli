@@ -168,7 +168,7 @@ func TestHandleCommandKeyEscapeReopensChooserWhenNoTabs(t *testing.T) {
 		commandMode: true,
 	}
 
-	err := tm.handleCommandKey(context.Background(), func(ctx context.Context, notify func(TabNoticeLevel, string), tabBarLine func() string, stdinReader io.Reader, seed *LaunchSpec) (*LaunchSpec, error) {
+	err := tm.handleCommandKey(context.Background(), func(_ context.Context, _ func(TabNoticeLevel, string), _ func() string, _ io.Reader, _ *LaunchSpec) (*LaunchSpec, error) {
 		called = true
 		return nil, nil
 	}, nil, 0x1b)

@@ -1,3 +1,4 @@
+// Package apis joins gateway base URLs and parses /v1/models responses.
 package apis
 
 import (

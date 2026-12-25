@@ -32,6 +32,7 @@ type BuildInfo struct {
 	Commit  string
 }
 
+// Process exit codes, as returned by ExitCode.
 const (
 	ExitSuccess       = 0
 	ExitGeneral       = 1
@@ -198,7 +199,7 @@ var commandSpecs = map[string]commandSpec{
 	},
 	"http": {
 		offlineHelp: true, credentials: httpCredentialRequirements,
-		handler: runHTTPCommand,
+		handler: (*Runner).runHTTPCommand,
 	},
 	"api": {
 		credentials: apiCredentialRequirements,
@@ -436,7 +437,7 @@ func (r *Runner) runCommandHelp(ctx context.Context, name string, args []string,
 	return fmt.Errorf("unknown command %q; run 'bifrost help'", name)
 }
 
-func runHTTPCommand(r *Runner, ctx context.Context, env *environment, args []string) error {
+func (r *Runner) runHTTPCommand(ctx context.Context, env *environment, args []string) error {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
 		_, err := fmt.Fprintln(r.Out, "Usage: bifrost http request <METHOD> <PATH> [flags]")
 		return err

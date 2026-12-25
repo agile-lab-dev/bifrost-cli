@@ -19,7 +19,7 @@ import (
 // runWithPTY starts cmd attached to a new pseudo-terminal and relays I/O
 // between the outer terminal and the PTY master. This lets TUI apps render
 // correctly while bifrost retains control of the process.
-func runWithPTY(ctx context.Context, stdout io.Writer, cmd *exec.Cmd) error {
+func runWithPTY(_ context.Context, stdout io.Writer, cmd *exec.Cmd) error {
 	// Get the initial terminal size from the real terminal
 	sz, err := pty.GetsizeFull(os.Stdin)
 	if err != nil {

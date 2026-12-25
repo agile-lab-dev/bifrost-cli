@@ -103,7 +103,7 @@ func TestChooserSummaryArrowEnterOpensSelectedOption(t *testing.T) {
 			Installed:             true,
 			SupportsModelOverride: true,
 		}},
-		FetchModels: func(ctx context.Context, baseURL, virtualKey string) ([]string, error) {
+		FetchModels: func(_ context.Context, _, _ string) ([]string, error) {
 			return []string{"gpt-4o-mini"}, nil
 		},
 	})

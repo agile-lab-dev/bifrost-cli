@@ -1,3 +1,4 @@
+// Command bifrost launches coding agents through a Bifrost gateway and manages that gateway.
 package main
 
 import (

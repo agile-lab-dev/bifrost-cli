@@ -17,7 +17,7 @@ import (
 // Tool search lets Claude load tool definitions on demand, while gateway model
 // discovery lets it query models exposed by Bifrost's Anthropic-compatible
 // endpoint. Existing user overrides always win.
-func claudePreLaunch(baseURL, apiKey, model string) ([]string, func(), error) {
+func claudePreLaunch(_, _, model string) ([]string, func(), error) {
 	var env []string
 	if _, exists := os.LookupEnv("ENABLE_TOOL_SEARCH"); !exists {
 		env = append(env, "ENABLE_TOOL_SEARCH=true")

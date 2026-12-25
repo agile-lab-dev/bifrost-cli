@@ -7,8 +7,11 @@ import (
 	"strings"
 )
 
-const ProjectIDHeader = "x-bf-project-id"
-const ProjectNameHeader = "x-bf-project-name"
+// Gateway headers that select the governance project of a request.
+const (
+	ProjectIDHeader   = "x-bf-project-id"
+	ProjectNameHeader = "x-bf-project-name"
+)
 
 // Project selects one governance project without changing the caller's credential.
 type Project struct {

@@ -1,3 +1,4 @@
+// Package secrets stores credentials in the operating-system keyring.
 package secrets
 
 import (
@@ -21,14 +22,17 @@ type Kind string
 // interfaces used by command and session packages.
 type Keyring struct{}
 
+// Get reads a profile secret from the keyring.
 func (Keyring) Get(profileID string, kind Kind) (string, error) {
 	return Get(profileID, kind)
 }
 
+// Set stores a profile secret in the keyring.
 func (Keyring) Set(profileID string, kind Kind, value string) error {
 	return Set(profileID, kind, value)
 }
 
+// Delete removes a profile secret from the keyring.
 func (Keyring) Delete(profileID string, kind Kind) error {
 	return Delete(profileID, kind)
 }

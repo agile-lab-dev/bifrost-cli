@@ -1,3 +1,4 @@
+// Package app runs the interactive launcher loop: choose, install, attach MCP and launch.
 package app
 
 import (
@@ -460,7 +461,7 @@ func (a *App) enterpriseSSOAvailable(ctx context.Context, baseURL string) bool {
 	checkCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	status, err := a.browserAuthClient(baseURL).CheckStatus(checkCtx)
-	return err == nil && status.IdPConfigured
+	return err == nil && status.IDPConfigured
 }
 
 func (a *App) enterpriseAuthenticator(profileID, baseURL string) sessionauth.Authenticator {

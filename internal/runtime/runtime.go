@@ -1,3 +1,4 @@
+// Package runtime prepares a coding agent's environment and arguments and runs it, natively or in tabs.
 package runtime
 
 import (
@@ -288,7 +289,7 @@ func runCleanup(functions []func()) {
 
 // RunInteractive launches the harness as an interactive subprocess with full
 // TTY access. It prints a bifrost banner before launch and a summary after exit.
-func RunInteractive(ctx context.Context, stdout, stderr io.Writer, spec LaunchSpec) error {
+func RunInteractive(ctx context.Context, stdout, _ io.Writer, spec LaunchSpec) error {
 	p, err := PrepareCommand(ctx, spec)
 	if err != nil {
 		return err

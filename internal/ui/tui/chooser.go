@@ -1,3 +1,4 @@
+// Package tui holds the Bubble Tea chooser and confirm dialogs.
 package tui
 
 import (
@@ -1438,9 +1439,8 @@ func (m chooserModel) requestEnterpriseAuth() (tea.Model, tea.Cmd) {
 		m.phase = phaseSummary
 		m.vkInput.Blur()
 		return m, nil
-	} else {
-		m.loginRequested = true
 	}
+	m.loginRequested = true
 	return m, tea.Quit
 }
 

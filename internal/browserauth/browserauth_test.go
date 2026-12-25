@@ -167,7 +167,7 @@ func TestSignInRejectsCallbackStateMismatch(t *testing.T) {
 	forgedStatus := make(chan int, 1)
 	client.OpenBrowser = func(target string) error {
 		forged := pastedCallbackURL(t, target, "attacker-code", "wrong-state")
-		real := pastedCallbackURL(t, target, "real-code", "")
+		genuine := pastedCallbackURL(t, target, "real-code", "")
 		go func() {
 			response, getErr := getCallback(forged)
 			if getErr != nil {
@@ -176,7 +176,7 @@ func TestSignInRejectsCallbackStateMismatch(t *testing.T) {
 			}
 			_ = response.Body.Close()
 			forgedStatus <- response.StatusCode
-			if response, getErr = getCallback(real); getErr == nil {
+			if response, getErr = getCallback(genuine); getErr == nil {
 				_ = response.Body.Close()
 			}
 		}()
@@ -254,7 +254,7 @@ func TestSignInBoundsCallbackTokenExchange(t *testing.T) {
 }
 
 func TestSignInBoundsCallbackServerShutdown(t *testing.T) {
-	gateway := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+	gateway := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(writer, `{"idp_configured":true}`)
 	}))
 	defer gateway.Close()

@@ -1,3 +1,4 @@
+// Package config reads and writes Bifrost's config and state files and the project selector.
 package config
 
 import (

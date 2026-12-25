@@ -47,15 +47,16 @@ func (n *vtStreamNormalizer) Normalize(data []byte) []byte {
 				// parser misroutes. Also drop ?-prefixed sequences ending in
 				// 'u' (\x1b[?u — Kitty keyboard query) which vt10x wrongly
 				// dispatches as DECRC (cursor restore), corrupting cursor state.
-				if shouldDropCSI(data[i+2:j], data[j]) {
+				switch {
+				case shouldDropCSI(data[i+2:j], data[j]):
 					// silently drop — vt10x would misinterpret
-				} else if data[j] == 'm' && (bytes.ContainsRune(data[i+2:j], ':') || bytes.Contains(data[i+2:j], []byte("58"))) {
+				case data[j] == 'm' && (bytes.ContainsRune(data[i+2:j], ':') || bytes.Contains(data[i+2:j], []byte("58"))):
 					if params, keep := rewriteSGRParams(data[i+2 : j]); keep {
 						result = append(result, 0x1b, '[')
 						result = append(result, params...)
 						result = append(result, 'm')
 					}
-				} else {
+				default:
 					result = append(result, data[start:j+1]...)
 				}
 				i = j + 1
