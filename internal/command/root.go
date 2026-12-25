@@ -96,8 +96,8 @@ func New(in io.Reader, out, errOut io.Writer, build BuildInfo) *Runner {
 	return &Runner{In: in, Out: out, ErrOut: errOut, Build: build, Secrets: secrets.Keyring{}}
 }
 
-// Run dispatches one invocation while preserving the legacy launcher behavior.
-func (r *Runner) Run(ctx context.Context, args []string) error {
+// setDefaults fills the dependencies a zero Runner lacks.
+func (r *Runner) setDefaults() {
 	if r.In == nil {
 		r.In = os.Stdin
 	}
@@ -110,6 +110,11 @@ func (r *Runner) Run(ctx context.Context, args []string) error {
 	if r.Secrets == nil {
 		r.Secrets = secrets.Keyring{}
 	}
+}
+
+// Run dispatches one invocation while preserving the legacy launcher behavior.
+func (r *Runner) Run(ctx context.Context, args []string) error {
+	r.setDefaults()
 	if len(args) == 0 || isLegacyLauncherInvocation(args) {
 		return r.runLauncher(ctx, args)
 	}
