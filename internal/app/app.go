@@ -15,12 +15,10 @@ import (
 	"github.com/maximhq/bifrost/cli/internal/config"
 	"github.com/maximhq/bifrost/cli/internal/harness"
 	"github.com/maximhq/bifrost/cli/internal/installer"
-	"github.com/maximhq/bifrost/cli/internal/mcp"
 	"github.com/maximhq/bifrost/cli/internal/runtime"
 	"github.com/maximhq/bifrost/cli/internal/secrets"
 	"github.com/maximhq/bifrost/cli/internal/sessionauth"
 	"github.com/maximhq/bifrost/cli/internal/ui/tui"
-	"github.com/maximhq/bifrost/cli/internal/update"
 )
 
 // Options holds the CLI flags and build metadata passed to the application.
@@ -47,6 +45,7 @@ type App struct {
 	sessionStore sessionauth.SessionStore
 	httpClient   *http.Client
 	openBrowser  func(string) error
+	collaborators
 
 	statePath    string
 	configPath   string
@@ -61,6 +60,8 @@ func New(in io.Reader, out, errOut io.Writer, opts Options) *App {
 		out:    out,
 		errOut: errOut,
 		opts:   opts,
+
+		collaborators: realCollaborators(),
 	}
 }
 
@@ -73,7 +74,7 @@ func (a *App) Run(ctx context.Context) error {
 		return err
 	}
 
-	updateCh := update.CheckInBackground(a.opts.Version, a.statePath)
+	updateCh := a.checkUpdate(a.opts.Version, a.statePath)
 
 	activeProfile := a.getOrCreateProfile()
 	if activeProfile == nil {
@@ -167,7 +168,7 @@ func (a *App) Run(ctx context.Context) error {
 			if tabBarLine != nil {
 				reservedRows = 1
 			}
-			choice, err := tui.RunChooser(tui.ChooserConfig{
+			choice, err := a.runChooser(tui.ChooserConfig{
 				Version:                a.opts.Version,
 				Commit:                 a.opts.Commit,
 				ConfigSrc:              a.configSource,
@@ -277,7 +278,7 @@ func (a *App) Run(ctx context.Context) error {
 					continue
 				}
 				cmd, args := installer.InstallCommand(h)
-				shouldInstall, err := tui.RunConfirmInstall(a.bootHeader, h.Label, cmd+" "+strings.Join(args, " "))
+				shouldInstall, err := a.confirmInstall(a.bootHeader, h.Label, cmd+" "+strings.Join(args, " "))
 				if err != nil {
 					return nil, err
 				}
@@ -285,12 +286,12 @@ func (a *App) Run(ctx context.Context) error {
 					msg = h.Label + " installation skipped"
 					continue
 				}
-				if err := installer.EnsureNPM(); err != nil {
+				if err := a.ensureNPM(); err != nil {
 					msg = err.Error()
 					continue
 				}
 				fmt.Fprintf(a.out, "\nInstalling %s...\n", h.Label)
-				if err := installer.RunInstall(ctx, a.out, a.errOut, h); err != nil {
+				if err := a.runInstall(ctx, a.out, a.errOut, h); err != nil {
 					msg = err.Error()
 					continue
 				}
@@ -304,7 +305,7 @@ func (a *App) Run(ctx context.Context) error {
 
 			a.persistChooserPreferences(activeProfile, selection, vk)
 
-			mcp.AttachBestEffort(ctx, a.out, a.errOut, h, activeProfile.BaseURL, vk)
+			a.attachMCP(ctx, a.out, a.errOut, h, activeProfile.BaseURL, vk)
 			agentToken, tokenErr = a.agentSessionStore().Get(activeProfile.ID, secrets.AgentToken)
 			if tokenErr != nil {
 				fmt.Fprintf(a.errOut, "warning: load Enterprise SSO session: %v\n", tokenErr)
@@ -344,12 +345,12 @@ func (a *App) Run(ctx context.Context) error {
 	}
 
 	if updateVersion != "" {
-		shouldUpdate, err := tui.RunConfirmUpdateIO(a.bootHeader, updateVersion, a.in, a.out)
+		shouldUpdate, err := a.confirmUpdate(a.bootHeader, updateVersion, a.in, a.out)
 		if err != nil {
 			return err
 		}
 		if shouldUpdate {
-			if err := update.RunSelfUpdate(a.out, a.opts.Version); err != nil {
+			if err := a.selfUpdate(a.out, a.opts.Version); err != nil {
 				return fmt.Errorf("update failed: %w", err)
 			}
 			execPath, err := os.Executable()
@@ -357,7 +358,7 @@ func (a *App) Run(ctx context.Context) error {
 				fmt.Fprintf(a.out, "Updated successfully. Please restart bifrost.\n")
 				return nil
 			}
-			return reexecSelf(execPath, os.Args, os.Environ())
+			return a.reexec(execPath, os.Args, os.Environ())
 		}
 		updateVersion = ""
 	}
@@ -365,17 +366,17 @@ func (a *App) Run(ctx context.Context) error {
 	for {
 		launched := false
 		if a.opts.Tabs {
-			err = runtime.RunTabbed(ctx, a.out, a.errOut, a.opts.Version, updateVersion, func(sessionCtx context.Context, notify func(runtime.TabNoticeLevel, string), tabBarLine func() string, stdinReader io.Reader, seed *runtime.LaunchSpec) (*runtime.LaunchSpec, error) {
+			err = a.runTabbed(ctx, a.out, a.errOut, a.opts.Version, updateVersion, func(sessionCtx context.Context, notify func(runtime.TabNoticeLevel, string), tabBarLine func() string, stdinReader io.Reader, seed *runtime.LaunchSpec) (*runtime.LaunchSpec, error) {
 				return chooseAndPrepare(sessionCtx, notify, tabBarLine, stdinReader, message, afterSession, seed)
 			})
 		} else {
 			launched, err = runNativeSession(ctx, a.out, a.errOut, func(sessionCtx context.Context, notify func(runtime.TabNoticeLevel, string), tabBarLine func() string, stdinReader io.Reader, seed *runtime.LaunchSpec) (*runtime.LaunchSpec, error) {
 				return chooseAndPrepare(sessionCtx, notify, tabBarLine, stdinReader, message, afterSession, seed)
-			}, runtime.RunInteractive)
+			}, a.runInteractive)
 		}
 
 		if errors.Is(err, runtime.ErrUpdateRequested) {
-			if err := update.RunSelfUpdate(a.out, a.opts.Version); err != nil {
+			if err := a.selfUpdate(a.out, a.opts.Version); err != nil {
 				return fmt.Errorf("update failed: %w", err)
 			}
 			// Re-exec with the updated binary.
@@ -384,7 +385,7 @@ func (a *App) Run(ctx context.Context) error {
 				fmt.Fprintf(a.out, "Updated successfully. Please restart bifrost.\n")
 				return nil
 			}
-			return reexecSelf(execPath, os.Args, os.Environ())
+			return a.reexec(execPath, os.Args, os.Environ())
 		}
 
 		if errors.Is(err, runtime.ErrQuit) {
