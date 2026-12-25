@@ -146,6 +146,8 @@ update      -> config
 - `auto_install_harness` and `auto_attach_mcp` are unused; MCP attach always runs in the launcher, never on direct launch.
 - The launch banner says "Enterprise SSO" whenever a token exists, even if the harness uses the virtual key.
 - Catalog tests and generation need the downloaded spec, pinned to an upstream commit in `scripts/fetch-openapi.sh`.
+- Tab mode does not survive some malformed escape sequences from a harness, and loses a character split across two reads.
+  Four of the seven fuzz targets find such inputs, so the weekly fuzz run fails until they are fixed.
 
 ## Checks
 
