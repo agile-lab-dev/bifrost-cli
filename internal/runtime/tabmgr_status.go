@@ -109,32 +109,6 @@ const (
 	tabTypingWindow              = time.Second
 )
 
-// buildTabBarString returns the styled tab bar content (one row of ANSI-styled
-// text) without any cursor positioning. Used by both renderFrame and drawTabBar.
-// tabStatusEmoji returns a status indicator emoji for the given tab.
-// Priority: ⏳ startup > 🔔 notification > 🧠 progress > ✅ idle/ready.
-// The tab's VT lock must NOT be held by the caller.
-func tabStatusEmoji(tab *Tab) string {
-	now := time.Now()
-
-	if tab.exited.Load() || tab.vt == nil {
-		return ""
-	}
-	if !tab.startedAt.IsZero() && now.Sub(tab.startedAt) < tabStartingWindow {
-		return "⏳"
-	}
-	tab.statusMu.RLock()
-	bell := tab.bell
-	tab.statusMu.RUnlock()
-	if bell {
-		return "🔔"
-	}
-	if tabHasRecentScreenProgress(tab, now) && !tabHasRecentUserInput(tab, now) {
-		return "🧠"
-	}
-	return "✅"
-}
-
 func noteTabScreenChange(tab *Tab, now time.Time) bool {
 	if tab == nil || tab.vt == nil {
 		return false
