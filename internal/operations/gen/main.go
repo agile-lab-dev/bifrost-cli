@@ -39,6 +39,35 @@ type openAPIDocument struct {
 	Paths map[string]map[string]openAPIOperation `json:"paths"`
 }
 
+// allowedMethods are the path item keys that name an operation.
+var allowedMethods = map[string]bool{"get": true, "post": true, "put": true, "patch": true, "delete": true, "head": true, "options": true}
+
+// UnmarshalJSON reads the operations of each path item and ignores its other
+// keys, such as "parameters" and "summary".
+func (d *openAPIDocument) UnmarshalJSON(body []byte) error {
+	var source struct {
+		Paths map[string]map[string]json.RawMessage `json:"paths"`
+	}
+	if err := json.Unmarshal(body, &source); err != nil {
+		return err
+	}
+	d.Paths = make(map[string]map[string]openAPIOperation, len(source.Paths))
+	for path, item := range source.Paths {
+		d.Paths[path] = map[string]openAPIOperation{}
+		for method, raw := range item {
+			if !allowedMethods[strings.ToLower(method)] {
+				continue
+			}
+			var operation openAPIOperation
+			if err := json.Unmarshal(raw, &operation); err != nil {
+				return fmt.Errorf("%s %s: %w", method, path, err)
+			}
+			d.Paths[path][method] = operation
+		}
+	}
+	return nil
+}
+
 // exposedSDKBridgeMounts is an explicit product allowlist. Nested SDK bridge
 // mounts are omitted from the CLI operation catalog unless the CLI deliberately
 // exposes them; raw `bifrost request` remains available for every gateway path.
@@ -131,7 +160,6 @@ func mergeDocuments(document *openAPIDocument, supplement openAPIDocument) error
 
 // collectOperations validates operation IDs and returns a stable sorted list.
 func collectOperations(document openAPIDocument) ([]operation, error) {
-	allowedMethods := map[string]bool{"get": true, "post": true, "put": true, "patch": true, "delete": true, "head": true, "options": true}
 	seen := map[string]struct{}{}
 	seenRoutes := map[string]struct{}{}
 	parameters := regexp.MustCompile(`\{[^}]+\}`)

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -96,5 +97,34 @@ func TestCollectOperationsRejectsRouteAndAuthDrift(t *testing.T) {
 	}}
 	if _, err := collectOperations(invalid); err == nil {
 		t.Fatal("invalid credential mode accepted")
+	}
+}
+
+// TestPathItemKeysOtherThanMethodsAreIgnored verifies the path-level keys
+// OpenAPI allows beside the operations break neither parsing nor the merge.
+func TestPathItemKeysOtherThanMethodsAreIgnored(t *testing.T) {
+	var document openAPIDocument
+	for _, body := range []string{
+		`{"paths":{"/api/items/{id}":{"parameters":[{"name":"id","in":"path"}],"summary":"Items","get":{"operationId":"getItem"}}}}`,
+		`{"paths":{"/api/items/{id}":{"parameters":[],"summary":"Items","delete":{"operationId":"deleteItem"}}}}`,
+	} {
+		var source openAPIDocument
+		if err := json.Unmarshal([]byte(body), &source); err != nil {
+			t.Fatal(err)
+		}
+		if err := mergeDocuments(&document, source); err != nil {
+			t.Fatal(err)
+		}
+	}
+	operations, err := collectOperations(document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, operation := range operations {
+		ids = append(ids, operation.ID)
+	}
+	if got := strings.Join(ids, ","); got != "deleteItem,getItem" {
+		t.Fatalf("operations = %q, want deleteItem,getItem", got)
 	}
 }
