@@ -49,11 +49,12 @@ Version control: see [VERSION_CONTROL.md](VERSION_CONTROL.md).
 - Each new feature or bugfix has tests, using the standard `testing` package.
 - Tests sit next to the code as `*_test.go`.
 - Tests must not touch the user's real home, keyring or a live gateway.
-- `command`, `harness` and `runtime` call `testenv.Main` from `TestMain`: it clears the caller's variables and sets
+- `app`, `command`, `harness` and `runtime` call `testenv.Main` from `TestMain`: it clears the caller's variables and sets
   a temporary home. Change the home with `testenv.SetHome`, which also covers Windows.
 - Tests do not assign package-level variables; inject the dependency instead (`isolation_test.go`).
 - Golden files in `internal/command/testdata` hold help, completion and usage errors. After an intended change,
   run `go test ./internal/command -run Golden -update`.
+  `internal/runtime/testdata` holds tab frames and popups: `go test ./internal/runtime -run Render -update`.
 - Process-level behaviour (configure, launch, exit codes) is covered by
   [scripts/testconfigure.py](../scripts/testconfigure.py).
 
