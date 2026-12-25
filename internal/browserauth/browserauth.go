@@ -95,16 +95,10 @@ func (c *Client) SignIn(ctx context.Context, noBrowser bool) (TokenResponse, err
 		return response, errors.New("browser SSO is not enabled on this gateway")
 	}
 
-	verifier, err := randomValue(32)
+	verifier, state, challenge, err := loginValues()
 	if err != nil {
-		return response, fmt.Errorf("create PKCE verifier: %w", err)
+		return response, err
 	}
-	state, err := randomValue(32)
-	if err != nil {
-		return response, fmt.Errorf("create login state: %w", err)
-	}
-	challengeBytes := sha256.Sum256([]byte(verifier))
-	challenge := base64.RawURLEncoding.EncodeToString(challengeBytes[:])
 
 	listener, err := c.listenForCallback(ctx)
 	if err != nil {
@@ -112,15 +106,54 @@ func (c *Client) SignIn(ctx context.Context, noBrowser bool) (TokenResponse, err
 	}
 	defer func() { _ = listener.Close() }()
 	redirectURI := "http://" + listener.Addr().String() + callbackPath
+	resultChannel := make(chan callbackResult, 1)
+	exchange := c.codeExchanger(ctx, verifier, redirectURI)
+	server := callbackServer(state, resultChannel, exchange)
+	go func() {
+		_ = server.Serve(listener)
+	}()
+	signInDone := make(chan struct{})
+	defer close(signInDone)
+	if c.PastedCallback != nil {
+		go c.readPastedCallbacks(signInDone, state, resultChannel, exchange)
+	}
+	defer c.shutdownCallbackServer(server)
+
+	authorizeURL, err := c.authorizationURL(redirectURI, state, challenge)
+	if err != nil {
+		return response, err
+	}
+	c.presentAuthorization(authorizeURL, noBrowser)
+	return c.awaitCallback(ctx, resultChannel)
+}
+
+// loginValues returns a new PKCE verifier, login state and the verifier's S256
+// challenge.
+func loginValues() (verifier, state, challenge string, err error) {
+	verifier, err = randomValue(32)
+	if err != nil {
+		return "", "", "", fmt.Errorf("create PKCE verifier: %w", err)
+	}
+	state, err = randomValue(32)
+	if err != nil {
+		return "", "", "", fmt.Errorf("create login state: %w", err)
+	}
+	challengeBytes := sha256.Sum256([]byte(verifier))
+	challenge = base64.RawURLEncoding.EncodeToString(challengeBytes[:])
+	return verifier, state, challenge, nil
+}
+
+// codeExchanger returns the function that trades this sign-in's one-time code
+// for a session.
+func (c *Client) codeExchanger(ctx context.Context, verifier, redirectURI string) func(string) (TokenResponse, error) {
 	deviceName := strings.TrimSpace(c.DeviceName)
 	if deviceName == "" {
 		deviceName = "Bifrost CLI"
 	}
-	resultChannel := make(chan callbackResult, 1)
 	// The loopback listener and a pasted callback race for the same one-time
 	// code; only the first claimant exchanges it and reports the outcome.
 	var claimed atomic.Bool
-	exchange := func(code string) (TokenResponse, error) {
+	return func(code string) (TokenResponse, error) {
 		if !claimed.CompareAndSwap(false, true) {
 			return TokenResponse{}, errCallbackAlreadyClaimed
 		}
@@ -143,46 +176,43 @@ func (c *Client) SignIn(ctx context.Context, noBrowser bool) (TokenResponse, err
 		}
 		return exchanged, nil
 	}
-	server := callbackServer(state, resultChannel, exchange)
-	go func() {
-		_ = server.Serve(listener)
-	}()
-	signInDone := make(chan struct{})
-	defer close(signInDone)
-	if c.PastedCallback != nil {
-		go c.readPastedCallbacks(signInDone, state, resultChannel, exchange)
-	}
-	defer func() {
-		shutdownTimeout := c.shutdownTimeout
-		if shutdownTimeout <= 0 {
-			shutdownTimeout = defaultShutdownTimeout
-		}
-		shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), shutdownTimeout)
-		defer cancelShutdown()
-		if shutdownErr := server.Shutdown(shutdownCtx); shutdownErr != nil {
-			_ = server.Close()
-		}
-	}()
+}
 
-	authorizeURL, err := c.authorizationURL(redirectURI, state, challenge)
-	if err != nil {
-		return response, err
+// shutdownCallbackServer lets the callback response finish, and closes the
+// server if that takes too long.
+func (c *Client) shutdownCallbackServer(server *http.Server) {
+	shutdownTimeout := c.shutdownTimeout
+	if shutdownTimeout <= 0 {
+		shutdownTimeout = defaultShutdownTimeout
 	}
+	shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancelShutdown()
+	if shutdownErr := server.Shutdown(shutdownCtx); shutdownErr != nil {
+		_ = server.Close()
+	}
+}
+
+// presentAuthorization reports the sign-in URL and, unless noBrowser, opens it.
+func (c *Client) presentAuthorization(authorizeURL string, noBrowser bool) {
 	if c.Authorization != nil {
 		c.Authorization(authorizeURL)
 	}
-	if !noBrowser {
-		opener := c.OpenBrowser
-		if opener == nil {
-			opener = openBrowser
-		}
-		if err := opener(authorizeURL); err != nil {
-			if c.Warning != nil {
-				c.Warning(fmt.Errorf("could not open the browser automatically: %w", err))
-			}
+	if noBrowser {
+		return
+	}
+	opener := c.OpenBrowser
+	if opener == nil {
+		opener = openBrowser
+	}
+	if err := opener(authorizeURL); err != nil {
+		if c.Warning != nil {
+			c.Warning(fmt.Errorf("could not open the browser automatically: %w", err))
 		}
 	}
+}
 
+// awaitCallback waits for the outcome of the sign-in.
+func (c *Client) awaitCallback(ctx context.Context, results <-chan callbackResult) (TokenResponse, error) {
 	wait := c.CallbackWait
 	if wait <= 0 {
 		wait = defaultLoginWait
@@ -192,13 +222,13 @@ func (c *Client) SignIn(ctx context.Context, noBrowser bool) (TokenResponse, err
 	var callback callbackResult
 	select {
 	case <-ctx.Done():
-		return response, ctx.Err()
+		return TokenResponse{}, ctx.Err()
 	case <-timer.C:
-		return response, errors.New("timed out waiting for browser sign-in")
-	case callback = <-resultChannel:
+		return TokenResponse{}, errors.New("timed out waiting for browser sign-in")
+	case callback = <-results:
 	}
 	if callback.err != nil {
-		return response, callback.err
+		return TokenResponse{}, callback.err
 	}
 	return callback.response, nil
 }
