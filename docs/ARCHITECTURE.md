@@ -146,6 +146,8 @@ update      -> config
 - `auto_install_harness` and `auto_attach_mcp` are unused; MCP attach always runs in the launcher, never on direct launch.
 - The launch banner says "Enterprise SSO" whenever a token exists, even if the harness uses the virtual key.
 - Catalog tests and generation need the downloaded spec, pinned to an upstream commit in `scripts/fetch-openapi.sh`.
+- Tab mode does not survive some malformed escape sequences from a harness, and loses a character split across two reads.
+  Four of the seven fuzz targets find such inputs, so the weekly fuzz run fails until they are fixed.
 
 ## Checks
 
@@ -153,4 +155,6 @@ update      -> config
 `scripts/check-full.sh` (adds race tests, build, `scripts/testconfigure.py`, secret check, and lint, dead code,
 vulnerability and licence checks for three OSes). CI (`.github/workflows/ci.yml`) runs them
 ([ADR-0002](documents/architecture/adr/0002-enforce-quality-gates-in-ci.md)).
+Weekly, `fuzz.yml` fuzzes the terminal stream, endpoint and redirect code, and `upstream-drift.yml`
+compares the operation catalog with upstream `dev`.
 `scripts/auditmanagement.py` compares server routes with the catalog; it needs gateway and Enterprise source checkouts.
