@@ -35,7 +35,8 @@ main() {
   fi
 
   tmp=$(mktemp -d)
-  trap 'rm -rf "$tmp"' EXIT
+  stage=
+  trap 'rm -rf "$tmp" "$stage"' EXIT
   download "$url/$asset" "$tmp/$asset"
   download "$url/checksums.txt" "$tmp/checksums.txt"
 
@@ -51,8 +52,11 @@ main() {
   dir=$HOME/.bifrost/bin
   # Bifrost keeps its configuration in ~/.bifrost, private to the user.
   (umask 077 && mkdir -p "$dir")
-  chmod 755 "$tmp/$asset"
-  mv -f "$tmp/$asset" "$dir/bifrost"
+  # Copy next to the target first: a rename there replaces the old binary in one step.
+  stage=$(mktemp "$dir/.bifrost-stage.XXXXXX")
+  cp "$tmp/$asset" "$stage"
+  chmod 755 "$stage"
+  mv -f "$stage" "$dir/bifrost"
 
   echo "Installed $dir/bifrost"
   case :$PATH: in

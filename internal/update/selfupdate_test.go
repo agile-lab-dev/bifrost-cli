@@ -211,8 +211,8 @@ func TestSelfUpdateReplacesManagedBinary(t *testing.T) {
 	})
 
 	var out bytes.Buffer
-	if err := selfUpdate(&out, base, "v1.0.0"); err != nil {
-		t.Fatalf("selfUpdate() error = %v\n%s", err, out.String())
+	if installed, err := selfUpdate(&out, base, "v1.0.0"); !installed || err != nil {
+		t.Fatalf("selfUpdate() = %t, %v\n%s", installed, err, out.String())
 	}
 
 	if got, err := os.ReadFile(target); err != nil || string(got) != "new-binary" {
@@ -266,8 +266,8 @@ func TestSelfUpdateKeepsCurrentVersion(t *testing.T) {
 	base := releaseServer(t, "v1.0.0", nil)
 
 	var out bytes.Buffer
-	if err := selfUpdate(&out, base, "v1.0.0"); err != nil {
-		t.Fatalf("selfUpdate() error = %v", err)
+	if installed, err := selfUpdate(&out, base, "v1.0.0"); installed || err != nil {
+		t.Fatalf("selfUpdate() = %t, %v, want nothing installed", installed, err)
 	}
 	want := "Checking latest bifrost version...\nAlready up to date (v1.0.0).\n"
 	if out.String() != want {
@@ -307,7 +307,7 @@ func TestSelfUpdateFailuresLeaveTheBinary(t *testing.T) {
 			target, tmp := selfUpdateDirs(t)
 			installBinary(t, target)
 
-			err := selfUpdate(io.Discard, releaseServer(t, test.latest, test.files), "v1.0.0")
+			_, err := selfUpdate(io.Discard, releaseServer(t, test.latest, test.files), "v1.0.0")
 			if err == nil || err.Error() != test.want {
 				t.Fatalf("selfUpdate() error = %v, want %q", err, test.want)
 			}
@@ -332,7 +332,7 @@ func TestSelfUpdateNeedsAnInstalledBinary(t *testing.T) {
 		checksumsPath: checksums(sha256Hex("new-binary")),
 	})
 
-	err := selfUpdate(io.Discard, base, "v1.0.0")
+	_, err := selfUpdate(io.Discard, base, "v1.0.0")
 	if err == nil || !strings.HasPrefix(err.Error(), "stat target binary: ") {
 		t.Fatalf("selfUpdate() error = %v, want a stat failure", err)
 	}

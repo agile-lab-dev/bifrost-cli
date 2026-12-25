@@ -23,7 +23,7 @@ func TestNonReleaseBuildsSendNoRequest(t *testing.T) {
 		if result := doCheck(server.URL, version, statePath); result != nil {
 			t.Errorf("doCheck(%q) = %+v, want nil", version, result)
 		}
-		err := selfUpdate(io.Discard, server.URL, version)
+		_, err := selfUpdate(io.Discard, server.URL, version)
 		if err == nil || !strings.Contains(err.Error(), "not a release build") {
 			t.Errorf("selfUpdate(%q) error = %v, want not a release build", version, err)
 		}

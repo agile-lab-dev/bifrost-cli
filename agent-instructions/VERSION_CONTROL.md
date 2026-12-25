@@ -24,4 +24,4 @@ git push origin v1.0.0
 ```
 
 [release.yml](../.github/workflows/release.yml) runs the gates, publishes the GitHub Release with
-generated notes and installs it on Linux, macOS and Windows. If an install job fails, delete the release.
+generated notes and installs it on Linux, macOS and Windows. A patch for an older line does not become latest. If an install job fails, delete the release.

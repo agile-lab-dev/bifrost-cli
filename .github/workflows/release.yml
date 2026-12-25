@@ -27,6 +27,11 @@ jobs:
       # self-update only accepts these tags; GoReleaser also takes others, such as v1.0.0+1.
       - name: Check the tag format
         run: '[[ $GITHUB_REF_NAME =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]'
+      # A patch for an older line must not become "latest": installs and updates read it.
+      - name: Mark only the highest version as latest
+        run: |
+          highest=$(git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
+          echo "MAKE_LATEST=$([[ $GITHUB_REF_NAME == "$highest" ]] && echo true || echo false)" >>"$GITHUB_ENV"
       - run: go run github.com/goreleaser/goreleaser/v2@v2.20.7 release --clean
         env:
           GOWORK: "off"

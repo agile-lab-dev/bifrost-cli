@@ -15,25 +15,25 @@ import (
 )
 
 // RunSelfUpdate downloads and replaces the current binary with the latest version,
-// reporting progress to out.
-func RunSelfUpdate(out io.Writer, currentVersion string) error {
+// reporting progress to out. It reports whether it installed a new binary.
+func RunSelfUpdate(out io.Writer, currentVersion string) (bool, error) {
 	return selfUpdate(out, releasesURL, currentVersion)
 }
 
 // selfUpdate is RunSelfUpdate against the releases page at base.
-func selfUpdate(out io.Writer, base, currentVersion string) error {
+func selfUpdate(out io.Writer, base, currentVersion string) (bool, error) {
 	if !isReleaseBuild(currentVersion) {
-		return fmt.Errorf("not a release build (version %q): install a release to update", currentVersion)
+		return false, fmt.Errorf("not a release build (version %q): install a release to update", currentVersion)
 	}
 	fmt.Fprintln(out, "Checking latest bifrost version...")
 	latest, err := fetchLatestVersion(base)
 	if err != nil {
-		return fmt.Errorf("check latest version: %w", err)
+		return false, fmt.Errorf("check latest version: %w", err)
 	}
 
 	if !isNewer(latest, currentVersion) {
 		fmt.Fprintf(out, "Already up to date (%s).\n", currentVersion)
-		return nil
+		return false, nil
 	}
 
 	fmt.Fprintf(out, "Updating bifrost from %s to %s...\n", currentVersion, latest)
@@ -49,7 +49,7 @@ func selfUpdate(out io.Writer, base, currentVersion string) error {
 	fmt.Fprintf(out, "Resolved update artifact: %s/%s\n", runtime.GOOS, runtime.GOARCH)
 	targetPath, err := resolveManagedBinaryTarget(binaryName)
 	if err != nil {
-		return fmt.Errorf("resolve managed binary path: %w", err)
+		return false, fmt.Errorf("resolve managed binary path: %w", err)
 	}
 	fmt.Fprintf(out, "Managed binary target: %s\n", targetPath)
 
@@ -57,7 +57,7 @@ func selfUpdate(out io.Writer, base, currentVersion string) error {
 	// the managed install location.
 	tmpFile, err := os.CreateTemp("", ".bifrost-update-*")
 	if err != nil {
-		return fmt.Errorf("create temp file: %w", err)
+		return false, fmt.Errorf("create temp file: %w", err)
 	}
 	tmpPath := tmpFile.Name()
 	defer func() { _ = os.Remove(tmpPath) }()
@@ -65,26 +65,26 @@ func selfUpdate(out io.Writer, base, currentVersion string) error {
 
 	actualHash, err := downloadBinary(out, downloadURL, tmpFile)
 	if err != nil {
-		return err
+		return false, err
 	}
 
 	// Verify checksum (mandatory — refuse to install unverified binaries)
 	fmt.Fprintf(out, "Fetching checksum from %s\n", checksumURL)
 	expectedHash, err := fetchChecksum(checksumURL, asset)
 	if err != nil {
-		return fmt.Errorf("checksum verification failed: %w", err)
+		return false, fmt.Errorf("checksum verification failed: %w", err)
 	}
 	if actualHash != expectedHash {
-		return fmt.Errorf("checksum mismatch: expected %s, got %s", expectedHash, actualHash)
+		return false, fmt.Errorf("checksum mismatch: expected %s, got %s", expectedHash, actualHash)
 	}
 	fmt.Fprintln(out, "Checksum verified.")
 
 	if err := replaceBinary(out, tmpPath, targetPath); err != nil {
-		return err
+		return false, err
 	}
 
 	fmt.Fprintf(out, "Updated bifrost from %s to %s. Please restart.\n", currentVersion, latest)
-	return nil
+	return true, nil
 }
 
 // downloadBinary downloads url into file, which it closes, and returns the

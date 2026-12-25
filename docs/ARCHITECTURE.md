@@ -145,7 +145,7 @@ A `v*` tag runs `.github/workflows/release.yml`: every CI gate, then GoReleaser 
 install of the published release on Linux, macOS and Windows. The tag is the only version source.
 Assets: `bifrost_<os>_<arch>[.exe]`, `checksums.txt`, `install.sh`, `install.ps1`, `LICENSE`.
 `internal/update` and the install scripts request these names; the latest tag is read from the
-`releases/latest` redirect, which skips pre-releases.
+`releases/latest` redirect, which skips pre-releases. Only the highest version is marked latest.
 
 ## Limitations observed
 

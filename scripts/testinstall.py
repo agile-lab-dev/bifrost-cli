@@ -48,7 +48,7 @@ class InstallTest(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         root = Path(temp.name)
-        self.home, self.site = root / "home", root / "site"
+        self.home, self.site = root / "O'Brien", root / "site"
         self.home.mkdir()
         for name in PROFILES:
             (self.home / name).write_text("# untouched\n")
@@ -102,6 +102,30 @@ class InstallTest(unittest.TestCase):
         self.target.parent.mkdir(parents=True)
         self.target.write_bytes(b"old-binary")
         self.assert_installed(self.install())
+
+    @unittest.skipUnless(WINDOWS, "install.ps1 only")
+    def test_replaces_running_binary(self):
+        self.target.parent.mkdir(parents=True)
+        shutil.copy(Path(os.environ["SystemRoot"]) / "System32" / "PING.EXE", self.target)
+        running = subprocess.Popen([str(self.target), "-n", "120", "127.0.0.1"], stdout=subprocess.DEVNULL)
+        try:
+            result = self.install()
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn(TAG, run(str(self.target), "version", check=True).stdout)
+        finally:
+            running.kill()
+            running.wait()
+        # The next install removes the binary that was in use.
+        self.assert_installed(self.install())
+
+    @unittest.skipUnless(WINDOWS, "install.ps1 only")
+    def test_prints_a_valid_path_command(self):
+        result = self.install()
+        line = next(line for line in result.stdout.splitlines() if "Set-ItemProperty" in line)
+        # Parsed only: running it would change the real user PATH.
+        check = run("powershell", "-NoProfile", "-Command", "$null = [scriptblock]::Create($env:LINE)",
+                    env=dict(os.environ, LINE=line))
+        self.assertEqual(check.returncode, 0, check.stderr)
 
     def assert_refused(self, message, **env):
         result = self.install(**env)

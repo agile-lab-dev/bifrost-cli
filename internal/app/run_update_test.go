@@ -62,16 +62,47 @@ func TestRunDeclinedUpdateOpensChooser(t *testing.T) {
 }
 
 func TestRunSkipsPromptWithoutUpdate(t *testing.T) {
-	for name, result := range map[string]*update.CheckResult{
-		"not checked": nil,
-		"up to date":  {LatestVersion: "v1.0.0", CheckedAt: 1234},
-	} {
+	t.Run("not checked", func(t *testing.T) {
+		f := newRunFixture(t, Options{})
+		f.run()
+		f.wantCalls(checked, "chooser")
+		f.nothingPersisted()
+	})
+	t.Run("up to date", func(t *testing.T) {
+		f := newRunFixture(t, Options{})
+		f.updateResult = &update.CheckResult{LatestVersion: "v1.0.0", CheckedAt: 1234}
+		f.run()
+		f.wantCalls(checked, "chooser")
+		if state := f.state(); state.LastKnownVersion != "v1.0.0" || state.LastVersionCheck != 1234 {
+			t.Errorf("state = %+v", state)
+		}
+	})
+}
+
+// A cached version can be newer than the latest release, such as a deleted one.
+func TestRunUpdateWithNothingToInstallOpensChooser(t *testing.T) {
+	for name, fromChooser := range map[string]bool{"at startup": false, "from chooser": true} {
 		t.Run(name, func(t *testing.T) {
 			f := newRunFixture(t, Options{})
-			f.updateResult = result
+			want := []string{checked, "confirmUpdate v2.0.0", "selfUpdate v1.0.0", "chooser"}
+			if fromChooser {
+				f.choosers = []chooserStep{pick(tui.ChooserResult{UpdateRequested: true})}
+				want = []string{checked, "chooser", "selfUpdate v1.0.0", "chooser"}
+			} else {
+				f.updateResult = available()
+				f.answerUpdate(true, nil)
+			}
+			f.app.selfUpdate = func(_ io.Writer, version string) (bool, error) {
+				f.call("selfUpdate %s", version)
+				return false, nil
+			}
+
 			f.run()
-			f.wantCalls(checked, "chooser")
-			f.nothingPersisted()
+
+			f.wantCalls(want...)
+			if state := f.state(); state.LastKnownVersion != "" || state.LastVersionCheck != 0 {
+				t.Errorf("state = %+v, want the cached version dropped", state)
+			}
 		})
 	}
 }
@@ -114,7 +145,7 @@ func TestRunReturnsUpdateErrors(t *testing.T) {
 				f.answerUpdate(true, nil)
 				want = append(want, "confirmUpdate v2.0.0")
 			}
-			f.app.selfUpdate = func(io.Writer, string) error { return broken }
+			f.app.selfUpdate = func(io.Writer, string) (bool, error) { return false, broken }
 			err := f.app.Run(context.Background())
 			if !errors.Is(err, broken) || err.Error() != "update failed: boom" {
 				t.Fatalf("Run() = %v", err)

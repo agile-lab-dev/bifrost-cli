@@ -14,3 +14,4 @@
 [feat]: install on macOS, Linux and Windows from GitHub Releases with `install.sh` or `install.ps1`
 [fix]: self-update reads GitHub Releases of agile-lab-dev/bifrost-cli instead of the upstream download host; reinstall builds made before this change
 [fix]: `bifrost update` on a build that is not a release fails instead of reporting that it is up to date
+[fix]: the update check is cached when bifrost is up to date, and accepting an update that no longer exists opens bifrost instead of prompting again

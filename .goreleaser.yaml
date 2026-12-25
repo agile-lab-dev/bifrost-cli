@@ -23,6 +23,7 @@ changelog:
 
 release:
   prerelease: auto # a tag such as v1.0.0-rc.1 is never "latest"
+  make_latest: '{{ envOrDefault "MAKE_LATEST" "true" }}' # release.yml sets it
   extra_files:
     - glob: scripts/install.sh
     - glob: scripts/install.ps1

@@ -6,6 +6,7 @@
     $ErrorActionPreference = 'Stop'
     $ProgressPreference = 'SilentlyContinue' # the progress bar slows Windows PowerShell downloads
     $tmp = $null
+    $stage = $null
 
     function Get-ReleaseFile($url, $path) {
         try { Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $path }
@@ -38,12 +39,26 @@
 
         $dir = Join-Path $env:USERPROFILE '.bifrost\bin'
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
-        Move-Item -Force "$tmp\$asset" (Join-Path $dir 'bifrost.exe')
+        $target = Join-Path $dir 'bifrost.exe'
+        $stage = Join-Path $dir '.bifrost-stage.exe'
+        Move-Item -Force "$tmp\$asset" $stage
+        # A running bifrost.exe cannot be overwritten, but it can be renamed.
+        Remove-Item (Join-Path $dir '.bifrost-old-*.exe') -Force -ErrorAction SilentlyContinue
+        $old = Join-Path $dir ".bifrost-old-$([IO.Path]::GetRandomFileName()).exe"
+        if (Test-Path $target) { Move-Item $target $old }
+        try { Move-Item $stage $target }
+        catch {
+            if (Test-Path $old) { Move-Item $old $target }
+            throw
+        }
+        Remove-Item $old -Force -ErrorAction SilentlyContinue # in use: the next install removes it
 
         Write-Host "Installed $dir\bifrost.exe"
         if (($env:Path -split ';') -notcontains $dir) {
             Write-Host 'Add it to your user PATH with this command, then open a new terminal:'
-            Write-Host "  [Environment]::SetEnvironmentVariable('Path', '$dir;' + [Environment]::GetEnvironmentVariable('Path', 'User'), 'User')"
+            # Keeps %VAR% entries unexpanded. Removing an unset variable tells Windows that the environment changed.
+            $quoted = $dir.Replace("'", "''")
+            Write-Host "  Set-ItemProperty HKCU:\Environment Path ('$quoted;' + (Get-Item HKCU:\Environment).GetValue('Path', '', 'DoNotExpandEnvironmentNames')) -Type ExpandString; [Environment]::SetEnvironmentVariable('BIFROST_REFRESH', `$null, 'User')"
         }
     }
     catch {
@@ -53,6 +68,7 @@
         exit 1
     }
     finally {
+        if ($stage -and (Test-Path $stage)) { Remove-Item -Force $stage }
         if ($tmp -and (Test-Path $tmp)) { Remove-Item -Recurse -Force $tmp }
     }
 }
