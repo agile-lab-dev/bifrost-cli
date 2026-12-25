@@ -1,0 +1,23 @@
+version: "2"
+linters:
+  default: none
+  enable: [bodyclose, errcheck, errorlint, forbidigo, godox, gosec, govet, ineffassign, noctx, nolintlint, revive, staticcheck, unused]
+  settings:
+    errcheck:
+      exclude-functions: [fmt.Fprint, fmt.Fprintf, fmt.Fprintln]
+    funlen: {lines: 100, statements: 60}
+    gocyclo: {min-complexity: 30}
+    gosec:
+      excludes: [G104, G204, G304, G703] # G104 repeats errcheck; the rest are what a launcher does
+    nolintlint: {require-explanation: true, require-specific: true}
+  exclusions:
+    generated: strict
+    rules:
+      - path: _test\.go
+        linters: [funlen, gocyclo, gosec, noctx]
+formatters:
+  enable: [gofumpt]
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+  uniq-by-line: false
