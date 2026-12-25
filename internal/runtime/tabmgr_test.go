@@ -934,6 +934,42 @@ func TestHandleTabBarMouseEventResumesCommandMode(t *testing.T) {
 	}
 }
 
+// The cursor is captured where the child shows it, and after any chunk that leaves it visible.
+func TestReadPTYSavesCursorPosition(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		name    string
+		visible bool
+		output  string
+		x, y    int32
+	}{
+		{"at the show sequence", false, "\x1b[3;5H\x1b[?25h\x1b[9;9H\x1b[?25l", 4, 2},
+		{"after a visible chunk", true, "\x1b[6;7H", 6, 5},
+	} {
+		source, writer, err := os.Pipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = source.Close() }()
+		if _, err := writer.WriteString(test.output); err != nil {
+			t.Fatal(err)
+		}
+		if err := writer.Close(); err != nil {
+			t.Fatal(err)
+		}
+		tab := &Tab{ptmx: source, vt: vt10x.New(vt10x.WithSize(20, 12))}
+		tab.cursorVisible.Store(test.visible)
+
+		(&TabManager{}).readPTY(tab)
+
+		x, y := tab.cursorSavedX.Load(), tab.cursorSavedY.Load()
+		if !tab.cursorSavedValid.Load() || x != test.x || y != test.y {
+			t.Fatalf("%s: saved cursor = (%d, %d, %t), want (%d, %d, true)", test.name, x, y, tab.cursorSavedValid.Load(), test.x, test.y)
+		}
+	}
+}
+
 func TestResolveRenderCursorAppDrawnCursorTabsHideHostCursorEvenWithSavedPosition(t *testing.T) {
 	t.Parallel()
 
