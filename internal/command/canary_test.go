@@ -3,7 +3,6 @@ package command
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"io/fs"
@@ -240,19 +239,13 @@ func runCanaryRow(t *testing.T, label, gateway string, store memorySecretStore, 
 	root := t.TempDir()
 	home, tmp := filepath.Join(root, "home"), filepath.Join(root, "tmp")
 	statePath := filepath.Join(home, ".bifrost", "state.json")
-	state, err := json.Marshal(config.State{
+	if err := config.SaveState(statePath, &config.State{
 		Profiles:      []config.Profile{{ID: "canary", Name: "canary", BaseURL: gateway}},
 		LastProfileID: "canary",
-	})
-	if err != nil {
+	}); err != nil {
 		t.Fatal(err)
 	}
-	for _, dir := range []string{filepath.Dir(statePath), tmp} {
-		if err := os.MkdirAll(dir, 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := os.WriteFile(statePath, state, 0o600); err != nil {
+	if err := os.MkdirAll(tmp, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	testenv.SetHome(t, home)
@@ -287,6 +280,7 @@ func runCanaryRow(t *testing.T, label, gateway string, store memorySecretStore, 
 	}
 
 	var configured []string
+	var err error
 	if agent, ok := strings.CutPrefix(row.command, "configure "); ok {
 		agent, _, _ = strings.Cut(agent, " ")
 		if configured, err = nativeConfigPaths(agent); err != nil {
