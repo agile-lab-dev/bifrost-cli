@@ -5,9 +5,9 @@ cd "$(dirname "$0")/.."
 export GOWORK=off
 
 if [[ "${1:-}" == "--fix" ]]; then
-  gofmt -w main.go internal
+  gofmt -w *.go internal
 fi
-unformatted=$(gofmt -l main.go internal)
+unformatted=$(gofmt -l *.go internal)
 if [[ -n "$unformatted" ]]; then
   printf 'gofmt needed:\n%s\n' "$unformatted" >&2
   exit 1
