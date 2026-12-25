@@ -12,7 +12,7 @@ const service = "bifrost-cli"
 
 // AgentAccessTokenPrefix identifies refreshable Bifrost Enterprise agent
 // access tokens without exposing or decoding their opaque contents.
-const AgentAccessTokenPrefix = "ck-bf-agent-"
+const AgentAccessTokenPrefix = "ck-bf-agent-" //nolint:gosec // G101: a public prefix, not a credential
 
 // Kind identifies a secret independently from the gateway profile metadata.
 type Kind string

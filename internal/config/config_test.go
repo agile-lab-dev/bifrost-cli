@@ -1,6 +1,11 @@
 package config
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"runtime"
+	"testing"
+)
 
 func TestResolveProfileMatchesIDAndName(t *testing.T) {
 	state := &State{Profiles: []Profile{{ID: "engineering", Name: "Engineering"}}}
@@ -32,5 +37,29 @@ func TestDeleteProfileRemovesSelectionAndAdvancesCurrent(t *testing.T) {
 	}
 	if state.DeleteProfile("missing") {
 		t.Fatal("DeleteProfile(missing) = true")
+	}
+}
+
+func TestSaveCreatesOwnerOnlyDirectories(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has no permission bits")
+	}
+	for name, save := range map[string]func(path string) error{
+		"state":  func(path string) error { return SaveState(path, &State{}) },
+		"config": func(path string) error { return SaveConfig(path, &FileConfig{}) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := filepath.Join(t.TempDir(), ".bifrost")
+			if err := save(filepath.Join(dir, name+".json")); err != nil {
+				t.Fatal(err)
+			}
+			info, err := os.Stat(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if info.Mode().Perm() != 0o700 {
+				t.Fatalf("directory mode = %o, want 700", info.Mode().Perm())
+			}
+		})
 	}
 }

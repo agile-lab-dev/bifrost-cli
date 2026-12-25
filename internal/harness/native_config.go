@@ -90,7 +90,7 @@ func claudeWriteNativeConfig(baseURL, apiKey, model string) error {
 		return fmt.Errorf("marshal claude settings: %w", err)
 	}
 
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o755); err != nil { //nolint:gosec // G301: ~/.claude belongs to Claude Code, not to Bifrost
 		return fmt.Errorf("create claude config dir: %w", err)
 	}
 	return config.WriteAtomic(settingsPath, b, 0o600)

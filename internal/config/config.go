@@ -151,7 +151,7 @@ func WriteAtomic(path string, data []byte, perm os.FileMode) error {
 // SaveState writes the state to disk, creating parent directories as needed.
 func SaveState(path string, s *State) error {
 	d := filepath.Dir(path)
-	if err := os.MkdirAll(d, 0o755); err != nil {
+	if err := os.MkdirAll(d, 0o700); err != nil {
 		return fmt.Errorf("create state dir: %w", err)
 	}
 
@@ -169,7 +169,7 @@ func SaveState(path string, s *State) error {
 // directories as needed. File permissions are set to 0o600.
 func SaveConfig(path string, c *FileConfig) error {
 	d := filepath.Dir(path)
-	if err := os.MkdirAll(d, 0o755); err != nil {
+	if err := os.MkdirAll(d, 0o700); err != nil {
 		return fmt.Errorf("create config dir: %w", err)
 	}
 

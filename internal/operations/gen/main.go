@@ -105,7 +105,7 @@ func main() {
 	if err != nil {
 		fatalf("render catalog: %v", err)
 	}
-	if err := os.WriteFile(*outputPath, generated, 0o644); err != nil {
+	if err := os.WriteFile(*outputPath, generated, 0o644); err != nil { //nolint:gosec // G306: generated source, not a secret
 		fatalf("write catalog: %v", err)
 	}
 }

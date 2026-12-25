@@ -54,7 +54,7 @@ type Harness struct {
 }
 
 var all = map[string]Harness{
-	"claude": {
+	"claude": { //nolint:gosec // G101: names of environment variables, not credentials
 		ID:               "claude",
 		Label:            "Claude Code",
 		Binary:           "claude",
@@ -84,7 +84,7 @@ var all = map[string]Harness{
 		WriteNativeConfig: claudeWriteNativeConfig,
 		NativeConfigPath:  "~/.claude/settings.json",
 	},
-	"codex": {
+	"codex": { //nolint:gosec // G101: names of environment variables, not credentials
 		ID:         "codex",
 		Label:      "Codex CLI",
 		Binary:     "codex",
@@ -107,7 +107,7 @@ var all = map[string]Harness{
 		WriteNativeConfig: codexWriteNativeConfig,
 		NativeConfigPath:  "~/.codex/config.toml",
 	},
-	"gemini": {
+	"gemini": { //nolint:gosec // G101: names of environment variables, not credentials
 		ID:         "gemini",
 		Label:      "Gemini CLI",
 		Binary:     "gemini",
@@ -128,7 +128,7 @@ var all = map[string]Harness{
 			return []string{"--model", model}
 		},
 	},
-	"opencode": {
+	"opencode": { //nolint:gosec // G101: names of environment variables, not credentials
 		ID:         "opencode",
 		Label:      "Opencode",
 		Binary:     "opencode",
@@ -145,7 +145,7 @@ var all = map[string]Harness{
 		WriteNativeConfig: opencodeWriteNativeConfig,
 		NativeConfigPath:  "~/.config/opencode/opencode.json",
 	},
-	"pi": {
+	"pi": { //nolint:gosec // G101: names of environment variables, not credentials
 		ID: "pi", Label: "Pi", Binary: "pi", InstallPkg: "@earendil-works/pi-coding-agent",
 		VersionArgs: []string{"--version"}, BasePath: "/openai", BaseURLEnv: "OPENAI_BASE_URL", APIKeyEnv: "OPENAI_API_KEY", AgentTokenEnv: "OPENAI_API_KEY",
 		RunArgsForMod: func(model string) []string {
@@ -156,7 +156,7 @@ var all = map[string]Harness{
 		},
 		PreLaunch: piPreLaunch, WriteNativeConfig: piWriteNativeConfig, NativeConfigPath: "~/.pi/agent/{models,settings,auth}.json",
 	},
-	"antigravity": {
+	"antigravity": { //nolint:gosec // G101: names of environment variables, not credentials
 		ID: "antigravity", Label: "Antigravity CLI", Binary: "agy", InstallURL: "https://antigravity.google/docs/cli/install/", VersionArgs: []string{"--version"},
 		BasePath: "/genai", BaseURLEnv: "GOOGLE_GEMINI_BASE_URL", APIKeyEnv: "GEMINI_API_KEY",
 		RunArgsForMod: antigravityRunArgs,

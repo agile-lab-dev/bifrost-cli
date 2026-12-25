@@ -373,7 +373,7 @@ func normalizeHarnessAliasArgs(args []string) []string {
 					return prefix
 				}
 				index++
-				prefix = append(prefix, args[index])
+				prefix = append(prefix, args[index]) //nolint:gosec // G602: false positive, index+1 < len(args) was checked
 			}
 		default:
 			return append(append(prefix, "--"), args[index:]...)

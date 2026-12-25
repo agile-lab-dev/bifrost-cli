@@ -4,6 +4,7 @@ package runtime
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"hash/fnv"
@@ -437,8 +438,8 @@ func (tm *TabManager) readPTY(tab *Tab) {
 					tab.vt.Lock()
 					cursor := tab.vt.Cursor()
 					tab.vt.Unlock()
-					tab.cursorSavedX.Store(int32(cursor.X))
-					tab.cursorSavedY.Store(int32(cursor.Y))
+					tab.cursorSavedX.Store(int32(cursor.X)) //nolint:gosec // G115: bounded by the terminal size
+					tab.cursorSavedY.Store(int32(cursor.Y)) //nolint:gosec // G115: bounded by the terminal size
 					tab.cursorSavedValid.Store(true)
 					tm.traceClaudeCursorf(tab, "cursor_saved_from_show vt_cursor=(%d,%d)", cursor.X, cursor.Y)
 
@@ -455,8 +456,8 @@ func (tm *TabManager) readPTY(tab *Tab) {
 					cursor := tab.vt.Cursor()
 					vtVisible := tab.vt.CursorVisible()
 					tab.vt.Unlock()
-					tab.cursorSavedX.Store(int32(cursor.X))
-					tab.cursorSavedY.Store(int32(cursor.Y))
+					tab.cursorSavedX.Store(int32(cursor.X)) //nolint:gosec // G115: bounded by the terminal size
+					tab.cursorSavedY.Store(int32(cursor.Y)) //nolint:gosec // G115: bounded by the terminal size
 					tab.cursorSavedValid.Store(true)
 					tm.traceClaudeCursorf(tab, "cursor_saved_visible_chunk vt_cursor=(%d,%d) vt_visible=%t raw_visible=%t",
 						cursor.X, cursor.Y, vtVisible, tab.cursorVisible.Load())
@@ -687,7 +688,7 @@ func nextInputToken(buf []byte) ([]byte, int, bool, bool) {
 		return buf[:1], 1, false, true
 	}
 
-	if len(buf) == 1 {
+	if len(buf) < 2 {
 		return buf[:1], 1, false, true
 	}
 
@@ -807,7 +808,7 @@ func isPrefixSequence(seq []byte) bool {
 	}
 
 	final := seq[len(seq)-1]
-	body := string(seq[2 : len(seq)-1])
+	body := string(seq[2 : len(seq)-1]) //nolint:gosec // G602: false positive, len(seq) >= 4 was checked
 
 	switch final {
 	case 'u':
@@ -2610,17 +2611,15 @@ func hashVTScreen(vt vt10x.Terminal) uint64 {
 	cursorVisible := vt.CursorVisible()
 
 	var buf [8]byte
-	writeUint64 := func(v uint64) {
-		for i := 0; i < 8; i++ {
-			buf[i] = byte(v >> (8 * i))
-		}
+	writeInt := func(v int64) {
+		binary.LittleEndian.PutUint64(buf[:], uint64(v)) //nolint:gosec // G115: only the bit pattern is hashed
 		_, _ = h.Write(buf[:])
 	}
 
-	writeUint64(uint64(cols))
-	writeUint64(uint64(rows))
-	writeUint64(uint64(cursor.X))
-	writeUint64(uint64(cursor.Y))
+	writeInt(int64(cols))
+	writeInt(int64(rows))
+	writeInt(int64(cursor.X))
+	writeInt(int64(cursor.Y))
 	if cursorVisible {
 		_, _ = h.Write([]byte{1})
 	} else {
@@ -2630,10 +2629,10 @@ func hashVTScreen(vt vt10x.Terminal) uint64 {
 	for y := 0; y < rows; y++ {
 		for x := 0; x < cols; x++ {
 			g := vt.Cell(x, y)
-			writeUint64(uint64(g.Char))
-			writeUint64(uint64(g.FG))
-			writeUint64(uint64(g.BG))
-			writeUint64(uint64(g.Mode))
+			writeInt(int64(g.Char))
+			writeInt(int64(g.FG))
+			writeInt(int64(g.BG))
+			writeInt(int64(g.Mode))
 		}
 	}
 
@@ -2782,12 +2781,12 @@ func (tm *TabManager) handleResize() {
 	tm.needsRender = true
 	tm.mu.Unlock()
 
-	contentRows := int(tm.contentRows())
-	sz := &pty.Winsize{Rows: uint16(contentRows), Cols: cols}
+	contentRows := tm.contentRows()
+	sz := &pty.Winsize{Rows: contentRows, Cols: cols}
 	for _, tab := range tabs {
 		if tab.vt != nil {
 			// Resize is self-locking
-			tab.vt.Resize(int(cols), contentRows)
+			tab.vt.Resize(int(cols), int(contentRows))
 		}
 		if !tab.exited.Load() && tab.ptmx != nil {
 			_ = pty.Setsize(tab.ptmx, sz)

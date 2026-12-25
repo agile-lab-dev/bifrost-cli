@@ -12,8 +12,8 @@ const hostTrackedVTModeMask = vt10x.ModeMouseMask | vt10x.ModeMouseSgr | vt10x.M
 // 4=steady underline, 5=blinking bar, 6=steady bar.
 func extractCursorShape(data []byte) int32 {
 	shape := int32(-1)
-	for i := 0; i < len(data); i++ {
-		if data[i] != 0x1b || i+1 >= len(data) || data[i+1] != '[' {
+	for i := 0; i+1 < len(data); i++ {
+		if data[i] != 0x1b || data[i+1] != '[' {
 			continue
 		}
 		j := i + 2
