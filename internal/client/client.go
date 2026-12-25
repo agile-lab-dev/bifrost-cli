@@ -62,6 +62,8 @@ type Request struct {
 	Headers http.Header
 	Body    []byte
 	Auth    AuthMode
+	// BodySecrets are secrets the CLI itself put in Body, redacted from an error response.
+	BodySecrets []string
 }
 
 // Response contains the materialized gateway response.
@@ -133,7 +135,11 @@ func New(baseURL string, credentials Credentials, timeout time.Duration) *Client
 	}
 }
 
-// rejectInsecureRedirect blocks a redirect that changes scheme or host.
+// errRedirectRefused marks a redirect rejectInsecureRedirect would not follow.
+var errRedirectRefused = errors.New("refusing to follow")
+
+// rejectInsecureRedirect blocks a redirect that changes scheme, host or
+// effective port.
 // Go's default client only strips the Authorization and Cookie-family
 // headers, and only when a redirect changes host — a custom header this
 // client sends, such as x-bf-vk (the virtual key), is always forwarded
@@ -142,18 +148,32 @@ func New(baseURL string, credentials Credentials, timeout time.Duration) *Client
 // the former over a plaintext connection, the latter to an arbitrary origin.
 // A same-host HTTPS-to-HTTP redirect is allowed only for loopback development
 // endpoints; changing hosts is never allowed, including redirects to loopback.
+// Neither is changing the effective port, where another service may listen.
+// A refused target is named by scheme, host and path only.
 func rejectInsecureRedirect(req *http.Request, via []*http.Request) error {
 	if len(via) == 0 {
 		return nil
 	}
 	previous := via[len(via)-1].URL
-	if !strings.EqualFold(previous.Hostname(), req.URL.Hostname()) {
-		return fmt.Errorf("refusing to follow redirect to a different host: %s", req.URL)
+	target := &url.URL{Scheme: req.URL.Scheme, Host: req.URL.Host, Path: req.URL.Path, RawPath: req.URL.RawPath}
+	if !strings.EqualFold(previous.Hostname(), req.URL.Hostname()) || effectivePort(previous) != effectivePort(req.URL) {
+		return fmt.Errorf("%w redirect to a different host or port: %s", errRedirectRefused, target)
 	}
 	if previous.Scheme == "https" && req.URL.Scheme != "https" && !isLoopbackHost(req.URL.Hostname()) {
-		return fmt.Errorf("refusing to follow HTTPS to %s redirect to %s", req.URL.Scheme, req.URL)
+		return fmt.Errorf("%w HTTPS to %s redirect to %s", errRedirectRefused, req.URL.Scheme, target)
 	}
 	return nil
+}
+
+// effectivePort is the port a URL connects to, defaulted from its scheme.
+func effectivePort(target *url.URL) string {
+	if port := target.Port(); port != "" {
+		return port
+	}
+	if target.Scheme == "https" {
+		return "443"
+	}
+	return "80"
 }
 
 // isLoopbackHost reports whether host refers to the local machine.
@@ -215,7 +235,7 @@ func (c *Client) do(ctx context.Context, input Request) (*Response, error) {
 	}
 	resp, err := c.HTTPClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("request gateway: %w", err)
+		return nil, fmt.Errorf("request gateway: %w", TransportError(err))
 	}
 	defer resp.Body.Close()
 
@@ -233,7 +253,7 @@ func (c *Client) do(ctx context.Context, input Request) (*Response, error) {
 	}
 	result := &Response{StatusCode: resp.StatusCode, Header: resp.Header.Clone(), Body: body}
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		return result, &APIError{Method: req.Method, URL: req.URL.String(), StatusCode: resp.StatusCode, Header: resp.Header.Clone(), Body: string(body)}
+		return result, NewAPIError(req, resp, body, input.BodySecrets...)
 	}
 	return result, nil
 }
@@ -349,7 +369,7 @@ func (c *Client) stream(ctx context.Context, input Request, writer io.Writer) er
 	}
 	resp, err := c.streamingHTTPClient().Do(req)
 	if err != nil {
-		return fmt.Errorf("request gateway: %w", err)
+		return fmt.Errorf("request gateway: %w", TransportError(err))
 	}
 	defer resp.Body.Close()
 	if c.DebugWriter != nil {
@@ -359,7 +379,7 @@ func (c *Client) stream(ctx context.Context, input Request, writer io.Writer) er
 	}
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
-		return &APIError{Method: req.Method, URL: req.URL.String(), StatusCode: resp.StatusCode, Header: resp.Header.Clone(), Body: string(body)}
+		return NewAPIError(req, resp, body, input.BodySecrets...)
 	}
 	if _, err := io.Copy(writer, resp.Body); err != nil {
 		return fmt.Errorf("stream gateway response: %w", err)
@@ -431,24 +451,25 @@ func (c *Client) buildRequest(ctx context.Context, input Request) (*http.Request
 	}
 	c.authorize(req, ResolveAuthMode(input.Auth, input.Path))
 	if c.DebugWriter != nil {
-		if _, err := fmt.Fprintf(c.DebugWriter, "> %s %s\n", method, endpoint); err != nil {
+		if _, err := fmt.Fprintf(c.DebugWriter, "> %s %s\n", method, StripUserInfo(endpoint)); err != nil {
 			return nil, err
 		}
 	}
 	return req, nil
 }
 
-// BuildEndpoint resolves a gateway-relative path without permitting host changes.
+// BuildEndpoint resolves a gateway-relative path without permitting host changes
+// or "." and ".." segments, which can leave the base path or name another route.
 func BuildEndpoint(baseURL, path string, query url.Values) (string, error) {
 	base, err := url.Parse(strings.TrimSpace(baseURL))
 	if err != nil || base.Scheme == "" || base.Host == "" {
-		return "", fmt.Errorf("invalid gateway base URL %q", baseURL)
+		return "", fmt.Errorf("invalid gateway base URL %q", StripUserInfo(baseURL))
 	}
 	if base.Scheme != "http" && base.Scheme != "https" {
 		return "", fmt.Errorf("unsupported gateway URL scheme %q", base.Scheme)
 	}
 	if base.Scheme == "http" && !isLoopbackHost(base.Hostname()) {
-		return "", fmt.Errorf("insecure gateway URL %q: HTTPS is required for non-loopback hosts", baseURL)
+		return "", fmt.Errorf("insecure gateway URL %q: HTTPS is required for non-loopback hosts", StripUserInfo(baseURL))
 	}
 	requestPath, err := url.Parse(strings.TrimSpace(path))
 	if err != nil {
@@ -456,6 +477,12 @@ func BuildEndpoint(baseURL, path string, query url.Values) (string, error) {
 	}
 	if requestPath.IsAbs() || requestPath.Host != "" {
 		return "", fmt.Errorf("request path must be relative to the configured gateway")
+	}
+	// requestPath.Path is percent-decoded, so this also catches %2e%2e and ..%2f.
+	for _, segment := range strings.Split(requestPath.Path, "/") {
+		if segment == "." || segment == ".." {
+			return "", fmt.Errorf(`invalid request path %q: "." and ".." segments are not allowed`, path)
+		}
 	}
 	if !strings.HasPrefix(requestPath.Path, "/") {
 		requestPath.Path = "/" + requestPath.Path

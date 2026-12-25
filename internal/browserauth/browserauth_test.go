@@ -17,6 +17,8 @@ import (
 	"testing"
 	"testing/iotest"
 	"time"
+
+	"github.com/maximhq/bifrost/cli/internal/client"
 )
 
 // TestSignInCompletesLoopbackPKCE verifies state, verifier, and callback binding end to end.
@@ -553,5 +555,81 @@ func TestParseCallbackPort(t *testing.T) {
 		if (err != nil) != test.wantErr || got != test.want {
 			t.Errorf("ParseCallbackPort(%q) = %d, %v; want %d, error %v", test.raw, got, err, test.want, test.wantErr)
 		}
+	}
+}
+
+// TestGatewayErrorsRedactSentSecrets verifies the tokens, authorization code,
+// code verifier and base-URL credentials never come back in an error.
+func TestGatewayErrorsRedactSentSecrets(t *testing.T) {
+	verifiers := make(chan string, 1)
+	gateway := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.URL.Path == "/api/agent/auth/status" {
+			_, _ = io.WriteString(writer, `{"idp_configured":true}`)
+			return
+		}
+		body, err := io.ReadAll(request.Body)
+		if err != nil {
+			t.Error(err)
+		}
+		var sent map[string]string
+		if json.Unmarshal(body, &sent) == nil && sent["code_verifier"] != "" {
+			verifiers <- sent["code_verifier"]
+		}
+		writer.WriteHeader(http.StatusInternalServerError)
+		_, _ = fmt.Fprintf(writer, "%s %s", request.Header.Get("Authorization"), body)
+	}))
+	defer gateway.Close()
+	client := &Client{
+		BaseURL:    strings.Replace(gateway.URL, "://", "://canary-user:canary-pass@", 1),
+		HTTPClient: gateway.Client(), CallbackWait: 5 * time.Second,
+	}
+	client.OpenBrowser = func(target string) error {
+		callback := pastedCallbackURL(t, target, "canary-code", "")
+		go func() {
+			if response, err := getCallback(callback); err == nil {
+				_ = response.Body.Close()
+			}
+		}()
+		return nil
+	}
+	_, refreshErr := client.Refresh(context.Background(), "canary-refresh")
+	logoutErr := client.Logout(context.Background(), "canary-access")
+	_, signInErr := client.SignIn(context.Background(), false)
+	basic := base64.StdEncoding.EncodeToString([]byte("canary-user:canary-pass"))
+	secrets := []string{"canary", basic, <-verifiers}
+	for name, err := range map[string]error{"refresh": refreshErr, "logout": logoutErr, "sign-in": signInErr} {
+		if err == nil || !strings.Contains(err.Error(), "[redacted]") {
+			t.Errorf("%s: error = %v, want a redacted gateway error", name, err)
+			continue
+		}
+		for _, secret := range secrets {
+			if strings.Contains(err.Error(), secret) {
+				t.Errorf("%s: %q not redacted: %v", name, secret, err)
+			}
+		}
+	}
+}
+
+// TestTransportErrorsDropUserInfo verifies an unreachable gateway is reported
+// without the base URL's user info.
+func TestTransportErrorsDropUserInfo(t *testing.T) {
+	gateway := httptest.NewServer(http.NotFoundHandler())
+	gateway.Close()
+	client := &Client{BaseURL: strings.Replace(gateway.URL, "://", "://canary-token@", 1)}
+	_, err := client.CheckStatus(context.Background())
+	if err == nil || strings.Contains(err.Error(), "canary") {
+		t.Fatalf("error = %v, want a transport error without user info", err)
+	}
+}
+
+// TestRefusedRedirectDoesNotRepeatLocation verifies browser auth reports a
+// refused redirect without the raw Location.
+func TestRefusedRedirectDoesNotRepeatLocation(t *testing.T) {
+	gateway := httptest.NewServer(http.RedirectHandler("https://canary:canary@other.example/x?token=canary", http.StatusTemporaryRedirect))
+	defer gateway.Close()
+	browser := &Client{BaseURL: gateway.URL, HTTPClient: client.New(gateway.URL, client.Credentials{}, time.Second).HTTPClient}
+	_, err := browser.CheckStatus(context.Background())
+	if err == nil || strings.Contains(err.Error(), "canary") || !strings.Contains(err.Error(), "https://other.example/x") {
+		t.Fatalf("error = %v, want the refusal without the raw Location", err)
 	}
 }
