@@ -1,0 +1,45 @@
+name: Upstream drift
+
+on:
+  schedule:
+    - cron: "23 5 * * 1" # weekly
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: maximhq/bifrost commit, tag or branch to check (default dev)
+
+permissions:
+  contents: read
+
+env:
+  GOWORK: "off"
+  # A scheduled run has no inputs, and an empty ref would mean the pinned commit.
+  # Scripts read the variable, so the input is never part of a command.
+  OPENAPI_REF: ${{ inputs.ref || 'dev' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: scripts/fetch-openapi.sh
+      - run: go generate ./internal/operations
+      - name: Catalog is current
+        run: |
+          if ! git diff --exit-code internal/operations/catalog.gen.go >"$RUNNER_TEMP/catalog.diff"; then
+            {
+              printf '### catalog.gen.go differs at %s\n\n```diff\n' "$OPENAPI_REF"
+              cat "$RUNNER_TEMP/catalog.diff"
+              echo '```'
+            } | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+      - run: go test ./...
+        if: always() # also shows what the drift breaks
