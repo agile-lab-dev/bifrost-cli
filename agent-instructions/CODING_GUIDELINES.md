@@ -14,7 +14,7 @@ Tests of `internal/operations` need `scripts/fetch-openapi.sh` to have run once.
 
 The quality gates.
 
-- `scripts/check.sh [--fix]`: `go mod tidy -diff`, fetch `openapi.json`, `golangci-lint` on the host
+- `scripts/check.sh [--fix]`: `go mod tidy -diff`, file size, fetch `openapi.json`, `golangci-lint` on the host
   (formatting and vet included), tests. `--fix` rewrites formatting.
 - `scripts/check-full.sh`: `check.sh`, shuffled race tests, `build.sh`, subprocess integration suite,
   `gitleaks` on the git history, and `golangci-lint`, `deadcode`, `govulncheck` and `go-licenses` for linux, darwin and windows.
@@ -35,6 +35,7 @@ Version control: see [VERSION_CONTROL.md](VERSION_CONTROL.md).
 ## Coding rules
 
 - Match the surrounding code. Keep it `gofumpt` clean.
+- Keep a Go file within 500 lines. Test files and generated files are exempt.
 - Fix lint findings. A `//nolint` names the linter and a reason ([.golangci.yml](../.golangci.yml)).
 - Exported and non-trivial functions carry a short Go doc comment.
 - Wrap errors with context: `fmt.Errorf("...: %w", err)`.

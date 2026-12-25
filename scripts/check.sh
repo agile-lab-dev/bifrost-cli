@@ -10,6 +10,21 @@ if [[ "${1:-}" == "--fix" ]]; then
 fi
 go mod tidy -diff
 
+# Non-test Go files stay within 500 lines. Generated files are exempt.
+# Assigned first: set -e does not see git fail inside a process substitution.
+files=$(git -c core.quotePath=off ls-files --cached --others --exclude-standard '*.go' ':!*_test.go')
+long=
+while IFS= read -r file; do
+  [[ -f $file ]] || continue
+  grep -q '^// Code generated .* DO NOT EDIT\.$' "$file" && continue
+  lines=$(awk 'END { print NR }' "$file")
+  ((lines <= 500)) || long+="  $file: $lines lines"$'\n'
+done <<<"$files"
+if [[ -n $long ]]; then
+  printf 'Go files over 500 lines:\n%s' "$long" >&2
+  exit 1
+fi
+
 scripts/fetch-openapi.sh
 go run "$lint" run --allow-parallel-runners
 go test ./...

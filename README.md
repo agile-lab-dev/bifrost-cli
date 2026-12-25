@@ -261,7 +261,8 @@ an agent file edited after Bifrost configured it unless `--force` is supplied.
 
 ## Test
 
-Fast gates (module tidiness, lint with formatting and vet, tests):
+Fast gates (module tidiness, 500-line limit on non-test Go files, lint with
+formatting and vet, tests):
 
 ```bash
 scripts/check.sh        # --fix rewrites formatting
