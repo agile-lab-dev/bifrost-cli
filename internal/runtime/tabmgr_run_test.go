@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	goruntime "runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -148,9 +149,23 @@ func (r *tabbedRun) raw() bool {
 	return *state != *r.cooked
 }
 
-// restored checks that the terminal was left as it was found.
+// renderStopped waits for the render loop to end.
+func (r *tabbedRun) renderStopped() {
+	r.t.Helper()
+	deadline := time.Now().Add(failsafe)
+	buf := make([]byte, 1<<20)
+	for strings.Contains(string(buf[:goruntime.Stack(buf, true)]), "(*TabManager).renderLoop") {
+		if time.Now().After(deadline) {
+			r.t.Fatal("render loop still running")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// restored checks that the terminal was left as it was found, with nothing drawing on it.
 func (r *tabbedRun) restored() {
 	r.t.Helper()
+	r.renderStopped()
 	if r.raw() {
 		r.t.Error("terminal left in raw mode")
 	}

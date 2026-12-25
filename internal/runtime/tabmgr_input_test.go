@@ -5,9 +5,11 @@ package runtime
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"testing"
+	"time"
 )
 
 var errEndOfInput = errors.New("end of input")
@@ -80,20 +82,28 @@ const (
 	wheelLeft      = "\x1b[<66;5;5M"
 )
 
+// reportMouse gives tab a screen on which the harness asked for mouse reports.
+func reportMouse(t *testing.T, tab *Tab) {
+	t.Helper()
+	tab.vt = vtTab(t, "", 80, 23, "\x1b[?1000h\x1b[?1006h").vt
+}
+
 func TestInputLoop(t *testing.T) {
 	t.Parallel()
 
 	type setup func(*testing.T, *inputRun)
-	// The harness asks for mouse reports.
-	wantsMouse := func(t *testing.T, r *inputRun) {
-		r.first.vt = vtTab(t, "", 80, 23, "\x1b[?1000h\x1b[?1006h").vt
-	}
+	wantsMouse := func(t *testing.T, r *inputRun) { reportMouse(t, r.first) }
+	secondWantsMouse := func(t *testing.T, r *inputRun) { reportMouse(t, r.last) }
 	history := func(t *testing.T, r *inputRun) {
 		r.first.sb = scrollbackOf(t, "1", "2", "3", "4", "5", "6", "7", "8", "9", "10")
 	}
 	scrolled := func(t *testing.T, r *inputRun) {
 		history(t, r)
 		r.tm.scrollMode, r.tm.scrollOffset = true, 5
+	}
+	nearBottom := func(t *testing.T, r *inputRun) {
+		scrolled(t, r)
+		r.tm.scrollOffset = 2
 	}
 	failed := func(_ *testing.T, r *inputRun) {
 		r.tm.noticeText, r.tm.noticeLevel, r.tm.noticeSticky = "boom", TabNoticeError, true
@@ -161,6 +171,10 @@ func TestInputLoop(t *testing.T) {
 			name: "clicking a tab leaves scrollback", reads: []string{clickSecondTab, "x"}, setup: []setup{scrolled},
 			want: inputResult{activeIdx: 1, toSecond: "x"},
 		},
+		{
+			name: "a tab click does not reach the new tab", reads: []string{clickSecondTab}, setup: []setup{secondWantsMouse},
+			want: inputResult{activeIdx: 1},
+		},
 		{name: "clicks the harness did not ask for", reads: []string{click + clickRelease + "\x1b[M !!x"}, want: inputResult{toFirst: "x"}},
 		{name: "clicks the harness asked for", reads: []string{click + clickRelease}, setup: []setup{wantsMouse}, want: inputResult{toFirst: click + clickRelease}},
 		{name: "clicks in tab mode", reads: []string{"\x02" + click}, setup: []setup{wantsMouse}, want: inputResult{commandMode: true}},
@@ -175,6 +189,11 @@ func TestInputLoop(t *testing.T) {
 		{
 			name: "wheel down scrolls back", reads: []string{wheelDown}, setup: []setup{scrolled},
 			want: inputResult{scrollMode: true, scrollOffset: 2},
+		},
+		{name: "wheel down leaving scrollback is kept back", reads: []string{wheelDown}, setup: []setup{wantsMouse, nearBottom}, want: inputResult{}},
+		{
+			name: "escape clears an error before scrollback", reads: []string{"\x1b"}, setup: []setup{scrolled, failed},
+			want: inputResult{commandMode: true, scrollMode: true, scrollOffset: 5},
 		},
 		{name: "wheel down outside scrollback", reads: []string{wheelDown}, want: inputResult{}},
 		{name: "other wheel directions", reads: []string{wheelLeft}, want: inputResult{}},
@@ -222,6 +241,26 @@ func TestInputLoopClosesTabOnDoubleCtrlC(t *testing.T) {
 		if !hungUp() {
 			t.Errorf("%q did not hang up the tab", keys)
 		}
+	}
+}
+
+// The tab bar is checked before the click can go to a harness that reads the mouse.
+func TestInputLoopKeepsTabClicksFromHarness(t *testing.T) {
+	t.Parallel()
+
+	r := newInputRun(t)
+	reportMouse(t, r.first)
+	// The first tab's status mark moves the second label, so look for it.
+	column := 1
+	for column < 80 && tabBarTabIndexAtColumn(r.tm.tabs, column) != 1 {
+		column++
+	}
+	if err := r.feed(t, fmt.Sprintf("\x1b[<0;%d;24M", column)); !errors.Is(err, errEndOfInput) {
+		t.Fatal(err)
+	}
+	want := inputResult{activeIdx: 1}
+	if got := r.result(); got != want {
+		t.Errorf("got %+v, want %+v", got, want)
 	}
 }
 
@@ -335,5 +374,25 @@ func TestInputLoopEndsWithLastTab(t *testing.T) {
 	tm.removeTab(tab)
 	if err := <-done; err != nil {
 		t.Errorf("inputLoop() = %v", err)
+	}
+}
+
+// Nor does it wait for the rest of a key sequence.
+func TestInputLoopEndsWithLastTabMidSequence(t *testing.T) {
+	t.Parallel()
+
+	tab := &Tab{label: "Codex"}
+	tm := &TabManager{tabs: []*Tab{tab}, stdinCh: make(chan stdinResult), closeCh: make(chan struct{})}
+	done := make(chan error, 1)
+	go func() { done <- tm.inputLoop(context.Background(), nil, nil) }()
+	tm.stdinCh <- stdinResult{data: []byte("\x1b[")} // unbuffered: the loop has it
+	tm.removeTab(tab)
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Errorf("inputLoop() = %v", err)
+		}
+	case <-time.After(failsafe):
+		t.Fatal("inputLoop() still running")
 	}
 }

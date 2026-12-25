@@ -70,6 +70,7 @@ func TestHandleCommandKeyTable(t *testing.T) {
 		{"escape cancels quit", "\x1b", []setup{home, confirming}, atHome(same)},
 		{"ctrl+b cancels quit", "\x02", []setup{home, confirming}, atHome(same)},
 		{"ctrl+g cancels quit", "\x07", []setup{home, confirming}, atHome(same)},
+		{"prefix cancels quit despite an error", "\x02\x07", []setup{home, confirming, failed}, atHome(func(r *keyResult) { r.notice = "boom" })},
 		{"escape at home opens the chooser", "\x1b", []setup{home}, atHome(chooser)},
 		{"prefix at home stays", "\x02\x07", []setup{home}, atHome(same)},
 		{"enter at home opens the chooser", "\r", []setup{home}, atHome(chooser)},
