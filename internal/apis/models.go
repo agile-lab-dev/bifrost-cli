@@ -29,11 +29,9 @@ func NormalizeBaseURL(raw string) string {
 func BuildEndpoint(baseURL, suffix string) (string, error) {
 	baseURL = NormalizeBaseURL(baseURL)
 	u, err := url.Parse(baseURL)
-	if err != nil {
-		return "", fmt.Errorf("invalid base url: %w", err)
-	}
-	if u.Scheme == "" || u.Host == "" {
-		return "", fmt.Errorf("invalid base url %q", baseURL)
+	if err != nil || u.Scheme == "" || u.Host == "" {
+		// The parse error is not wrapped: it repeats the raw URL, user:password included.
+		return "", fmt.Errorf("invalid base url %q", baseURL[strings.LastIndex(baseURL, "@")+1:])
 	}
 	u.Path = strings.TrimSuffix(u.Path, "/") + suffix
 	return u.String(), nil
