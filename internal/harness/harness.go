@@ -439,9 +439,10 @@ func stripJSONComments(data []byte) []byte {
 				escape = false
 				continue
 			}
-			if ch == '\\' {
+			switch ch {
+			case '\\':
 				escape = true
-			} else if ch == '"' {
+			case '"':
 				inString = false
 			}
 			continue
@@ -490,9 +491,10 @@ func stripTrailingCommas(data []byte) []byte {
 				escape = false
 				continue
 			}
-			if ch == '\\' {
+			switch ch {
+			case '\\':
 				escape = true
-			} else if ch == '"' {
+			case '"':
 				inString = false
 			}
 			continue

@@ -20,7 +20,7 @@ func atomicReplace(oldPath, newPath string) error {
 	if err := os.Rename(newPath, oldPath); err != nil {
 		// Rollback — report if rollback also fails
 		if rbErr := os.Rename(backupPath, oldPath); rbErr != nil {
-			return fmt.Errorf("rename failed: %w; rollback also failed: %v (backup at %s)", err, rbErr, backupPath)
+			return fmt.Errorf("rename failed: %w; rollback also failed: %w (backup at %s)", err, rbErr, backupPath)
 		}
 		return err
 	}

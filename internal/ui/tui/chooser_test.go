@@ -156,7 +156,7 @@ func TestChooserModelPickerRendersSearchInputAboveResults(t *testing.T) {
 	if searchIdx == -1 || inputIdx == -1 || resultsIdx == -1 || modelIdx == -1 {
 		t.Fatalf("expected search input and filtered results in view, got %q", view)
 	}
-	if !(searchIdx < inputIdx && inputIdx < resultsIdx && resultsIdx < modelIdx) {
+	if searchIdx >= inputIdx || inputIdx >= resultsIdx || resultsIdx >= modelIdx {
 		t.Fatalf("expected search input above filtered results, indexes search=%d input=%d results=%d model=%d", searchIdx, inputIdx, resultsIdx, modelIdx)
 	}
 	if strings.Contains(view, "\nenter\n") {

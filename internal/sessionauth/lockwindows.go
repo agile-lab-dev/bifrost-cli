@@ -33,6 +33,6 @@ func withFileLock(ctx context.Context, path string, action func() error) error {
 		case <-time.After(25 * time.Millisecond):
 		}
 	}
-	defer windows.UnlockFileEx(windows.Handle(file.Fd()), 0, 1, 0, overlapped) //nolint:errcheck
+	defer windows.UnlockFileEx(windows.Handle(file.Fd()), 0, 1, 0, overlapped) //nolint:errcheck // closing the file releases the lock anyway
 	return action()
 }

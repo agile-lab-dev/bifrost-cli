@@ -33,6 +33,6 @@ func withFileLock(ctx context.Context, path string, action func() error) error {
 		case <-time.After(25 * time.Millisecond):
 		}
 	}
-	defer unix.Flock(int(file.Fd()), unix.LOCK_UN) //nolint:errcheck
+	defer unix.Flock(int(file.Fd()), unix.LOCK_UN) //nolint:errcheck // closing the file releases the lock anyway
 	return action()
 }

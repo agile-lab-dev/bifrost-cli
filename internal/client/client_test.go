@@ -465,8 +465,8 @@ func TestClientAPIError(t *testing.T) {
 		}, nil
 	})}
 	_, err := api.Do(context.Background(), Request{Path: "/api/providers"})
-	apiErr, ok := err.(*APIError)
-	if !ok {
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) {
 		t.Fatalf("error = %T %v, want *APIError", err, err)
 	}
 	if apiErr.StatusCode != http.StatusForbidden || !strings.Contains(apiErr.Body, "denied") {

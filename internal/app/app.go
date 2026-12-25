@@ -346,7 +346,6 @@ func (a *App) Run(ctx context.Context) error {
 			a.state.LastKnownVersion = result.LatestVersion
 			_ = config.SaveState(a.statePath, a.state) // best-effort
 		}
-		updateCh = nil
 	case <-time.After(4 * time.Second):
 	}
 

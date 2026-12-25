@@ -149,7 +149,7 @@ func TestHandleCommandKeyKeepsHomeCommandModeWithoutTabs(t *testing.T) {
 		commandMode: true,
 	}
 
-	_ = tm.handleCommandKey(nil, nil, nil, prefix)
+	_ = tm.handleCommandKey(context.TODO(), nil, nil, prefix)
 
 	if !tm.commandMode {
 		t.Fatal("expected command mode to stay active when there are no tabs to resume")
@@ -461,7 +461,7 @@ func TestHandleCommandKeySpaceClearsNoticeAndResumes(t *testing.T) {
 		tabs:        []*Tab{{id: 1, label: "Codex"}},
 	}
 
-	_ = tm.handleCommandKey(nil, nil, nil, ' ')
+	_ = tm.handleCommandKey(context.TODO(), nil, nil, ' ')
 
 	if tm.commandMode {
 		t.Fatal("expected command mode to exit after space resume")
@@ -485,7 +485,7 @@ func TestHandleCommandKeyEscapeClearsStickyErrorAndStaysInCommandMode(t *testing
 		tabs:         []*Tab{{id: 1, label: "Codex"}},
 	}
 
-	_ = tm.handleCommandKey(nil, nil, nil, 0x1b)
+	_ = tm.handleCommandKey(context.TODO(), nil, nil, 0x1b)
 
 	if !tm.commandMode {
 		t.Fatal("expected command mode to stay enabled after clearing sticky error")
@@ -510,7 +510,7 @@ func TestHandleCommandKeyEscapeClearsStickyErrorBeforeQuitConfirm(t *testing.T) 
 		tabs:         []*Tab{{id: 1, label: "Codex"}},
 	}
 
-	_ = tm.handleCommandKey(nil, nil, nil, 0x1b)
+	_ = tm.handleCommandKey(context.TODO(), nil, nil, 0x1b)
 
 	if tm.noticeText != "" {
 		t.Fatalf("expected sticky error notice to clear before quit confirm, got %q", tm.noticeText)
@@ -563,7 +563,7 @@ func TestHandleCommandKeyEnterDoesNotResumeWhileStickyErrorIsShown(t *testing.T)
 		tabs:         []*Tab{{id: 1, label: "Codex"}},
 	}
 
-	_ = tm.handleCommandKey(nil, nil, nil, '\r')
+	_ = tm.handleCommandKey(context.TODO(), nil, nil, '\r')
 
 	if !tm.commandMode {
 		t.Fatal("expected sticky error to keep tab manager in command mode")
