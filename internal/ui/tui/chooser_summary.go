@@ -95,17 +95,8 @@ func (m chooserModel) performSummaryAction(action summaryAction) (tea.Model, tea
 		}
 		m.done = true
 		return m, tea.Quit
-	case summaryActionBaseURL:
-		m.summaryEditing = true
-		m.summaryEditAction = summaryActionBaseURL
-		m.summaryEditOriginal = m.baseInput.Value()
-		m.baseInput.Focus()
-		return m, nil
-	case summaryActionVirtualKey:
-		m.summaryEditing = true
-		m.summaryEditAction = summaryActionVirtualKey
-		m.summaryEditOriginal = m.vkInput.Value()
-		m.vkInput.Focus()
+	case summaryActionBaseURL, summaryActionVirtualKey:
+		m.startSummaryEdit(action)
 		return m, nil
 	case summaryActionEnterpriseSSO:
 		return m.requestEnterpriseAuth()
@@ -130,11 +121,7 @@ func (m chooserModel) performSummaryAction(action summaryAction) (tea.Model, tea
 		m.phase = phaseClaudeModels
 		return m, nil
 	case summaryActionDashboard:
-		baseURL := strings.TrimSpace(m.baseInput.Value())
-		if baseURL != "" {
-			openBrowser(baseURL)
-			m.notify("opened bifrost dashboard", false)
-		}
+		m.openDashboard()
 		return m, nil
 	case summaryActionDocs:
 		openBrowser(docsURL)
@@ -153,6 +140,28 @@ func (m chooserModel) performSummaryAction(action summaryAction) (tea.Model, tea
 		return m, tea.Quit
 	default:
 		return m, nil
+	}
+}
+
+// startSummaryEdit edits the base URL or the virtual key in place on the Ready
+// screen.
+func (m *chooserModel) startSummaryEdit(action summaryAction) {
+	input := &m.baseInput
+	if action == summaryActionVirtualKey {
+		input = &m.vkInput
+	}
+	m.summaryEditing = true
+	m.summaryEditAction = action
+	m.summaryEditOriginal = input.Value()
+	input.Focus()
+}
+
+// openDashboard opens the gateway's web UI, if there is a base URL.
+func (m *chooserModel) openDashboard() {
+	baseURL := strings.TrimSpace(m.baseInput.Value())
+	if baseURL != "" {
+		openBrowser(baseURL)
+		m.notify("opened bifrost dashboard", false)
 	}
 }
 
