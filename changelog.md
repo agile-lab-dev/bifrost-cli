@@ -7,3 +7,4 @@
 [feat]: add optional browser login to auth print-token [@CallumWayve](https://github.com/CallumWayve)
 [fix]: build with Go 1.27.5, which fixes four reachable standard library vulnerabilities (GO-2026-7038, GO-2026-7049, GO-2026-7051, GO-2026-7052)
 [fix]: gateway errors redact the keys, tokens, cookies and passwords the CLI sent, and errors, `--debug` and `--dry-run` no longer print user:password from a URL
+[fix]: gateway redirects to another port are refused, including loopback https to http and http to https, and the refusal names only scheme, host and path

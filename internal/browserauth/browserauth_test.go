@@ -17,6 +17,8 @@ import (
 	"testing"
 	"testing/iotest"
 	"time"
+
+	"github.com/maximhq/bifrost/cli/internal/client"
 )
 
 // TestSignInCompletesLoopbackPKCE verifies state, verifier, and callback binding end to end.
@@ -617,5 +619,17 @@ func TestTransportErrorsDropUserInfo(t *testing.T) {
 	_, err := client.CheckStatus(context.Background())
 	if err == nil || strings.Contains(err.Error(), "canary") {
 		t.Fatalf("error = %v, want a transport error without user info", err)
+	}
+}
+
+// TestRefusedRedirectDoesNotRepeatLocation verifies browser auth reports a
+// refused redirect without the raw Location.
+func TestRefusedRedirectDoesNotRepeatLocation(t *testing.T) {
+	gateway := httptest.NewServer(http.RedirectHandler("https://canary:canary@other.example/x?token=canary", http.StatusTemporaryRedirect))
+	defer gateway.Close()
+	browser := &Client{BaseURL: gateway.URL, HTTPClient: client.New(gateway.URL, client.Credentials{}, time.Second).HTTPClient}
+	_, err := browser.CheckStatus(context.Background())
+	if err == nil || strings.Contains(err.Error(), "canary") || !strings.Contains(err.Error(), "https://other.example/x") {
+		t.Fatalf("error = %v, want the refusal without the raw Location", err)
 	}
 }
