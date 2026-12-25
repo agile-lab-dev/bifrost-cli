@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/binary"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,6 +14,18 @@ import (
 	"time"
 	"unicode/utf16"
 )
+
+// helperName is the copy of the test binary that answers like "bifrost auth print-token".
+const helperName = "bifrost-helper.exe"
+
+// runTokenHelper is what that copy runs instead of the tests.
+func runTokenHelper(args []string) int {
+	if len(args) != 2 || args[0] != "auth" || args[1] != "print-token" {
+		return 7
+	}
+	fmt.Println("ck-bf-agent-test")
+	return 0
+}
 
 func TestBuildPowerShellCommandEncodesShellSensitiveArguments(t *testing.T) {
 	arguments := []string{`C:\Program Files\O'Brien & %BIFROST_TEST% 100% Ready\bifrost.exe`, "auth", "print-token"}
@@ -56,9 +69,17 @@ func TestBuildCommandStringExecutesPathWithShellMetacharacters(t *testing.T) {
 	if err := os.MkdirAll(directory, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	helper := filepath.Join(directory, "bifrost-helper.cmd")
-	script := "@echo off\r\nif not \"%~1\"==\"auth\" exit /b 7\r\nif not \"%~2\"==\"print-token\" exit /b 8\r\necho ck-bf-agent-test\r\n"
-	if err := os.WriteFile(helper, []byte(script), 0o600); err != nil {
+	// An .exe, like bifrost itself: Windows runs a .cmd through cmd.exe, which would expand its path.
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	binary, err := os.ReadFile(self)
+	if err != nil {
+		t.Fatal(err)
+	}
+	helper := filepath.Join(directory, helperName)
+	if err := os.WriteFile(helper, binary, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)

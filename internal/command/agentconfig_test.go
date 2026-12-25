@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -953,7 +954,8 @@ func TestConfigureExistingJSONAgentsRestoresOriginalBytes(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if info.Mode().Perm() != 0o640 {
+				// Windows reports only the read-only bit of a file's mode.
+				if runtime.GOOS != "windows" && info.Mode().Perm() != 0o640 {
 					t.Fatalf("original mode not restored: %s", path)
 				}
 			}

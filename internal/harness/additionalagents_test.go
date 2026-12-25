@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -194,7 +195,8 @@ func TestAntigravityLaunchRestoresSettingsAndKeepsNativeEdits(t *testing.T) {
 			if !edited {
 				body, _ := os.ReadFile(path)
 				info, _ := os.Stat(path)
-				if string(body) != string(original) || info.Mode().Perm() != 0o640 {
+				// Windows reports only the read-only bit of a file's mode.
+				if string(body) != string(original) || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o640) {
 					t.Fatal("original bytes/mode not restored")
 				}
 			}
