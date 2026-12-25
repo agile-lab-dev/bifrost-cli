@@ -47,7 +47,8 @@ sessionauth -> browserauth, config, secrets
 update      -> config
 ```
 
-`apis`, `config`, `secrets`, `operations`, `output`, `ui/logo`, `testenv` import no internal package.
+`apis`, `config`, `secrets`, `operations`, `operations/gen`, `output`, `ui/logo`, `testenv` import no internal package.
+`architecture_test.go` fails when an import on any OS and this graph differ.
 
 ## Main flows
 
@@ -102,6 +103,7 @@ update      -> config
 
 - **CLI**: `bifrost help` lists commands; also the aliases `anti-gravity|agy|agui`. Global flags: `--context --base-url --output --timeout --debug --quiet`.
 - **Exit codes**: 0 ok; 1 general/usage; 3 HTTP 401/403; 4 404; 5 409; 6 5xx, timeout, DNS/connection.
+  `status` and `auth status` exit 0 when a check fails; `doctor` exits 1.
 - **Files** in `~/.bifrost/`: `config.json` (`base_url`, `default_harness`, `default_model`; legacy `virtual_key`),
   `state.json` (contexts, selections, Claude role models, update check), `receipts/`, `locks/`.
   `receipts/` and `locks/` sit beside the state file, so `BIFROST_STATE_PATH` moves them.
@@ -125,8 +127,10 @@ update      -> config
   - Claude MCP attach passes the virtual key to `claude mcp add-json` as an argument.
 - `configure` never persists SSO tokens.
 - With `--base-url` and no `--context`, no stored credentials are loaded (env only).
-- `client` and `browserauth` URLs require HTTPS except loopback; `client` redirects may not change host.
-- Request paths must be gateway-relative.
+- `client` and `browserauth` URLs require HTTPS except loopback; `client` redirects may not change host or effective port.
+- Request paths must be gateway-relative, with no `.` or `..` segment once percent-decoded.
+- Gateway errors redact the credential headers and base-URL credentials sent, and the secrets the CLI put in the body;
+  a user's `--body`/`--file` is not inspected. URLs in request and invalid-URL errors, `--debug` and `--dry-run` carry no user info.
 - The launcher sends the SSO token only to the context's saved URL; changing the URL logs out of the old one first.
 - Inference auth: SSO token, else virtual key. Management: management key, else session token.
 - Refresh retries once; the rotated refresh token is stored first, under a per-context file lock.

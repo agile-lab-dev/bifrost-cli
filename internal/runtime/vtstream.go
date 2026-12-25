@@ -49,10 +49,12 @@ func (n *vtStreamNormalizer) Normalize(data []byte) []byte {
 				// dispatches as DECRC (cursor restore), corrupting cursor state.
 				if shouldDropCSI(data[i+2:j], data[j]) {
 					// silently drop — vt10x would misinterpret
-				} else if data[j] == 'm' && bytes.ContainsRune(data[i+2:j], ':') {
-					result = append(result, 0x1b, '[')
-					result = append(result, rewriteSGRParams(data[i+2:j])...)
-					result = append(result, 'm')
+				} else if data[j] == 'm' && (bytes.ContainsRune(data[i+2:j], ':') || bytes.Contains(data[i+2:j], []byte("58"))) {
+					if params, keep := rewriteSGRParams(data[i+2 : j]); keep {
+						result = append(result, 0x1b, '[')
+						result = append(result, params...)
+						result = append(result, 'm')
+					}
 				} else {
 					result = append(result, data[start:j+1]...)
 				}

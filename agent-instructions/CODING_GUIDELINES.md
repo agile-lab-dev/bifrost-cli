@@ -48,6 +48,9 @@ Version control: see [VERSION_CONTROL.md](VERSION_CONTROL.md).
 - Tests must not touch the user's real home, keyring or a live gateway.
 - `command`, `harness` and `runtime` call `testenv.Main` from `TestMain`: it clears the caller's variables and sets
   a temporary home. Change the home with `testenv.SetHome`, which also covers Windows.
+- Tests do not assign package-level variables; inject the dependency instead (`isolation_test.go`).
+- Golden files in `internal/command/testdata` hold help, completion and usage errors. After an intended change,
+  run `go test ./internal/command -run Golden -update`.
 - Process-level behaviour (configure, launch, exit codes) is covered by
   [scripts/testconfigure.py](../scripts/testconfigure.py).
 

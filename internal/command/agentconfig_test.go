@@ -737,7 +737,7 @@ func TestConfigureAllHarnessesRoundTrip(t *testing.T) {
 	t.Setenv("PI_CODING_AGENT_DIR", "")
 	t.Setenv("BIFROST_AGENT_TOKEN", "sso-token-must-not-be-written")
 	t.Setenv("BIFROST_VIRTUAL_KEY", "sk-bf-configure-test")
-	for _, agent := range []string{"claude", "codex", "opencode", "gemini", "pi", "anti-gravity", "AGUI"} {
+	for _, agent := range append(harness.IDs(), "anti-gravity", "AGUI") {
 		t.Run(agent, func(t *testing.T) {
 			home := t.TempDir()
 			testenv.SetHome(t, home)
@@ -867,10 +867,12 @@ func TestConfigureGeminiRollsBackWhenEnvWriteFails(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	original := lookupConfigHarness
-	t.Cleanup(func() { lookupConfigHarness = original })
-	lookupConfigHarness = func(id string) (harness.Harness, bool) {
-		h, ok := original(id)
+	runner, _, _ := newTestRunner(t, testRoundTripFunc(func(req *http.Request) (*http.Response, error) {
+		t.Fatalf("unexpected network request: %s", req.URL)
+		return nil, nil
+	}))
+	runner.lookupConfigHarness = func(id string) (harness.Harness, bool) {
+		h, ok := harness.Get(id)
 		write := h.WriteNativeConfig
 		h.WriteNativeConfig = func(baseURL, apiKey, model string) error {
 			// settings.json and .env are both written before the injected .env failure.
@@ -884,10 +886,6 @@ func TestConfigureGeminiRollsBackWhenEnvWriteFails(t *testing.T) {
 		}
 		return h, ok
 	}
-	runner, _, _ := newTestRunner(t, testRoundTripFunc(func(req *http.Request) (*http.Response, error) {
-		t.Fatalf("unexpected network request: %s", req.URL)
-		return nil, nil
-	}))
 	err = runner.Run(context.Background(), []string{"configure", "gemini", "--model", "gemini/test"})
 	if err == nil || !strings.Contains(err.Error(), "injected .env write failure") {
 		t.Fatalf("expected injected failure, got %v", err)

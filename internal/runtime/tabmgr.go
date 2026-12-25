@@ -3,7 +3,6 @@
 package runtime
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -2117,56 +2116,6 @@ drained:
 
 func prefersFullscreenChooser() bool {
 	return strings.EqualFold(strings.TrimSpace(os.Getenv("TERM_PROGRAM")), "Apple_Terminal")
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// SGR sanitizer — rewrites colon sub-parameters for vt10x compatibility
-// ─────────────────────────────────────────────────────────────────────────────
-
-// sanitizeSGR rewrites SGR sequences that contain colon-separated sub-parameters
-// (e.g. \x1b[4:3m for curly underline, \x1b[38:2::100:150:200m for true-color)
-// into semicolon-separated equivalents that vt10x's CSI parser can handle.
-//
-// vt10x uses strconv.Atoi on each semicolon-delimited parameter. A colon in any
-// parameter causes Atoi to fail and the parser to BREAK, discarding all remaining
-// parameters in the sequence — including colors that follow.
-func sanitizeSGR(data []byte) []byte {
-	// Fast path: no colons at all → nothing to fix.
-	if !bytes.ContainsRune(data, ':') {
-		return data
-	}
-
-	result := make([]byte, 0, len(data)+32)
-	i := 0
-	for i < len(data) {
-		if data[i] == 0x1b && i+1 < len(data) && data[i+1] == '[' {
-			// Found CSI start — find the final byte.
-			start := i
-			j := i + 2
-			for j < len(data) && data[j] < 0x40 {
-				j++
-			}
-			if j >= len(data) {
-				// Partial CSI at end of buffer — pass through as-is.
-				result = append(result, data[i:]...)
-				return result
-			}
-			if data[j] == 'm' && bytes.ContainsRune(data[i+2:j], ':') {
-				// SGR with colon params — rewrite.
-				result = append(result, 0x1b, '[')
-				result = append(result, rewriteSGRParams(data[i+2:j])...)
-				result = append(result, 'm')
-			} else {
-				// Not SGR or no colons — pass through.
-				result = append(result, data[start:j+1]...)
-			}
-			i = j + 1
-		} else {
-			result = append(result, data[i])
-			i++
-		}
-	}
-	return result
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

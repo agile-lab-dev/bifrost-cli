@@ -175,7 +175,7 @@ func (c *Client) SignIn(ctx context.Context, noBrowser bool) (TokenResponse, err
 		}
 		exchangeCtx, cancelExchange := context.WithTimeout(ctx, exchangeTimeout)
 		defer cancelExchange()
-		if exchangeErr := c.doJSON(exchangeCtx, http.MethodPost, "/api/agent/auth/token", payload, &exchanged); exchangeErr != nil {
+		if exchangeErr := c.doJSON(exchangeCtx, http.MethodPost, "/api/agent/auth/token", payload, &exchanged, code, verifier); exchangeErr != nil {
 			return TokenResponse{}, fmt.Errorf("exchange browser authorization code: %w", exchangeErr)
 		}
 		if strings.TrimSpace(exchanged.AccessToken) == "" || strings.TrimSpace(exchanged.RefreshToken) == "" {
@@ -249,7 +249,7 @@ func (c *Client) Refresh(ctx context.Context, refreshToken string) (TokenRespons
 	if strings.TrimSpace(refreshToken) == "" {
 		return response, errors.New("no Enterprise SSO refresh token is stored")
 	}
-	if err := c.doJSON(ctx, http.MethodPost, "/api/agent/auth/refresh", map[string]string{"refresh_token": refreshToken}, &response); err != nil {
+	if err := c.doJSON(ctx, http.MethodPost, "/api/agent/auth/refresh", map[string]string{"refresh_token": refreshToken}, &response, refreshToken); err != nil {
 		return response, err
 	}
 	if strings.TrimSpace(response.AccessToken) == "" || strings.TrimSpace(response.RefreshToken) == "" {
@@ -464,12 +464,12 @@ func sendCallbackResult(results chan<- callbackResult, result callbackResult) {
 }
 
 // doJSON sends an unauthenticated JSON request.
-func (c *Client) doJSON(ctx context.Context, method, path string, input any, output any) error {
-	return c.doJSONWithToken(ctx, method, path, input, "", output)
+func (c *Client) doJSON(ctx context.Context, method, path string, input any, output any, bodySecrets ...string) error {
+	return c.doJSONWithToken(ctx, method, path, input, "", output, bodySecrets...)
 }
 
 // doJSONWithToken sends a bounded JSON request with an optional bearer token.
-func (c *Client) doJSONWithToken(ctx context.Context, method, path string, input any, token string, output any) error {
+func (c *Client) doJSONWithToken(ctx context.Context, method, path string, input any, token string, output any, bodySecrets ...string) error {
 	endpoint, err := client.BuildEndpoint(c.BaseURL, path, nil)
 	if err != nil {
 		return err
@@ -502,7 +502,7 @@ func (c *Client) doJSONWithToken(ctx context.Context, method, path string, input
 	}
 	response, err := httpClient.Do(request)
 	if err != nil {
-		return err
+		return client.TransportError(err)
 	}
 	defer response.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
@@ -513,7 +513,7 @@ func (c *Client) doJSONWithToken(ctx context.Context, method, path string, input
 		return errors.New("gateway authentication response is too large")
 	}
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-		return &client.APIError{Method: method, URL: endpoint, StatusCode: response.StatusCode, Header: response.Header.Clone(), Body: string(data)}
+		return client.NewAPIError(request, response, data, bodySecrets...)
 	}
 	if output != nil && len(data) > 0 {
 		if err := json.Unmarshal(data, output); err != nil {
