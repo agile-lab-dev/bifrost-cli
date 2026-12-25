@@ -61,26 +61,10 @@ func RunConfirmInstall(header, harnessLabel, command string) (bool, error) {
 	}, os.Stdin, os.Stdout)
 }
 
-// RunConfirmSettings displays a yes/no confirmation dialog asking the user
-// whether to update the harness's native settings file. Returns true if the
-// user confirms.
-func RunConfirmSettings(harnessLabel, settingsPath string) (bool, error) {
-	return runConfirm(confirmModel{
-		prompt:     fmt.Sprintf("Update %s settings? (%s)", harnessLabel, settingsPath),
-		clearFirst: true,
-	}, os.Stdin, os.Stdout)
-}
-
-// RunConfirmUpdate displays the mandatory update prompt shown before the main
-// chooser when a newer Bifrost CLI version is available.
-func RunConfirmUpdate(header, version string) (bool, error) {
-	return RunConfirmUpdateIO(header, version, os.Stdin, os.Stdout)
-}
-
-// RunConfirmUpdateIO is the I/O-aware variant of RunConfirmUpdate. It renders
-// the mandatory update prompt using the provided streams instead of the global
-// os.Stdin/os.Stdout, so the App can pass its injected streams and tests can
-// drive the prompt without a real terminal.
+// RunConfirmUpdateIO displays the mandatory update prompt shown before the main
+// chooser when a newer Bifrost CLI version is available. It renders using the
+// provided streams instead of the global os.Stdin/os.Stdout, so the App can pass
+// its injected streams and tests can drive the prompt without a real terminal.
 func RunConfirmUpdateIO(header, version string, in io.Reader, out io.Writer) (bool, error) {
 	return runConfirm(confirmModel{
 		header:     header,

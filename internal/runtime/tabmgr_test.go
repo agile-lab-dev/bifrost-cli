@@ -621,7 +621,7 @@ func TestRemoveLastTabSignalsCloseForAppRelaunch(t *testing.T) {
 	t.Parallel()
 
 	var out bytes.Buffer
-	tab := &Tab{id: 1, label: "Codex", done: make(chan struct{})}
+	tab := &Tab{id: 1, label: "Codex"}
 	tm := &TabManager{
 		stdout:    &out,
 		rows:      24,

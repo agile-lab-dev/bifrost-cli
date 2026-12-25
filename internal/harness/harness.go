@@ -181,25 +181,6 @@ func IDs() []string {
 	return ids
 }
 
-// Labels returns display labels for all harnesses in the format "Label (id)".
-func Labels() []string {
-	ids := IDs()
-	out := make([]string, 0, len(ids))
-	for _, id := range ids {
-		out = append(out, fmt.Sprintf("%s (%s)", all[id].Label, id))
-	}
-	return out
-}
-
-// ParseChoice extracts the harness ID from a label string like "Label (id)".
-func ParseChoice(raw string) string {
-	raw = strings.TrimSpace(raw)
-	if i := strings.LastIndex(raw, "("); i >= 0 && strings.HasSuffix(raw, ")") {
-		return strings.TrimSuffix(raw[i+1:], ")")
-	}
-	return raw
-}
-
 // DetectVersion runs the harness binary with its version flag and returns the version string.
 func DetectVersion(h Harness) string {
 	if _, err := exec.LookPath(h.Binary); err != nil {

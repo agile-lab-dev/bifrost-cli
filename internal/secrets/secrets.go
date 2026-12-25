@@ -98,8 +98,3 @@ func SetVirtualKey(profileID, value string) error {
 func GetVirtualKey(profileID string) (string, error) {
 	return Get(profileID, VirtualKey)
 }
-
-// DeleteVirtualKey removes the virtual key for the given profile from the system keyring.
-func DeleteVirtualKey(profileID string) error {
-	return Delete(profileID, VirtualKey)
-}

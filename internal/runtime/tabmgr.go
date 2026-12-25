@@ -45,7 +45,6 @@ type Tab struct {
 	spec             LaunchSpec
 	ptmx             *os.File
 	cmd              *PreparedCmd
-	done             chan struct{} // closed when the process exits
 	exited           atomic.Bool
 	exitErr          error
 	startedAt        time.Time
@@ -314,7 +313,6 @@ func (tm *TabManager) createTab(ctx context.Context, spec LaunchSpec) (*Tab, err
 		spec:      spec,
 		ptmx:      ptmx,
 		cmd:       p,
-		done:      make(chan struct{}),
 		startedAt: time.Now(),
 		sb:        newScrollback(defaultScrollbackCap),
 	}
@@ -343,7 +341,6 @@ func (tm *TabManager) startTab(tab *Tab) {
 		tab.exitErr = tab.cmd.Cmd.Wait()
 		tab.ptmx.Close()
 		tab.exited.Store(true)
-		close(tab.done)
 		if tab.cmd.Cleanup != nil {
 			tab.cmd.Cleanup()
 		}
@@ -359,7 +356,6 @@ func (tm *TabManager) addPendingTab() (*Tab, int) {
 	tab := &Tab{
 		id:    tm.nextID,
 		label: pendingTabLabel,
-		done:  make(chan struct{}),
 	}
 	tm.nextID++
 	tm.tabs = append(tm.tabs, tab)
@@ -1804,18 +1800,6 @@ func (tm *TabManager) cycleTab() {
 	tm.mu.Unlock()
 }
 
-func (tm *TabManager) moveTabSelection(delta int) {
-	tm.mu.Lock()
-	if len(tm.tabs) == 0 {
-		tm.mu.Unlock()
-		return
-	}
-	next := (tm.activeIdx + delta + len(tm.tabs)) % len(tm.tabs)
-	tm.activeIdx = next
-	tm.needsRender = true
-	tm.mu.Unlock()
-}
-
 // moveCommandSelection moves the command popup cursor across existing tabs and
 // the trailing "New tab" action row.
 func (tm *TabManager) moveCommandSelection(delta int) {
@@ -1825,30 +1809,6 @@ func (tm *TabManager) moveCommandSelection(delta int) {
 	tm.needsRender = true
 	tm.mu.Unlock()
 	tm.renderFrame()
-}
-
-// closeAllTabs sends SIGHUP to every tab's process for a clean exit.
-func (tm *TabManager) closeAllTabs() {
-	tm.mu.Lock()
-	tabs := make([]*Tab, len(tm.tabs))
-	copy(tabs, tm.tabs)
-	tm.mu.Unlock()
-
-	for _, tab := range tabs {
-		if tab.cmd != nil && tab.cmd.Cmd.Process != nil && !tab.exited.Load() {
-			tab.cmd.Cmd.Process.Signal(syscall.SIGHUP)
-		}
-	}
-
-	// Wait briefly for processes to exit gracefully
-	timeout := time.After(500 * time.Millisecond)
-	for _, tab := range tabs {
-		select {
-		case <-tab.done:
-		case <-timeout:
-			return
-		}
-	}
 }
 
 // closeCurrentTab sends SIGHUP to the active tab's process.
@@ -2837,18 +2797,6 @@ func (tm *TabManager) handleResize() {
 	// via TabBarLine — Bubble Tea redraws it as part of its own render cycle.
 }
 
-func (tm *TabManager) redrawActiveTab() {
-	tm.mu.Lock()
-	tm.needsRender = true
-	tm.mu.Unlock()
-}
-
-func (tm *TabManager) redrawTab(tab *Tab) {
-	tm.mu.Lock()
-	tm.needsRender = true
-	tm.mu.Unlock()
-}
-
 func (tm *TabManager) tabBarContentWidth(tabs []*Tab) int {
 	used := tabBarBrandWidth()
 	if len(tabs) == 0 {
@@ -3045,12 +2993,6 @@ func normalizeTerminalSize(cols, rows int) (uint16, uint16) {
 		rows = 2
 	}
 	return uint16(cols), uint16(rows)
-}
-
-func (tm *TabManager) writeBytes(data []byte) {
-	tm.outputMu.Lock()
-	defer tm.outputMu.Unlock()
-	_, _ = tm.stdout.Write(data)
 }
 
 func (tm *TabManager) writeString(s string) {

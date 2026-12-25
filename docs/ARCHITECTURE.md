@@ -141,7 +141,7 @@ update      -> config
 
 - `apis.BuildEndpoint` (harness launch, `configure`, MCP URL) does not enforce HTTPS.
 - The launcher ignores global flags, `BIFROST_STATE_PATH` and `BIFROST_*` credential variables; it has no project selector.
-- `auto_install_harness`, `auto_attach_mcp`, `tui.RunConfirmSettings` are unused; MCP attach always runs in the launcher, never on direct launch.
+- `auto_install_harness` and `auto_attach_mcp` are unused; MCP attach always runs in the launcher, never on direct launch.
 - The launch banner says "Enterprise SSO" whenever a token exists, even if the harness uses the virtual key.
 - Catalog tests and generation need the downloaded spec, pinned to an upstream commit in `scripts/fetch-openapi.sh`.
 
