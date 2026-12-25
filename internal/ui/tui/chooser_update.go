@@ -51,17 +51,14 @@ func (m chooserModel) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.backToTabs = true
 		return m, tea.Quit
 	}
-	canTriggerUpdate := strings.TrimSpace(m.cfg.UpdateVersion) != "" &&
-		m.phase != phaseBaseURL &&
-		m.phase != phaseVirtualKey &&
-		m.phase != phaseModel &&
-		m.phase != phaseWorktree
+	textPhase := m.phase == phaseBaseURL || m.phase == phaseVirtualKey || m.phase == phaseModel || m.phase == phaseWorktree
+	canTriggerUpdate := strings.TrimSpace(m.cfg.UpdateVersion) != "" && !textPhase
 	if canTriggerUpdate && (s == "y" || s == "Y") {
 		m.updateRequested = true
 		return m, tea.Quit
 	}
 	// Only handle 'q' as quit when not in a text input phase
-	if s == "q" && m.phase != phaseBaseURL && m.phase != phaseVirtualKey && m.phase != phaseModel && m.phase != phaseWorktree {
+	if s == "q" && !textPhase {
 		m.quit = true
 		return m, tea.Quit
 	}
@@ -200,13 +197,7 @@ func (m chooserModel) updateHarness(s string) (tea.Model, tea.Cmd) {
 // updateWorktree handles a key in the worktree name entry.
 func (m chooserModel) updateWorktree(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	s := msg.String()
-	if s == "enter" {
-		m.worktreeInput.Blur()
-		m.returnToSummary = false
-		m.phase = phaseSummary
-		return m, nil
-	}
-	if s == "esc" {
+	if s == "enter" || s == "esc" {
 		m.worktreeInput.Blur()
 		m.returnToSummary = false
 		m.phase = phaseSummary

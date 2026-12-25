@@ -156,6 +156,15 @@ func (m *chooserModel) startSummaryEdit(action summaryAction) {
 	input.Focus()
 }
 
+// endSummaryEdit leaves the in-place edit.
+func (m *chooserModel) endSummaryEdit() {
+	m.summaryEditing = false
+	m.summaryEditAction = 0
+	m.summaryEditOriginal = ""
+	m.baseInput.Blur()
+	m.vkInput.Blur()
+}
+
 // openDashboard opens the gateway's web UI, if there is a base URL.
 func (m *chooserModel) openDashboard() {
 	baseURL := strings.TrimSpace(m.baseInput.Value())
@@ -239,11 +248,7 @@ func (m chooserModel) updateSummaryEdit(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.notify("base URL is required", true)
 			return m, nil
 		}
-		m.summaryEditing = false
-		m.summaryEditAction = 0
-		m.summaryEditOriginal = ""
-		m.baseInput.Blur()
-		m.vkInput.Blur()
+		m.endSummaryEdit()
 		return m, nil
 	case "esc":
 		if m.summaryEditAction == summaryActionVirtualKey {
@@ -251,11 +256,7 @@ func (m chooserModel) updateSummaryEdit(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		} else {
 			m.baseInput.SetValue(m.summaryEditOriginal)
 		}
-		m.summaryEditing = false
-		m.summaryEditAction = 0
-		m.summaryEditOriginal = ""
-		m.baseInput.Blur()
-		m.vkInput.Blur()
+		m.endSummaryEdit()
 		return m, nil
 	}
 	var cmd tea.Cmd
