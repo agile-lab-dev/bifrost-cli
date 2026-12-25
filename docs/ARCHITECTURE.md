@@ -47,7 +47,8 @@ sessionauth -> browserauth, config, secrets
 update      -> config
 ```
 
-`apis`, `config`, `secrets`, `operations`, `output`, `ui/logo`, `testenv` import no internal package.
+`apis`, `config`, `secrets`, `operations`, `operations/gen`, `output`, `ui/logo`, `testenv` import no internal package.
+`architecture_test.go` fails when an import on any OS and this graph differ.
 
 ## Main flows
 
