@@ -17,7 +17,7 @@ long=
 while IFS= read -r file; do
   [[ -f $file ]] || continue
   grep -q '^// Code generated .* DO NOT EDIT\.$' "$file" && continue
-  lines=$(awk 'END { print NR }' "$file")
+  lines=$(awk 'END { print NR }' <"$file") # awk reads a name like a=b.go as an assignment
   ((lines <= 500)) || long+="  $file: $lines lines"$'\n'
 done <<<"$files"
 if [[ -n $long ]]; then
