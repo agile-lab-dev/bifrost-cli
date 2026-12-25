@@ -10,12 +10,6 @@ import (
 
 const service = "bifrost-cli"
 
-var (
-	keyringGet    = keyring.Get
-	keyringSet    = keyring.Set
-	keyringDelete = keyring.Delete
-)
-
 // AgentAccessTokenPrefix identifies refreshable Bifrost Enterprise agent
 // access tokens without exposing or decoding their opaque contents.
 const AgentAccessTokenPrefix = "ck-bf-agent-"
@@ -66,7 +60,7 @@ func Set(profileID string, kind Kind, value string) error {
 	if strings.TrimSpace(value) == "" {
 		return Delete(profileID, kind)
 	}
-	if err := keyringSet(service, keyForProfile(profileID, kind), strings.TrimSpace(value)); err != nil {
+	if err := keyring.Set(service, keyForProfile(profileID, kind), strings.TrimSpace(value)); err != nil {
 		return fmt.Errorf("store %s: %w", kind, err)
 	}
 	return nil
@@ -74,7 +68,7 @@ func Set(profileID string, kind Kind, value string) error {
 
 // Get retrieves a profile secret and returns an empty value when none exists.
 func Get(profileID string, kind Kind) (string, error) {
-	value, err := keyringGet(service, keyForProfile(profileID, kind))
+	value, err := keyring.Get(service, keyForProfile(profileID, kind))
 	if err != nil {
 		if errors.Is(err, keyring.ErrNotFound) {
 			return "", nil
@@ -86,7 +80,7 @@ func Get(profileID string, kind Kind) (string, error) {
 
 // Delete removes a profile secret if one exists.
 func Delete(profileID string, kind Kind) error {
-	err := keyringDelete(service, keyForProfile(profileID, kind))
+	err := keyring.Delete(service, keyForProfile(profileID, kind))
 	if err != nil && !errors.Is(err, keyring.ErrNotFound) {
 		return fmt.Errorf("delete %s: %w", kind, err)
 	}

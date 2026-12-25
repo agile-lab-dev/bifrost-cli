@@ -149,9 +149,6 @@ func TestParseMajorVersion(t *testing.T) {
 }
 
 func TestOpencodeRunArgs(t *testing.T) {
-	original := opencodeMajorVersion
-	t.Cleanup(func() { opencodeMajorVersion = original })
-
 	tests := []struct {
 		major int
 		model string
@@ -164,9 +161,8 @@ func TestOpencodeRunArgs(t *testing.T) {
 		{major: 2, model: "", want: []string{"--standalone"}},
 	}
 	for _, tt := range tests {
-		opencodeMajorVersion = func() int { return tt.major }
-		if got := opencodeRunArgs(tt.model); !slices.Equal(got, tt.want) {
-			t.Errorf("opencodeRunArgs(%q) with major %d = %#v, want %#v", tt.model, tt.major, got, tt.want)
+		if got := opencodeArgs(tt.major, tt.model); !slices.Equal(got, tt.want) {
+			t.Errorf("opencodeArgs(%d, %q) = %#v, want %#v", tt.major, tt.model, got, tt.want)
 		}
 	}
 }
