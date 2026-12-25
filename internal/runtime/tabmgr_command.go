@@ -73,43 +73,9 @@ func (tm *TabManager) handleCommandKey(ctx context.Context, newTabFn NewTabFunc,
 		}
 		tm.clearNoticeAndResume()
 	case b == 0x1b || b == prefix || b == tmuxSafePrefix:
-		if b == 0x1b && tm.hasStickyErrorNotice() {
-			tm.clearNoticeAndStayInCommandMode()
-			return nil
-		}
-		tm.mu.Lock()
-		if tm.quitConfirm {
-			tm.quitConfirm = false
-			tm.needsRender = true
-			tm.mu.Unlock()
-			tm.writeString("\x1b[2J\x1b[H")
-			tm.drawHomeOverlay()
-			tm.drawTabBar()
-			return nil
-		}
-		tm.mu.Unlock()
-		if tm.hasStickyErrorNotice() {
-			return nil
-		}
-		if !tm.hasTabs() {
-			if b == 0x1b {
-				return tm.openNewTab(ctx, newTabFn, termState)
-			}
-			tm.drawTabBar()
-			return nil
-		}
-		tm.exitCommandMode()
+		return tm.backOutOfCommandMode(ctx, newTabFn, termState, b)
 	case b == '\r' || b == '\n':
-		if tm.hasStickyErrorNotice() {
-			return nil
-		}
-		if !tm.hasTabs() {
-			return tm.openNewTab(ctx, newTabFn, termState)
-		}
-		if tm.commandSelectionIsNewTab() {
-			return tm.openNewTab(ctx, newTabFn, termState)
-		}
-		tm.switchTabAndResume(tm.currentCommandTabIndex())
+		return tm.acceptCommandSelection(ctx, newTabFn, termState)
 	case b >= '1' && b <= '9':
 		tm.switchTabAndResume(int(b - '1'))
 	case b == 'n' || b == 'N':
@@ -118,10 +84,8 @@ func (tm *TabManager) handleCommandKey(ctx context.Context, newTabFn NewTabFunc,
 		return tm.openCurrentTabChooser(ctx, newTabFn, termState)
 	case b == 'x' || b == 'X' || b == 'w' || b == 'W':
 		tm.closeCurrentTab()
-	case b == 'l' || b == 'L' || b == 'j' || b == 'J' || b == '\t':
-		tm.moveCommandSelection(1)
-	case b == 'h' || b == 'H' || b == 'k' || b == 'K' || b == 'p' || b == 'P':
-		tm.moveCommandSelection(-1)
+	case commandSelectionStep(b) != 0:
+		tm.moveCommandSelection(commandSelectionStep(b))
 	case b == 'u' || b == 'U':
 		if tm.updateVersion != "" {
 			return ErrUpdateRequested
@@ -131,6 +95,65 @@ func (tm *TabManager) handleCommandKey(ctx context.Context, newTabFn NewTabFunc,
 		tm.enterScrollMode()
 	}
 	return nil
+}
+
+// backOutOfCommandMode handles Esc and the prefix keys: it closes what is in
+// front, down to command mode itself.
+func (tm *TabManager) backOutOfCommandMode(ctx context.Context, newTabFn NewTabFunc, termState *term.State, b byte) error {
+	if b == 0x1b && tm.hasStickyErrorNotice() {
+		tm.clearNoticeAndStayInCommandMode()
+		return nil
+	}
+	tm.mu.Lock()
+	if tm.quitConfirm {
+		tm.quitConfirm = false
+		tm.needsRender = true
+		tm.mu.Unlock()
+		tm.writeString("\x1b[2J\x1b[H")
+		tm.drawHomeOverlay()
+		tm.drawTabBar()
+		return nil
+	}
+	tm.mu.Unlock()
+	if tm.hasStickyErrorNotice() {
+		return nil
+	}
+	if !tm.hasTabs() {
+		if b == 0x1b {
+			return tm.openNewTab(ctx, newTabFn, termState)
+		}
+		tm.drawTabBar()
+		return nil
+	}
+	tm.exitCommandMode()
+	return nil
+}
+
+// acceptCommandSelection handles Enter in command mode.
+func (tm *TabManager) acceptCommandSelection(ctx context.Context, newTabFn NewTabFunc, termState *term.State) error {
+	if tm.hasStickyErrorNotice() {
+		return nil
+	}
+	if !tm.hasTabs() {
+		return tm.openNewTab(ctx, newTabFn, termState)
+	}
+	if tm.commandSelectionIsNewTab() {
+		return tm.openNewTab(ctx, newTabFn, termState)
+	}
+	tm.switchTabAndResume(tm.currentCommandTabIndex())
+	return nil
+}
+
+// commandSelectionStep returns how far a key moves the popup selection, or 0
+// for other keys.
+func commandSelectionStep(b byte) int {
+	switch b {
+	case 'l', 'L', 'j', 'J', '\t':
+		return 1
+	case 'h', 'H', 'k', 'K', 'p', 'P':
+		return -1
+	}
+	return 0
 }
 
 func isEditSessionKey(b byte) bool {
