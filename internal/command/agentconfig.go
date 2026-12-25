@@ -183,11 +183,11 @@ func (w nativeWrite) run() error {
 // finalizeConfigReceipt records what was written and clears the pending mark.
 func finalizeConfigReceipt(receipt *configReceipt, receiptPath string) error {
 	if err := recordConfiguredHashes(receipt); err != nil {
-		return fmt.Errorf("configuration was written but its restoration receipt could not be finalized: %w", err)
+		return unfinalizedReceiptError(err)
 	}
 	receipt.Pending = false
 	if err := saveConfigReceipt(receiptPath, receipt); err != nil {
-		return fmt.Errorf("configuration was written but its restoration receipt could not be finalized: %w", err)
+		return unfinalizedReceiptError(err)
 	}
 	return nil
 }
@@ -283,14 +283,6 @@ func (r *Runner) unconfigureHarness(env *environment, args []string) error {
 		_, err = fmt.Fprintf(r.Out, "Discarded stale %s configuration receipt without restoring files.\n", agentID)
 		return err
 	}
-	// A vscode receipt is never pending, and restoreVSCode compares only its entry.
-	if receipt.Pending {
-		if !force {
-			return fmt.Errorf("a previous configuration attempt for %q did not complete; rerun with --force to restore the captured originals", agentID)
-		}
-	} else if err := verifyConfiguredFiles(receipt, force || agentID == vscodeAgent); err != nil {
-		return err
-	}
 	warning, err := restoreAgent(receipt, force)
 	if err != nil {
 		return err
@@ -302,10 +294,18 @@ func (r *Runner) unconfigureHarness(env *environment, args []string) error {
 	return err
 }
 
-// restoreAgent puts back what receipt captured and returns any warning.
+// restoreAgent checks for later changes, puts back what receipt captured and
+// returns any warning.
 func restoreAgent(receipt *configReceipt, force bool) (string, error) {
 	if receipt.Agent == vscodeAgent {
-		return restoreVSCode(receipt, force)
+		return restoreVSCode(receipt, force) // never pending; compares only its entry
+	}
+	if receipt.Pending {
+		if !force {
+			return "", fmt.Errorf("a previous configuration attempt for %q did not complete; rerun with --force to restore the captured originals", receipt.Agent)
+		}
+	} else if err := verifyConfiguredFiles(receipt, force); err != nil {
+		return "", err
 	}
 	return "", restoreConfigReceipt(receipt)
 }

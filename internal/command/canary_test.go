@@ -154,6 +154,8 @@ func canaryRows() []canaryRow {
 		{command: "infer embeddings --body {} --stream"},
 		{command: "opencode --model test/model"}, // a harness alias
 		{command: "unconfigure claude", setup: "configure claude --model test/model"},
+		{command: "configure vscode --no-browser"}, // no harness, so not in the loop below
+		{command: "unconfigure vscode", setup: "configure vscode --no-browser"},
 		{command: "keys list"},
 		{command: "keys generate --name dev"},
 		// One resource command per auth mode: management, inference, agent, none.
@@ -294,7 +296,8 @@ func runCanaryRow(t *testing.T, label, gateway string, store memorySecretStore, 
 	}
 
 	var configured []string
-	if agent, ok := strings.CutPrefix(row.command, "configure "); ok {
+	// VS Code never holds the key, so its file is searched whole.
+	if agent, ok := strings.CutPrefix(row.command, "configure "); ok && !strings.HasPrefix(agent, vscodeAgent) {
 		agent, _, _ = strings.Cut(agent, " ")
 		if configured, err = nativeConfigPaths(agent); err != nil {
 			t.Fatal(err)
@@ -359,7 +362,7 @@ func canaryGateway(t *testing.T, mode string, refreshes *atomic.Int32) *httptest
 		case "/api/agent/virtual-keys":
 			response = `{"virtual_keys":[{"id":"vk-1","name":"one","is_active":true}]}`
 		case "/v1/models":
-			response = `{"data":[{"id":"test/model"}]}`
+			response = `{"data":[{"id":"test/model","max_input_tokens":1000,"max_output_tokens":100}]}`
 		case "/api/session/login":
 			http.SetCookie(writer, &http.Cookie{Name: "token", Value: canaryCookie})
 		}

@@ -80,7 +80,7 @@ func (r *Runner) configureVSCode(ctx context.Context, env *environment, args []s
 	}
 
 	return r.reportVSCode(env, options, vscodeResult{
-		entry: entry, previous: current, newSecret: newSecret, models: len(models), skipped: skipped,
+		moved: harness.VSCodeNewOrigins(entry, current), newSecret: newSecret, models: len(models), skipped: skipped,
 	})
 }
 
@@ -124,7 +124,7 @@ func writeVSCodeEntry(file *harness.VSCodeFile, entry json.RawMessage, receipt *
 	}
 	if !first {
 		if err := saveConfigReceipt(receiptPath, receipt); err != nil {
-			return fmt.Errorf("configuration was written but its restoration receipt could not be finalized: %w", err)
+			return unfinalizedReceiptError(err)
 		}
 	}
 	return nil
@@ -132,10 +132,10 @@ func writeVSCodeEntry(file *harness.VSCodeFile, entry json.RawMessage, receipt *
 
 // vscodeResult is what one configure attempt changed.
 type vscodeResult struct {
-	entry, previous json.RawMessage
-	newSecret       bool
-	models          int
-	skipped         []string
+	moved     []string // gateway origins the Bifrost entry did not point at before
+	newSecret bool
+	models    int
+	skipped   []string
 }
 
 // reportVSCode prints the outcome and, for a new key reference, opens the
@@ -146,12 +146,11 @@ func (r *Runner) reportVSCode(env *environment, options vscodeOptions, result vs
 	if len(options.only) == 0 && len(result.skipped) > 0 {
 		fmt.Fprintf(&message, "Skipped, not chat models with token limits: %s\n", strings.Join(result.skipped, ", "))
 	}
-	moved := harness.VSCodeNewOrigins(result.entry, result.previous)
-	if !result.newSecret && len(moved) > 0 {
-		fmt.Fprintf(&message, "Warning: the Bifrost provider pointed at %s, and its stored key belongs there.\n", strings.Join(moved, ", "))
+	if !result.newSecret && len(result.moved) > 0 {
+		fmt.Fprintf(&message, "Warning: the Bifrost provider pointed at %s, and its stored key belongs there.\n", strings.Join(result.moved, ", "))
 	}
 	var keyPage string
-	if result.newSecret || len(moved) > 0 {
+	if result.newSecret || len(result.moved) > 0 {
 		message.WriteString(vscodeKeySteps)
 		if env.VirtualKey == "" {
 			var err error

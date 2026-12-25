@@ -73,6 +73,11 @@ func manifestMismatchError(label, contextID, agentID string) error {
 	return fmt.Errorf("configuration receipt for %s in context %q does not match the current file manifest; discard it with 'bifrost unconfigure %s --force' before reconfiguring", label, contextID, agentID)
 }
 
+// unfinalizedReceiptError reports a written configuration with a stale receipt.
+func unfinalizedReceiptError(err error) error {
+	return fmt.Errorf("configuration was written but its restoration receipt could not be finalized: %w", err)
+}
+
 // originalContent returns a snapshot's pre-Bifrost bytes. A symlink snapshot
 // holds none, but configure replaces the link and leaves its target untouched.
 func originalContent(snapshot configSnapshot) ([]byte, error) {

@@ -52,11 +52,6 @@ func newVSCodeFixture(t *testing.T) *vscodeFixture {
 	t.Helper()
 	home := t.TempDir()
 	testenv.SetHome(t, home)
-	t.Setenv("XDG_CONFIG_HOME", "")
-	t.Setenv("APPDATA", filepath.Join(home, "AppData"))
-	for _, name := range []string{"BIFROST_VIRTUAL_KEY", "BIFROST_AGENT_TOKEN", "BIFROST_AGENT_VIRTUAL_KEY_ID", "BIFROST_MODEL"} {
-		t.Setenv(name, "")
-	}
 	userDir, err := os.UserConfigDir()
 	if err != nil {
 		t.Fatal(err)
