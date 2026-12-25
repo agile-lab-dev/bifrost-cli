@@ -62,6 +62,8 @@ type Request struct {
 	Headers http.Header
 	Body    []byte
 	Auth    AuthMode
+	// BodySecrets are secrets the CLI itself put in Body, redacted from an error response.
+	BodySecrets []string
 }
 
 // Response contains the materialized gateway response.
@@ -215,7 +217,7 @@ func (c *Client) do(ctx context.Context, input Request) (*Response, error) {
 	}
 	resp, err := c.HTTPClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("request gateway: %w", err)
+		return nil, fmt.Errorf("request gateway: %w", TransportError(err))
 	}
 	defer resp.Body.Close()
 
@@ -233,7 +235,7 @@ func (c *Client) do(ctx context.Context, input Request) (*Response, error) {
 	}
 	result := &Response{StatusCode: resp.StatusCode, Header: resp.Header.Clone(), Body: body}
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		return result, &APIError{Method: req.Method, URL: req.URL.String(), StatusCode: resp.StatusCode, Header: resp.Header.Clone(), Body: string(body)}
+		return result, NewAPIError(req, resp, body, input.BodySecrets...)
 	}
 	return result, nil
 }
@@ -349,7 +351,7 @@ func (c *Client) stream(ctx context.Context, input Request, writer io.Writer) er
 	}
 	resp, err := c.streamingHTTPClient().Do(req)
 	if err != nil {
-		return fmt.Errorf("request gateway: %w", err)
+		return fmt.Errorf("request gateway: %w", TransportError(err))
 	}
 	defer resp.Body.Close()
 	if c.DebugWriter != nil {
@@ -359,7 +361,7 @@ func (c *Client) stream(ctx context.Context, input Request, writer io.Writer) er
 	}
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
-		return &APIError{Method: req.Method, URL: req.URL.String(), StatusCode: resp.StatusCode, Header: resp.Header.Clone(), Body: string(body)}
+		return NewAPIError(req, resp, body, input.BodySecrets...)
 	}
 	if _, err := io.Copy(writer, resp.Body); err != nil {
 		return fmt.Errorf("stream gateway response: %w", err)
@@ -431,7 +433,7 @@ func (c *Client) buildRequest(ctx context.Context, input Request) (*http.Request
 	}
 	c.authorize(req, ResolveAuthMode(input.Auth, input.Path))
 	if c.DebugWriter != nil {
-		if _, err := fmt.Fprintf(c.DebugWriter, "> %s %s\n", method, endpoint); err != nil {
+		if _, err := fmt.Fprintf(c.DebugWriter, "> %s %s\n", method, StripUserInfo(endpoint)); err != nil {
 			return nil, err
 		}
 	}
@@ -442,13 +444,13 @@ func (c *Client) buildRequest(ctx context.Context, input Request) (*http.Request
 func BuildEndpoint(baseURL, path string, query url.Values) (string, error) {
 	base, err := url.Parse(strings.TrimSpace(baseURL))
 	if err != nil || base.Scheme == "" || base.Host == "" {
-		return "", fmt.Errorf("invalid gateway base URL %q", baseURL)
+		return "", fmt.Errorf("invalid gateway base URL %q", StripUserInfo(baseURL))
 	}
 	if base.Scheme != "http" && base.Scheme != "https" {
 		return "", fmt.Errorf("unsupported gateway URL scheme %q", base.Scheme)
 	}
 	if base.Scheme == "http" && !isLoopbackHost(base.Hostname()) {
-		return "", fmt.Errorf("insecure gateway URL %q: HTTPS is required for non-loopback hosts", baseURL)
+		return "", fmt.Errorf("insecure gateway URL %q: HTTPS is required for non-loopback hosts", StripUserInfo(baseURL))
 	}
 	requestPath, err := url.Parse(strings.TrimSpace(path))
 	if err != nil {

@@ -301,7 +301,7 @@ func (r *Runner) authPasswordLogin(ctx context.Context, env *environment, userna
 	if err != nil {
 		return err
 	}
-	response, err := env.Client.Do(ctx, client.Request{Method: http.MethodPost, Path: "/api/session/login", Body: payload, Auth: client.AuthNone})
+	response, err := env.Client.Do(ctx, client.Request{Method: http.MethodPost, Path: "/api/session/login", Body: payload, Auth: client.AuthNone, BodySecrets: []string{password}})
 	if err != nil {
 		return err
 	}
