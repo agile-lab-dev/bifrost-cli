@@ -1,0 +1,141 @@
+package command
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+
+	"github.com/maximhq/bifrost/cli/internal/harness"
+	"github.com/maximhq/bifrost/cli/internal/output"
+)
+
+// ignoreFlagHelp treats an already-printed subcommand usage message as a
+// successful invocation while preserving every other parse or runtime error.
+func ignoreFlagHelp(err error) error {
+	if errors.Is(err, flag.ErrHelp) {
+		return nil
+	}
+	return err
+}
+
+// isHelpRequest reports whether a command invocation only asks for usage information.
+func isHelpRequest(args []string) bool {
+	return len(args) == 0 || args[0] == "--help" || args[0] == "-h"
+}
+
+// bareInvocationRuns reports whether a zero-argument invocation of name runs
+// its primary action instead of showing offline help. "usage" defaults to
+// its summary view, and a harness alias (claude, codex, ...) defaults to
+// launching the agent — both are legitimate zero-argument invocations,
+// unlike every other offline-help command where zero arguments means "show
+// usage." An explicit --help/-h still shows help for either.
+func bareInvocationRuns(name string, args []string) bool {
+	if len(args) != 0 {
+		return false
+	}
+	if name == "usage" || name == "status" || name == "doctor" {
+		return true
+	}
+	_, ok := harness.Get(name)
+	return ok
+}
+
+// supportsOfflineHelp reports whether a command has a help path independent of a gateway.
+func supportsOfflineHelp(name string) bool {
+	if _, ok := resourceRegistry[name]; ok {
+		return true
+	}
+	if spec, ok := commandSpecs[name]; ok {
+		return spec.offlineHelp
+	}
+	_, ok := harness.Get(name)
+	return ok
+}
+
+// runCommandHelp renders command-specific help without requiring a configured gateway.
+func (r *Runner) runCommandHelp(ctx context.Context, name string, args []string, formatValue string) error {
+	format, err := output.ParseFormat(formatValue)
+	if err != nil {
+		return err
+	}
+	env := &environment{Output: format}
+	if _, ok := resourceRegistry[name]; ok {
+		return r.runResource(ctx, env, name, args)
+	}
+	if spec, ok := commandSpecs[name]; ok && spec.offlineHelp {
+		return spec.handler(r, ctx, env, args)
+	}
+	if _, ok := harness.Get(name); ok {
+		_, err := fmt.Fprintf(r.Out, "Usage: bifrost %s [--model MODEL] [--project-id ID|--project-name NAME] [--worktree NAME] [--skip-verify] [-- agent arguments]\n", name)
+		return err
+	}
+	return fmt.Errorf("unknown command %q; run 'bifrost help'", name)
+}
+
+// printHelp writes the stable top-level command overview.
+func (r *Runner) printHelp() error {
+	_, err := fmt.Fprint(r.Out, `Bifrost CLI
+
+Usage:
+  bifrost [launcher flags]
+  bifrost [global flags] <command> [arguments]
+
+Global flags:
+  --context NAME       Select a named gateway context
+  --base-url URL       Override the gateway URL
+  --output FORMAT      table, json, yaml, or raw
+  --timeout DURATION   Request timeout; header timeout for streams (default 30s)
+  --debug              Print request diagnostics
+  --quiet              Suppress successful response output
+
+Commands:
+  launch               Open the coding-agent launcher
+  run                  Run a coding agent directly
+  claude, codex        Direct coding-agent aliases
+  gemini, opencode     Direct coding-agent aliases
+  pi, antigravity      Direct coding-agent aliases (also anti-gravity, agy, AGUI)
+  configure            Persist reversible coding-agent configuration
+  unconfigure          Restore coding-agent configuration from a receipt
+  context              Manage gateway contexts
+  config               Get or set local context defaults
+  auth                 Manage context credentials and sessions
+  usage                Show user-scoped budgets, rate limits, and usage
+  status, doctor       Inspect gateway connectivity and authentication
+  resources            Discover first-class resource commands
+  models               List and inspect models
+  providers            Manage providers
+  credentials          Manage provider credentials
+  virtual-keys         Manage inference virtual keys
+  keys                 Short alias for virtual-keys
+  management-keys      Manage Enterprise administrative API keys
+  teams, customers     Manage governance entities
+  users                Manage Enterprise users
+  business-units       Manage Enterprise business units
+  roles                Manage Enterprise RBAC roles
+  model-configs        Manage governance model configurations
+  pricing-overrides    Manage model pricing overrides
+  prompts, skills      Manage reusable gateway content
+  plugins, webhooks    Manage gateway extensions
+  mcp-clients          Manage MCP gateway connections
+  virtual-mcps         Manage virtual MCP servers
+  alert-rules          Manage Enterprise alerting
+  guardrails           Manage Enterprise guardrails
+  devices, edge        Manage Enterprise agent fleet policy
+  logs, mcp-logs       Query observability data
+  chat                 Create a chat completion
+  infer                Invoke a canonical inference endpoint
+  request              Call any gateway-relative HTTP endpoint
+  http request         Structured alias for request
+  api                  Discover and call bundled OpenAPI operations
+  update, version      Update or inspect this CLI
+  completion           Generate shell completion
+
+Exit codes:
+  0 success; 1 general/usage error; 3 authentication/authorization
+  4 not found; 5 conflict; 6 timeout or gateway/server unavailable
+
+Run 'bifrost <command> --help' for command-specific help.
+`)
+	return err
+}

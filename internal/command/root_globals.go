@@ -1,0 +1,148 @@
+package command
+
+import (
+	"flag"
+	"fmt"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/maximhq/bifrost/cli/internal/harness"
+)
+
+// globalOptions contains flags shared by all non-interactive commands.
+type globalOptions struct {
+	ContextName string
+	BaseURL     string
+	Output      string
+	Timeout     time.Duration
+	Debug       bool
+	Quiet       bool
+}
+
+// normalizeHarnessAliasArgs separates Bifrost wrapper flags from agent-native
+// arguments so direct aliases can forward unfamiliar flags without requiring --.
+func normalizeHarnessAliasArgs(args []string) []string {
+	prefix := make([]string, 0, len(args))
+	for index := 0; index < len(args); index++ {
+		argument := args[index]
+		if argument == "--" {
+			return append(prefix, args[index:]...)
+		}
+		name := argument
+		hasInlineValue := false
+		if before, _, ok := strings.Cut(argument, "="); ok {
+			name = before
+			hasInlineValue = true
+		}
+		switch name {
+		case "--skip-verify":
+			prefix = append(prefix, argument)
+		case "--model", "--worktree", "--project-id", "--project-name":
+			prefix = append(prefix, argument)
+			if !hasInlineValue {
+				if index+1 >= len(args) {
+					return prefix
+				}
+				index++
+				prefix = append(prefix, args[index]) //nolint:gosec // G602: false positive, index+1 < len(args) was checked
+			}
+		default:
+			return append(append(prefix, "--"), args[index:]...)
+		}
+	}
+	return prefix
+}
+
+// isLegacyLauncherInvocation distinguishes historic launcher flags from global flags.
+func isLegacyLauncherInvocation(args []string) bool {
+	if len(args) == 0 {
+		return true
+	}
+	name := args[0]
+	if before, _, ok := strings.Cut(name, "="); ok {
+		name = before
+	}
+	switch name {
+	case "-config", "--config", "-no-resume", "--no-resume", "-tabs", "--tabs", "-worktree", "--worktree":
+		return true
+	default:
+		return false
+	}
+}
+
+// parseGlobals extracts shared flags from anywhere before a passthrough separator.
+func (r *Runner) parseGlobals(args []string) (globalOptions, []string, error) {
+	var options globalOptions
+	globalArgs, remaining, err := splitGlobalArgs(args)
+	if err != nil {
+		return options, nil, err
+	}
+	fs := flag.NewFlagSet("bifrost", flag.ContinueOnError)
+	fs.SetOutput(r.ErrOut)
+	fs.StringVar(&options.ContextName, "context", strings.TrimSpace(os.Getenv("BIFROST_CONTEXT")), "named gateway context")
+	fs.StringVar(&options.BaseURL, "base-url", strings.TrimSpace(os.Getenv("BIFROST_BASE_URL")), "gateway base URL")
+	fs.StringVar(&options.Output, "output", environmentDefault("BIFROST_OUTPUT", "table"), "output format: table, json, yaml, raw")
+	fs.DurationVar(&options.Timeout, "timeout", 30*time.Second, "request timeout")
+	fs.BoolVar(&options.Debug, "debug", false, "print request diagnostics to stderr")
+	fs.BoolVar(&options.Quiet, "quiet", false, "suppress successful response output")
+	if err := fs.Parse(globalArgs); err != nil {
+		return options, nil, err
+	}
+	return options, remaining, nil
+}
+
+// splitGlobalArgs removes known global flags while preserving command argument order.
+func splitGlobalArgs(args []string) ([]string, []string, error) {
+	valueFlags := map[string]bool{"--context": true, "--base-url": true, "--output": true, "--timeout": true}
+	boolFlags := map[string]bool{"--debug": true, "--quiet": true}
+	globalArgs := []string{}
+	remaining := []string{}
+	for index := 0; index < len(args); index++ {
+		argument := args[index]
+		if len(remaining) == 0 {
+			if _, ok := harness.Get(argument); ok {
+				remaining = append(remaining, args[index:]...)
+				break
+			}
+		}
+		if argument == "--" {
+			remaining = append(remaining, args[index:]...)
+			break
+		}
+		name := argument
+		hasInlineValue := false
+		if before, _, ok := strings.Cut(argument, "="); ok {
+			name = before
+			hasInlineValue = true
+		}
+		if boolFlags[name] {
+			globalArgs = append(globalArgs, argument)
+			continue
+		}
+		if valueFlags[name] && !commandOwnsGlobalFlag(remaining, name) {
+			globalArgs = append(globalArgs, argument)
+			if hasInlineValue {
+				continue
+			}
+			if index+1 >= len(args) {
+				return nil, nil, fmt.Errorf("flag %s requires a value", name)
+			}
+			index++
+			globalArgs = append(globalArgs, args[index])
+			continue
+		}
+		remaining = append(remaining, argument)
+	}
+	return globalArgs, remaining, nil
+}
+
+// commandOwnsGlobalFlag identifies flags that intentionally share a name with
+// a global flag. Once context add's positional name has been seen, --base-url
+// belongs to that command and must remain in its argument list.
+func commandOwnsGlobalFlag(commandArgs []string, name string) bool {
+	return name == "--base-url" &&
+		len(commandArgs) >= 3 &&
+		commandArgs[0] == "context" &&
+		commandArgs[1] == "add"
+}
