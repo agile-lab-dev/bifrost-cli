@@ -269,7 +269,7 @@ scripts/check.sh        # --fix rewrites formatting
 
 Every gate: also shuffled race tests, build, the subprocess suite
 (needs [uv](https://docs.astral.sh/uv/)), a secret scan of the git history, and
-lint, vulnerability and licence checks for Linux, macOS and Windows:
+lint, dead code, vulnerability and licence checks for Linux, macOS and Windows:
 
 ```bash
 scripts/check-full.sh

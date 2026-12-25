@@ -23,6 +23,12 @@ lint=github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 licenses=MIT,MIT-0,BSD-2-Clause,BSD-3-Clause,Apache-2.0,ISC,PSF-2.0,Unlicense,MPL-2.0
 for os in linux darwin windows; do
   go run -exec "env GOOS=$os" "$lint" run --allow-parallel-runners
+  # deadcode exits 0 even with findings.
+  dead=$(go run -exec "env GOOS=$os" golang.org/x/tools/cmd/deadcode@v0.54.0 -test ./...)
+  if [[ -n $dead ]]; then
+    printf 'dead code (%s):\n%s\n' "$os" "$dead" >&2
+    exit 1
+  fi
   go run -exec "env GOOS=$os" golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
   go run -exec "env GOOS=$os" github.com/google/go-licenses/v2@v2.0.1 check ./... --allowed_licenses="$licenses"
 done

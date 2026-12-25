@@ -17,7 +17,7 @@ The quality gates.
 - `scripts/check.sh [--fix]`: `go mod tidy -diff`, fetch `openapi.json`, `golangci-lint` on the host
   (formatting and vet included), tests. `--fix` rewrites formatting.
 - `scripts/check-full.sh`: `check.sh`, shuffled race tests, `build.sh`, subprocess integration suite,
-  `gitleaks` on the git history, and `golangci-lint`, `govulncheck` and `go-licenses` for linux, darwin and windows.
+  `gitleaks` on the git history, and `golangci-lint`, `deadcode`, `govulncheck` and `go-licenses` for linux, darwin and windows.
   Run it before a pull request.
 
 CI ([ci.yml](../.github/workflows/ci.yml)) runs `check-full.sh` on Linux and the tests on macOS and Windows,
