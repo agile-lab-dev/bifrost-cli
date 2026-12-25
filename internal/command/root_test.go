@@ -1377,9 +1377,13 @@ func TestExitCodeMapsGatewayFailures(t *testing.T) {
 			t.Fatalf("ExitCode(HTTP %d) = %d, want %d", status, got, expected)
 		}
 	}
+	if got := ExitCode(nil); got != ExitSuccess {
+		t.Fatalf("ExitCode(nil) = %d, want %d", got, ExitSuccess)
+	}
 	for name, err := range map[string]error{
 		"connection failure": &net.OpError{Op: "dial", Net: "tcp", Err: errors.New("connection refused")},
 		"DNS failure":        &net.DNSError{Err: "no such host", Name: "gateway.example"},
+		"deadline":           context.DeadlineExceeded,
 	} {
 		t.Run(name, func(t *testing.T) {
 			if got := ExitCode(err); got != ExitUnavailable {
