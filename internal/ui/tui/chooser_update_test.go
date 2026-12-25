@@ -215,6 +215,7 @@ func TestChooserUpdateEverywhere(t *testing.T) {
 		{"interrupt while typing", setups(inBaseURL), keys("ctrl+c"), quits(func(s *chooserState) { s.quit = true })},
 		{"interrupt while confirming", setups(confirmingOn(1)), keys("ctrl+c"), quits(func(s *chooserState) { s.quit = true })},
 		{"back to tabs", setups(tabs, inModel), keys("ctrl+b"), quits(func(s *chooserState) { s.backToTabs = true })},
+		{"sign-out prompt holds ctrl+b", setups(tabs, confirmingOn(1)), keys("ctrl+b"), unchanged},
 		{"no tabs to return to", nil, keys("ctrl+b"), unchanged},
 		{"update", setups(withUpdate), keys("y", "Y"), quits(func(s *chooserState) { s.update = true })},
 		{"update from harness list", setups(withUpdate, inHarness), keys("y"), quits(func(s *chooserState) { s.update = true })},
@@ -222,6 +223,9 @@ func TestChooserUpdateEverywhere(t *testing.T) {
 		{"no update to install", nil, keys("y", "Y"), unchanged},
 		{"y types in the URL", setups(withUpdate, inBaseURL), keys("y"), func(s *chooserState) { s.base, s.cmd = s.base+"y", "other" }},
 		{"q types in the key", setups(withUpdate, inVirtualKey), keys("q"), func(s *chooserState) { s.vk, s.cmd = "vkq", "other" }},
+		{"q types in the URL", setups(inBaseURL), keys("q"), func(s *chooserState) { s.base, s.cmd = s.base+"q", "other" }},
+		{"q types in the worktree", setups(inWorktree), keys("q"), func(s *chooserState) { s.worktree, s.cmd = "wtq", "other" }},
+		{"q searches models", setups(inModel), keys("q"), func(s *chooserState) { s.filter, s.filtered, s.cmd = "q", "[]", "other" }},
 		{"y types in the worktree", setups(withUpdate, inWorktree), keys("y"), func(s *chooserState) { s.worktree, s.cmd = "wty", "other" }},
 		{"y searches models", setups(withUpdate, inModel), keys("y"), func(s *chooserState) { s.filter, s.filtered, s.cmd = "y", "[]", "other" }},
 		{"q quits", nil, keys("q"), quits(func(s *chooserState) { s.quit = true })},
@@ -290,6 +294,7 @@ func TestChooserUpdateHarnessList(t *testing.T) {
 		{"down", setups(inHarness), keys("down", "j"), moved(2)},
 		{"down at the bottom", setups(inHarness, at(2)), keys("down", "j"), unchanged},
 		{"install", setups(inHarness, at(2)), keys("enter"), quits(func(s *chooserState) { s.install = true })},
+		{"install from summary", setups(inHarness, fromSummary, at(2)), keys("enter"), quits(func(s *chooserState) { s.install = true })},
 		{"changed from summary", setups(inHarness, fromSummary), keys("enter", "esc"), func(s *chooserState) {
 			s.phase, s.returnToSummary = phaseSummary, false
 		}},
@@ -418,8 +423,8 @@ func TestChooserUpdateSummaryShortcuts(t *testing.T) {
 		{"down", nil, keys("down", "j"), moved(1)},
 		{"down wraps", setups(at(9)), keys("down", "j"), moved(0)},
 		{"enter runs the row", setups(at(1)), keys("enter"), func(s *chooserState) { s.phase, s.returnToSummary = phaseHarness, true }},
-		{"edit URL", nil, keys("u"), func(s *chooserState) {
-			s.editing, s.action, s.original, s.focus = true, summaryActionBaseURL, "https://gw.example", "base"
+		{"edit URL", setups(at(3)), keys("u"), func(s *chooserState) {
+			s.summary, s.editing, s.action, s.original, s.focus = 0, true, summaryActionBaseURL, "https://gw.example", "base"
 		}},
 		{"edit key", nil, keys("v"), func(s *chooserState) {
 			s.summary, s.editing, s.action, s.original, s.focus = 3, true, summaryActionVirtualKey, "vk", "vk"
