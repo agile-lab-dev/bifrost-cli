@@ -1,6 +1,7 @@
 package update
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"net/http"
@@ -74,7 +75,7 @@ func doCheck(currentVersion, statePath string) *CheckResult {
 
 func fetchLatestVersion(base string) (string, error) {
 	client := &http.Client{Timeout: requestTimeout}
-	resp, err := client.Get(base + versionPath)
+	resp, err := get(client, base+versionPath)
 	if err != nil {
 		return "", err
 	}
@@ -104,6 +105,15 @@ func compareVersions(current, latest string) *CheckResult {
 		CheckedAt:       time.Now().Unix(),
 	}
 	return result
+}
+
+// get is client.Get with an explicit context.
+func get(client *http.Client, url string) (*http.Response, error) {
+	request, err := http.NewRequestWithContext(context.Background(), http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	return client.Do(request)
 }
 
 type parsedVersion struct {

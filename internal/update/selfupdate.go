@@ -61,7 +61,7 @@ func selfUpdate(out io.Writer, base, currentVersion string) error {
 	// Download binary (use a generous timeout for large binaries)
 	downloadClient := &http.Client{Timeout: 5 * time.Minute}
 	fmt.Fprintf(out, "Downloading update from %s\n", downloadURL)
-	resp, err := downloadClient.Get(downloadURL)
+	resp, err := get(downloadClient, downloadURL)
 	if err != nil {
 		_ = tmpFile.Close()
 		return fmt.Errorf("download binary: %w", err)
@@ -317,7 +317,7 @@ func stageUpdateBinary(downloadPath, targetPath string, mode os.FileMode) (strin
 
 func fetchChecksum(url string) (string, error) {
 	client := &http.Client{Timeout: 10 * time.Second}
-	resp, err := client.Get(url)
+	resp, err := get(client, url)
 	if err != nil {
 		return "", err
 	}
