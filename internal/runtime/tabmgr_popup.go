@@ -10,76 +10,11 @@ import (
 // renderCommandPopup draws the Ctrl+B tab selector overlay on top of the active
 // tab frame. The overlay lists all existing tabs plus a final new-tab action.
 func (tm *TabManager) renderCommandPopup(rows, cols int) string {
-	tm.mu.Lock()
-	tabs := make([]*Tab, len(tm.tabs))
-	copy(tabs, tm.tabs)
-	active := tm.activeIdx
-	selected := tm.commandIdx
-	tm.mu.Unlock()
-
-	if selected < 0 {
-		selected = 0
-	}
-	maxSelection := len(tabs)
-	if selected > maxSelection {
-		selected = maxSelection
-	}
-
-	width := 56
-	if cols-4 < width {
-		width = cols - 4
-	}
-	// Only enforce the 28-column minimum when the pane can fit it; otherwise
-	// clamp to the available width so the overlay never overflows a tiny pane.
-	if cols >= 32 && width < 28 {
-		width = 28
-	}
-	if width < 1 {
-		width = 1
-	}
-
-	maxTabRows := 9
-	if len(tabs) < maxTabRows {
-		maxTabRows = len(tabs)
-	}
-	bodyRows := maxTabRows + 1
-	height := bodyRows + 4
-	contentRows := rows - 1
-	if height > contentRows {
-		height = contentRows
-	}
-	if contentRows >= 6 && height < 6 {
-		height = 6
-	}
-	if height < 1 {
-		height = 1
-	}
-
-	top := (contentRows-height)/2 + 1
-	left := (cols-width)/2 + 1
-	if top < 1 {
-		top = 1
-	}
-	if left < 1 {
-		left = 1
-	}
-
-	inner := width - 2
-	visibleTabs := height - 5
-	if visibleTabs < 0 {
-		visibleTabs = 0
-	}
-	if visibleTabs > len(tabs) {
-		visibleTabs = len(tabs)
-	}
-	start := 0
-	if selected < len(tabs) && visibleTabs > 0 {
-		start, _ = commandPopupScrollWindow(selected, len(tabs), visibleTabs)
-	}
-	end := start + visibleTabs
-	if end > len(tabs) {
-		end = len(tabs)
-	}
+	tabs, active, selected := tm.commandPopupTabs()
+	box := placeCommandPopup(rows, cols, len(tabs))
+	top, left, height := box.top, box.left, box.height
+	inner := box.width - 2
+	start, end := commandPopupTabRange(selected, len(tabs), height)
 
 	var b strings.Builder
 	writeAt := func(row int, text string) {
@@ -151,6 +86,94 @@ func (tm *TabManager) renderCommandPopup(rows, cols int) string {
 	}
 	writeAt(top+height-1, "\x1b[38;5;240m"+bottomBorder+"\x1b[0m")
 	return b.String()
+}
+
+// commandPopupTabs returns a copy of the tab list, the active tab and the
+// popup selection, clamped to a row of the popup.
+func (tm *TabManager) commandPopupTabs() (tabs []*Tab, active, selected int) {
+	tm.mu.Lock()
+	tabs = make([]*Tab, len(tm.tabs))
+	copy(tabs, tm.tabs)
+	active = tm.activeIdx
+	selected = tm.commandIdx
+	tm.mu.Unlock()
+
+	if selected < 0 {
+		selected = 0
+	}
+	maxSelection := len(tabs)
+	if selected > maxSelection {
+		selected = maxSelection
+	}
+	return tabs, active, selected
+}
+
+// popupBox is the position and size of the command popup, in terminal cells.
+type popupBox struct {
+	top, left, width, height int
+}
+
+// placeCommandPopup sizes the popup for tabCount tabs and centres it above the
+// tab bar.
+func placeCommandPopup(rows, cols, tabCount int) popupBox {
+	width := 56
+	if cols-4 < width {
+		width = cols - 4
+	}
+	// Only enforce the 28-column minimum when the pane can fit it; otherwise
+	// clamp to the available width so the overlay never overflows a tiny pane.
+	if cols >= 32 && width < 28 {
+		width = 28
+	}
+	if width < 1 {
+		width = 1
+	}
+
+	maxTabRows := 9
+	if tabCount < maxTabRows {
+		maxTabRows = tabCount
+	}
+	bodyRows := maxTabRows + 1
+	height := bodyRows + 4
+	contentRows := rows - 1
+	if height > contentRows {
+		height = contentRows
+	}
+	if contentRows >= 6 && height < 6 {
+		height = 6
+	}
+	if height < 1 {
+		height = 1
+	}
+
+	top := (contentRows-height)/2 + 1
+	left := (cols-width)/2 + 1
+	if top < 1 {
+		top = 1
+	}
+	if left < 1 {
+		left = 1
+	}
+	return popupBox{top: top, left: left, width: width, height: height}
+}
+
+// commandPopupTabRange returns the tabs a popup of the given height lists.
+func commandPopupTabRange(selected, total, height int) (start, end int) {
+	visibleTabs := height - 5
+	if visibleTabs < 0 {
+		visibleTabs = 0
+	}
+	if visibleTabs > total {
+		visibleTabs = total
+	}
+	if selected < total && visibleTabs > 0 {
+		start, _ = commandPopupScrollWindow(selected, total, visibleTabs)
+	}
+	end = start + visibleTabs
+	if end > total {
+		end = total
+	}
+	return start, end
 }
 
 // commandPopupScrollWindow calculates the visible tab range for the command
