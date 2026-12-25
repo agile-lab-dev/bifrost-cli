@@ -14,8 +14,6 @@ import (
 	"sync"
 	"time"
 	"unicode/utf8"
-
-	"github.com/maximhq/bifrost/cli/internal/secrets"
 )
 
 const (
@@ -26,8 +24,6 @@ const (
 	appIdentityHeader       = "X-Bf-App"
 	agentAuthRejectedHeader = "x-bf-agent-auth"
 )
-
-var agentPolicyRejectionMarkers = []string{"virtual_key_not_found", "virtual_key_required"}
 
 // AuthMode controls which stored credential is attached to a request.
 type AuthMode int
@@ -258,48 +254,6 @@ func (c *Client) do(ctx context.Context, input Request) (*Response, error) {
 	return result, nil
 }
 
-// shouldRefreshAgent reports whether a failed request used a refreshable agent token.
-func (c *Client) shouldRefreshAgent(input Request, err error, usedAgentToken string) bool {
-	if c.RefreshAgentToken == nil || !strings.HasPrefix(usedAgentToken, secrets.AgentAccessTokenPrefix) {
-		return false
-	}
-	mode := ResolveAuthMode(input.Auth, input.Path)
-	if input.Headers.Get("Authorization") != "" || (mode == AuthInference && input.Headers.Get("x-bf-vk") != "") {
-		return false
-	}
-	var apiErr *APIError
-	if (mode != AuthInference && mode != AuthAgent) || !errors.As(err, &apiErr) {
-		return false
-	}
-	if mode == AuthAgent {
-		return apiErr.StatusCode == http.StatusUnauthorized || apiErr.Header.Get(agentAuthRejectedHeader) != ""
-	}
-	return isAgentTokenRejection(apiErr)
-}
-
-// isAgentTokenRejection distinguishes a stale bearer from virtual-key policy failures.
-func isAgentTokenRejection(apiErr *APIError) bool {
-	if apiErr == nil || (apiErr.StatusCode != http.StatusUnauthorized && apiErr.StatusCode != http.StatusForbidden) {
-		return false
-	}
-	if apiErr.Header.Get(agentAuthRejectedHeader) != "" {
-		return true
-	}
-	// Current gateways mark rejected agent credentials explicitly. Preserve a
-	// bare-401 fallback for older gateways, but never rotate a refresh token for
-	// an unmarked 403 because it may be a model, budget, or application policy.
-	if apiErr.StatusCode == http.StatusForbidden {
-		return false
-	}
-	body := strings.ToLower(apiErr.Body)
-	for _, marker := range agentPolicyRejectionMarkers {
-		if strings.Contains(body, marker) {
-			return false
-		}
-	}
-	return true
-}
-
 // ResolveAuthMode classifies gateway-relative paths independently of any base URL prefix.
 func ResolveAuthMode(mode AuthMode, path string) AuthMode {
 	if mode != AuthAuto {
@@ -310,115 +264,6 @@ func ResolveAuthMode(mode AuthMode, path string) AuthMode {
 		return AuthManagement
 	}
 	return AuthInference
-}
-
-// refreshRejectedAgent performs the common one-shot authentication recovery
-// used by buffered and streaming requests. usedAgentToken is the token the
-// failed request actually carried, captured before the request was sent, so
-// a rejection processed after a concurrent request has already rotated the
-// token is not mistaken for a fresh one that still needs refreshing.
-func (c *Client) refreshRejectedAgent(ctx context.Context, input Request, requestErr error, usedAgentToken string) (bool, error) {
-	if !c.shouldRefreshAgent(input, requestErr, usedAgentToken) {
-		return false, nil
-	}
-	if _, err := c.refreshAgent(ctx, usedAgentToken); err != nil {
-		return false, fmt.Errorf("refresh Enterprise SSO session: %w", err)
-	}
-	return true, nil
-}
-
-// refreshAgent serializes token rotation and reuses a token refreshed by another request.
-func (c *Client) refreshAgent(ctx context.Context, staleToken string) (string, error) {
-	c.refreshMu.Lock()
-	defer c.refreshMu.Unlock()
-	if current := strings.TrimSpace(c.CredentialsSnapshot().AgentToken); current != "" && current != staleToken {
-		return current, nil
-	}
-	refreshed, err := c.RefreshAgentToken(ctx, staleToken)
-	if err != nil {
-		return "", err
-	}
-	refreshed = strings.TrimSpace(refreshed)
-	if refreshed == "" {
-		return "", errors.New("token refresh returned an empty access token")
-	}
-	c.SetAgentToken(refreshed)
-	return refreshed, nil
-}
-
-// Stream executes a request, refreshes a rejected agent session once, and
-// copies a successful response incrementally.
-func (c *Client) Stream(ctx context.Context, input Request, writer io.Writer) error {
-	usedAgentToken := strings.TrimSpace(c.CredentialsSnapshot().AgentToken)
-	err := c.stream(ctx, input, writer)
-	refresh, refreshErr := c.refreshRejectedAgent(ctx, input, err, usedAgentToken)
-	if refreshErr != nil {
-		return refreshErr
-	}
-	if !refresh {
-		return err
-	}
-	return c.stream(ctx, input, writer)
-}
-
-// stream executes one streaming request attempt without auth recovery.
-func (c *Client) stream(ctx context.Context, input Request, writer io.Writer) error {
-	req, err := c.buildRequest(ctx, input)
-	if err != nil {
-		return err
-	}
-	resp, err := c.streamingHTTPClient().Do(req)
-	if err != nil {
-		return fmt.Errorf("request gateway: %w", TransportError(err))
-	}
-	defer func() { _ = resp.Body.Close() }()
-	if c.DebugWriter != nil {
-		if _, err := fmt.Fprintf(c.DebugWriter, "< HTTP %d (streaming)\n", resp.StatusCode); err != nil {
-			return err
-		}
-	}
-	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
-		return NewAPIError(req, resp, body, input.BodySecrets...)
-	}
-	if _, err := io.Copy(writer, resp.Body); err != nil {
-		return fmt.Errorf("stream gateway response: %w", err)
-	}
-	return nil
-}
-
-// streamingHTTPClient removes the total exchange timeout that would otherwise
-// terminate a healthy long-running body. The configured timeout is retained as
-// ResponseHeaderTimeout when the transport supports it.
-func (c *Client) streamingHTTPClient() *http.Client {
-	c.streamClientMu.Lock()
-	defer c.streamClientMu.Unlock()
-	base := c.HTTPClient
-	if base == nil {
-		base = &http.Client{}
-	}
-	if c.streamClient != nil && c.streamClientSource == base {
-		return c.streamClient
-	}
-	streaming := *base
-	streaming.Timeout = 0
-
-	var transport *http.Transport
-	switch configured := base.Transport.(type) {
-	case nil:
-		transport = http.DefaultTransport.(*http.Transport).Clone()
-	case *http.Transport:
-		transport = configured.Clone()
-	}
-	if transport != nil {
-		if transport.ResponseHeaderTimeout == 0 {
-			transport.ResponseHeaderTimeout = c.HeaderTimeout
-		}
-		streaming.Transport = transport
-	}
-	c.streamClient = &streaming
-	c.streamClientSource = base
-	return c.streamClient
 }
 
 // buildRequest creates an authenticated request shared by buffered and streaming calls.

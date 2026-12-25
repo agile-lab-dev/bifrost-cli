@@ -87,7 +87,8 @@ update      -> config
 - Also update the hard-coded usage strings (`infer.go`, `agentconfig.go`, `printHelp`), `AGENTS` and `config_paths()` in `scripts/testconfigure.py`, and `HARNESS_SOURCES.md`.
 
 **Management resource**
-- Add to `resourceRegistry` (`command/resource.go`), using `crudActions`, `withActions`, etc. Set `Auth` and `Destructive`.
+- Add to `coreResources` (`command/resource_core.go`) or `platformResources` (`command/resource_platform.go`),
+  using `crudActions`, `withActions`, etc. Set `Auth` and `Destructive`. `resourceRegistry` merges both.
 - Each route must be in `operations.Catalog` (see Operation) or in `knownPublicCatalogGap` (`command/root_test.go`).
 - Dispatch, help, `resources` and completion read the registry; `printHelp` is hand-written.
 
@@ -148,8 +149,8 @@ update      -> config
 
 ## Checks
 
-`scripts/check.sh` (module tidiness, `.golangci.yml` lint with formatting and vet, tests); `scripts/check-full.sh`
-(adds race tests, build, `scripts/testconfigure.py`, secret check, and lint, dead code, vulnerability and licence
-checks for three OSes). CI (`.github/workflows/ci.yml`) runs them
+`scripts/check.sh` (module tidiness, 500-line file limit, `.golangci.yml` lint with formatting and vet, tests);
+`scripts/check-full.sh` (adds race tests, build, `scripts/testconfigure.py`, secret check, and lint, dead code,
+vulnerability and licence checks for three OSes). CI (`.github/workflows/ci.yml`) runs them
 ([ADR-0002](documents/architecture/adr/0002-enforce-quality-gates-in-ci.md)).
 `scripts/auditmanagement.py` compares server routes with the catalog; it needs gateway and Enterprise source checkouts.
