@@ -32,9 +32,9 @@ func rewriteSGRParams(params []byte) (rewritten []byte, keep bool) {
 		if !bytes.ContainsRune(part, ':') {
 			switch code, _ := strconv.Atoi(string(part)); code {
 			case 38, 48:
-				end := i + 1 + colorArgs(parts[i+1:])
-				out = append(out, parts[i:end]...)
-				i = end - 1
+				n := colorArgs(parts[i+1:])
+				out = append(out, parts[i:i+1+n]...)
+				i += n
 			case 58:
 				i += colorArgs(parts[i+1:])
 			default:
