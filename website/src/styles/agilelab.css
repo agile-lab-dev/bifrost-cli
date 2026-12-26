@@ -1,0 +1,26 @@
+/* Agile Lab: teal #02a4bd, navy #0e1f53, Poppins headings, Manrope text. */
+:root {
+  --sl-font: 'Manrope Variable';
+  --sl-color-accent-low: #07323f;
+  --sl-color-accent: #02a4bd;
+  --sl-color-accent-high: #a9e6ef;
+  --sl-color-black: #0a1330;
+  --sl-color-gray-6: #101b42;
+}
+
+:root[data-theme='light'] {
+  --sl-color-accent-low: #d5f2f6;
+  --sl-color-accent: #017a8c;
+  --sl-color-accent-high: #0e1f53;
+  --sl-color-white: #0e1f53;
+  --sl-color-black: #ffffff;
+  --sl-color-gray-6: #f3f5fb;
+}
+
+h1,
+h2,
+h3,
+h4,
+.site-title {
+  font-family: 'Poppins', var(--sl-font-system);
+}

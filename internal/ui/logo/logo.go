@@ -4,7 +4,12 @@ package logo
 import (
 	"fmt"
 	"strings"
+
+	"github.com/charmbracelet/lipgloss"
 )
+
+// BrandColor is the Agile Lab teal.
+const BrandColor = lipgloss.Color("#02a4bd")
 
 const compact = "BIFROST CLI"
 
@@ -25,9 +30,9 @@ func Render(width int) string {
 		"║   ╚═════╝ ╚═╝╚═╝     ╚═╝  ╚═╝ ╚═════╝ ╚══════╝   ╚═╝      ║",
 		"║                                                           ║",
 		"║═══════════════════════════════════════════════════════════║",
-		"║                          CLI                              ║",
+		"║                    CLI  ·  by Agile Lab                   ║",
 		"║═══════════════════════════════════════════════════════════║",
-		"║             https://github.com/maximhq/bifrost            ║",
+		"║        https://github.com/agile-lab-dev/bifrost-cli       ║",
 		"╚═══════════════════════════════════════════════════════════╝",
 	}, "\n")
 }
@@ -43,13 +48,14 @@ func BootHeader(width int, version, commit, source string, noColor bool) string 
 
 	var b strings.Builder
 	b.WriteString("\n\n")
-	b.WriteString(Render(width))
-	b.WriteString("\n")
-	if noColor {
-		b.WriteString(meta)
-	} else {
-		b.WriteString("\033[2;36m" + meta + "\033[0m")
+	art, info := lipgloss.NewStyle(), lipgloss.NewStyle()
+	if !noColor {
+		art = art.Foreground(BrandColor)
+		info = art.Faint(true)
 	}
+	b.WriteString(art.Render(Render(width)))
+	b.WriteString("\n")
+	b.WriteString(info.Render(meta))
 	b.WriteString("\n")
 	return b.String()
 }

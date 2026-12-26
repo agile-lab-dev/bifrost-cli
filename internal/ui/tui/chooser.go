@@ -16,9 +16,9 @@ import (
 )
 
 const (
-	issuesURL = "https://github.com/maximhq/bifrost/issues/new"
-	repoURL   = "https://github.com/maximhq/bifrost"
-	docsURL   = "https://docs.getbifrost.ai/quickstart/cli/getting-started"
+	issuesURL = "https://github.com/agile-lab-dev/bifrost-cli/issues/new"
+	repoURL   = "https://github.com/agile-lab-dev/bifrost-cli"
+	docsURL   = "https://agile-lab-dev.github.io/bifrost-cli/"
 )
 
 // HarnessOption represents a selectable coding harness (e.g. Claude Code, Codex)

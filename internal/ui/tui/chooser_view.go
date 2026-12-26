@@ -10,7 +10,12 @@ import (
 
 // chooserStyles are the text styles the chooser shares between phases.
 type chooserStyles struct {
-	hint, label, errorStyle, accent, cyan lipgloss.Style
+	hint, label, errorStyle, accent, brand lipgloss.Style
+}
+
+// headingStyle is the style of popup and section titles.
+func headingStyle() lipgloss.Style {
+	return lipgloss.NewStyle().Bold(true).Foreground(logo.BrandColor)
 }
 
 // newChooserStyles returns the colours of the chooser.
@@ -20,7 +25,7 @@ func newChooserStyles() chooserStyles {
 		label:      lipgloss.NewStyle().Foreground(lipgloss.Color("241")),
 		errorStyle: lipgloss.NewStyle().Foreground(lipgloss.Color("196")),
 		accent:     lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("28")),
-		cyan:       lipgloss.NewStyle().Foreground(lipgloss.Color("6")),
+		brand:      lipgloss.NewStyle().Foreground(logo.BrandColor),
 	}
 }
 
@@ -71,8 +76,7 @@ func (m chooserModel) layoutView(st chooserStyles, title, bodyStr, footer string
 		m.returnToSummary && (m.phase == phaseHarness || m.phase == phaseModel || m.phase == phaseWorktree)
 	logoBlock := ""
 	if !hideLogo {
-		logoColor := lipgloss.NewStyle().Foreground(lipgloss.Color("245"))
-		logoBlock = logoColor.Render(logo.Render(w))
+		logoBlock = st.brand.Render(logo.Render(w))
 	}
 
 	// Meta line
@@ -199,7 +203,7 @@ func renderChooserPopup(title, content string, width int) string {
 		BorderForeground(lipgloss.Color("240"))
 
 	var b strings.Builder
-	b.WriteString(lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("6")).Render(title))
+	b.WriteString(headingStyle().Render(title))
 	b.WriteString("\n")
 	b.WriteString(strings.TrimRight(content, "\n"))
 	return box.Render(b.String())

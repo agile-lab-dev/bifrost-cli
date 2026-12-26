@@ -1,0 +1,39 @@
+---
+title: Bifrost CLI
+description: Coding agents and gateway management for Bifrost, by Agile Lab.
+template: splash
+hero:
+  tagline: One CLI to run your coding agents through a Bifrost gateway, and to manage it. By Agile Lab.
+  actions:
+    - text: Get started
+      link: /bifrost-cli/start/getting-started/
+      icon: right-arrow
+    - text: GitHub
+      link: https://github.com/agile-lab-dev/bifrost-cli
+      icon: external
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+<CardGrid stagger>
+  <Card title="Launch coding agents" icon="rocket">
+    Claude Code, Codex, OpenCode, Gemini CLI, Pi and Antigravity, pointed at your gateway.
+  </Card>
+  <Card title="Keep secrets safe" icon="approve-check">
+    Credentials live in the operating-system keyring, separated by purpose.
+  </Card>
+  <Card title="Manage the gateway" icon="setting">
+    Providers, virtual keys, teams, budgets and every bundled API operation.
+  </Card>
+  <Card title="Sign in with SSO" icon="seti:lock">
+    Browser sign-in on Bifrost Enterprise, with token refresh.
+  </Card>
+</CardGrid>
+
+<CardGrid>
+  <LinkCard title="Coding agents" href="/bifrost-cli/guides/coding-agents/" />
+  <LinkCard title="CLI reference" href="/bifrost-cli/reference/cli/" />
+</CardGrid>
+
+Bifrost CLI is a friendly fork of the CLI in [maximhq/bifrost](https://github.com/maximhq/bifrost), released under the Apache 2.0 license.

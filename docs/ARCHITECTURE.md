@@ -156,6 +156,8 @@ install of the published release on Linux, macOS and Windows. The tag is the onl
 Assets: `bifrost_<os>_<arch>[.exe]`, `checksums.txt`, `install.sh`, `install.ps1`, `LICENSE`.
 `internal/update` and the install scripts request these names; the latest tag is read from the
 `releases/latest` redirect, which skips pre-releases. Only the highest version is marked latest.
+For that version only, after the install check, the workflow deploys `website/` (Astro Starlight) to GitHub Pages
+([ADR-0005](documents/architecture/adr/0005-publish-a-starlight-documentation-site-on-release.md)).
 
 ## Limitations observed
 
