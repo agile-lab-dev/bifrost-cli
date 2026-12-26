@@ -51,7 +51,7 @@ func (m chooserModel) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.backToTabs = true
 		return m, tea.Quit
 	}
-	textPhase := m.phase == phaseBaseURL || m.phase == phaseVirtualKey || m.phase == phaseModel || m.phase == phaseWorktree
+	textPhase := m.phase == phaseBaseURL || m.phase == phaseVirtualKey || m.phase == phaseModel || m.phase == phaseWorktree || m.summaryEditing
 	canTriggerUpdate := strings.TrimSpace(m.cfg.UpdateVersion) != "" && !textPhase
 	if canTriggerUpdate && (s == "y" || s == "Y") {
 		m.updateRequested = true
