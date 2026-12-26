@@ -33,11 +33,11 @@ type Harness struct {
 	// PreLaunch is called before launching the harness binary. It can write
 	// config files and return extra environment variables to inject. The
 	// returned cleanup function is deferred after the process exits.
-	PreLaunch func(baseURL, apiKey, model string, prices PriceLookup) (extraEnv []string, cleanup func(), err error)
+	PreLaunch func(baseURL, apiKey, model string, models ModelLookup) (extraEnv []string, cleanup func(), err error)
 	// WriteNativeConfig persists the bifrost connection settings into the
 	// harness CLI's own config file so the same configuration is available
 	// when users launch the CLI directly outside bifrost.
-	WriteNativeConfig func(baseURL, apiKey, model string, prices PriceLookup) error
+	WriteNativeConfig func(baseURL, apiKey, model string, models ModelLookup) error
 	// NativeConfigPath is the human-readable path to the file that
 	// WriteNativeConfig modifies (e.g. "~/.claude/settings.json").
 	// Used to inform the user in the confirmation prompt.

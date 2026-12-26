@@ -1,3 +1,4 @@
+[fix]: Pi and OpenCode list every gateway chat model, with its price and token limits, instead of only the selected one; `configure opencode` removes Bifrost models the gateway no longer lists
 [feat]: Pi and OpenCode cost stats use the gateway's model prices, and `bifrost models claude-pricing` prints them as Claude Code managed settings
 [feat]: add the gateway's chat models to Copilot Chat in VS Code with `bifrost configure vscode`, and remove them with `bifrost unconfigure vscode`
 [feat]: per-role Claude Code models on each context, via `bifrost context set-model`, `unset-model`, and `models`, or from the chooser with `c`

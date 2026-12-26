@@ -82,7 +82,7 @@ func (r *Runner) configureHarness(ctx context.Context, env *environment, args []
 	write := nativeWrite{
 		env: env, agent: agent, options: options, endpoint: endpoint,
 		receiptPath: receiptPath, paths: paths, receipt: receipt, managed: managed,
-		prices: r.modelPrices(ctx, env, options.project, nil),
+		models: r.modelLookup(ctx, env, options.project, nil),
 	}
 	if err := write.run(); err != nil {
 		if reconfiguring {
@@ -153,7 +153,7 @@ type nativeWrite struct {
 	paths       []string
 	receipt     *configReceipt
 	managed     map[string]string // Claude model variables Bifrost last wrote
-	prices      harness.PriceLookup
+	models      harness.ModelLookup
 }
 
 // run writes the native config, project headers and Claude role models,
@@ -165,7 +165,7 @@ func (w nativeWrite) run() error {
 			return err
 		}
 	}
-	if err := w.agent.WriteNativeConfig(w.endpoint, w.env.VirtualKey, strings.TrimSpace(w.options.model), w.prices); err != nil {
+	if err := w.agent.WriteNativeConfig(w.endpoint, w.env.VirtualKey, strings.TrimSpace(w.options.model), w.models); err != nil {
 		return err
 	}
 	if err := harness.WriteProjectConfig(w.agent.ID, w.paths, w.options.project); err != nil {

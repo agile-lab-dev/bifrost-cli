@@ -310,16 +310,16 @@ func (r *Runner) runHarness(ctx context.Context, env *environment, args []string
 		Harness:      agent, BaseURL: env.Client.BaseURL, VirtualKey: env.VirtualKey, AgentToken: agentToken,
 		Context: env.ProfileID, StatePath: env.StatePath, TokenHelperCommand: tokenHelperCommand,
 		Project: project, Model: strings.TrimSpace(model), Worktree: strings.TrimSpace(worktree), Args: fs.Args(),
-		Prices: r.modelPrices(ctx, env, project, models),
+		Models: r.modelLookup(ctx, env, project, models),
 	})
 }
 
-// modelPrices looks up what the gateway charges, for a launch or configure.
-// models is an already fetched /v1/models response, or nil.
-func (r *Runner) modelPrices(ctx context.Context, env *environment, project config.Project, models []byte) harness.PriceLookup {
-	return app.PriceLookup(func() ([]byte, error) {
-		if models != nil {
-			return models, nil
+// modelLookup looks up the gateway's models, for a launch or configure.
+// fetched is an already fetched /v1/models response, or nil.
+func (r *Runner) modelLookup(ctx context.Context, env *environment, project config.Project, fetched []byte) harness.ModelLookup {
+	return app.ModelLookup(func() ([]byte, error) {
+		if fetched != nil {
+			return fetched, nil
 		}
 		return fetchModels(ctx, env, project)
 	}, r.ErrOut)

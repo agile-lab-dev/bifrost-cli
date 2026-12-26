@@ -247,6 +247,47 @@ class CLIProcessTests(unittest.TestCase):
                 self.assertEqual(path.read_bytes(), original)
                 self.assertEqual(list((home / "bifrost/receipts").glob("*.json")), [])
 
+    def test_pi_and_opencode_list_gateway_chat_models(self):
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(json.dumps({"data": [
+                    {"id": "provider/a", "max_input_tokens": 100, "max_output_tokens": 10},
+                    {"id": "provider/b"},
+                    {"id": "provider/embed", "supported_methods": ["embedding"]}]}).encode())
+
+            def log_message(self, *args):
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            base = f"http://127.0.0.1:{server.server_port}"
+            for agent in ("pi", "opencode"):
+                with self.subTest(agent=agent), tempfile.TemporaryDirectory() as directory:
+                    home = Path(directory)
+                    env = isolated_env(home)
+                    path = config_paths(home, agent)[0]
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    original = b'{"theme": "keep"}\n'
+                    path.write_bytes(original)
+
+                    self.cli(env, "configure", agent, "--model", "provider/a", base=base)
+                    config = json.loads(path.read_text())
+                    if agent == "pi":
+                        ids = [m["id"] for m in config["providers"]["bifrost"]["models"]]
+                    else:
+                        ids = sorted(config["provider"]["bifrost"]["models"])
+                    self.assertEqual(ids, ["provider/a", "provider/b"])
+
+                    self.cli(env, "unconfigure", agent, base=base)
+                    self.assertEqual(path.read_bytes(), original)
+        finally:
+            server.shutdown()
+            server.server_close()
+
     def test_vscode_configure_and_restore_one_provider(self):
         received = []
 
