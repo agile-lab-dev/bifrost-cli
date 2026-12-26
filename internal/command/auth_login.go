@@ -11,6 +11,7 @@ import (
 
 	"github.com/maximhq/bifrost/cli/internal/browserauth"
 	"github.com/maximhq/bifrost/cli/internal/client"
+	"github.com/maximhq/bifrost/cli/internal/envvar"
 	"github.com/maximhq/bifrost/cli/internal/secrets"
 	"github.com/maximhq/bifrost/cli/internal/sessionauth"
 )
@@ -29,7 +30,7 @@ func (r *Runner) authLogin(ctx context.Context, env *environment, args []string)
 	fs.StringVar(&username, "username", "", "dashboard admin username")
 	fs.BoolVar(&passwordStdin, "password-stdin", false, "read the password from stdin")
 	fs.BoolVar(&noBrowser, "no-browser", false, "print the sign-in URL without opening a browser")
-	fs.StringVar(&callbackPort, "callback-port", os.Getenv(browserauth.CallbackPortEnv), "fixed loopback port for the SSO callback (default: any free port; env "+browserauth.CallbackPortEnv+")")
+	fs.StringVar(&callbackPort, "callback-port", os.Getenv(envvar.CallbackPort), "fixed loopback port for the SSO callback (default: any free port; env "+envvar.CallbackPort+")")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}

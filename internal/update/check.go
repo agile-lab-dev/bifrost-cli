@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/maximhq/bifrost/cli/internal/config"
+	"github.com/maximhq/bifrost/cli/internal/envvar"
 )
 
 const (
@@ -63,7 +64,7 @@ func doCheck(base, currentVersion, statePath string) *CheckResult {
 	if !isReleaseBuild(currentVersion) {
 		return nil
 	}
-	if envSet("BIFROST_NO_UPDATE_CHECK") {
+	if envSet(envvar.NoUpdateCheck) {
 		return nil
 	}
 

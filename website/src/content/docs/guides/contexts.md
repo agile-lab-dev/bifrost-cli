@@ -34,15 +34,22 @@ The following environment variables provide temporary or CI configuration.
 Credential variables override keyring values when the command consumes that
 credential:
 
-- `BIFROST_BASE_URL`
-- `BIFROST_CONTEXT`
-- `BIFROST_VIRTUAL_KEY`
-- `BIFROST_MANAGEMENT_KEY`
-- `BIFROST_SESSION_TOKEN`
-- `BIFROST_AGENT_TOKEN`
-- `BIFROST_AGENT_VIRTUAL_KEY_ID`
-- `BIFROST_OUTPUT`
-- `BIFROST_CALLBACK_PORT` (fixed loopback port for the Enterprise SSO callback)
+<!-- generated:environment -->
+| Variable | Value |
+|---|---|
+| `BIFROST_BASE_URL` | Gateway URL |
+| `BIFROST_CONTEXT` | Named gateway context |
+| `BIFROST_OUTPUT` | Output format: table, json, yaml, or raw |
+| `BIFROST_MODEL` | Default model of `chat`, `run` and `configure` |
+| `BIFROST_VIRTUAL_KEY` | Inference virtual key |
+| `BIFROST_MANAGEMENT_KEY` | Management API key |
+| `BIFROST_SESSION_TOKEN` | OSS dashboard session token |
+| `BIFROST_AGENT_TOKEN` | Enterprise SSO access token, for the current process only |
+| `BIFROST_AGENT_REFRESH_TOKEN` | Enterprise SSO refresh token; only `auth status` reads it |
+| `BIFROST_AGENT_VIRTUAL_KEY_ID` | ID of the assigned virtual key to use with SSO |
+| `BIFROST_CALLBACK_PORT` | Fixed loopback port for the Enterprise SSO callback |
+| `BIFROST_NO_UPDATE_CHECK` | `1` or `true` skips the launcher's update check |
+<!-- /generated -->
 
 `BIFROST_AGENT_TOKEN` supplies an access token for the current process only.
 Automatic SSO refresh requires the access/refresh pair stored by

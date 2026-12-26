@@ -11,6 +11,7 @@ import (
 	"github.com/maximhq/bifrost/cli/internal/apis"
 	"github.com/maximhq/bifrost/cli/internal/browserauth"
 	"github.com/maximhq/bifrost/cli/internal/client"
+	"github.com/maximhq/bifrost/cli/internal/envvar"
 	"github.com/maximhq/bifrost/cli/internal/runtime"
 	"github.com/maximhq/bifrost/cli/internal/secrets"
 	"github.com/maximhq/bifrost/cli/internal/sessionauth"
@@ -78,9 +79,9 @@ func (a *App) enterpriseAuthenticator(profileID, baseURL string) sessionauth.Aut
 // sign-in would swallow the chooser's keystrokes, so remote users are pointed
 // at `bifrost auth login` instead.
 func (a *App) loginEnterpriseSSO(ctx context.Context, profileID, baseURL string) (string, error) {
-	callbackPort, err := browserauth.ParseCallbackPort(os.Getenv(browserauth.CallbackPortEnv))
+	callbackPort, err := browserauth.ParseCallbackPort(os.Getenv(envvar.CallbackPort))
 	if err != nil {
-		return "", fmt.Errorf("%s: %w", browserauth.CallbackPortEnv, err)
+		return "", fmt.Errorf("%s: %w", envvar.CallbackPort, err)
 	}
 	authenticator := a.enterpriseAuthenticator(profileID, baseURL)
 	authenticator.Client.CallbackPort = callbackPort

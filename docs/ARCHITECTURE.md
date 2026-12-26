@@ -25,6 +25,7 @@ Bifrost CLI (`github.com/maximhq/bifrost/cli`, binary `bifrost`): an interactive
 | `installer` | npm install of harnesses |
 | `mcp` | Best-effort registration of the gateway MCP server |
 | `update` | Version check and checksum-verified self-update from GitHub Releases |
+| `envvar` | Names and descriptions of the `BIFROST_` environment variables |
 | `testenv` | Test-only: temporary home, caller variables cleared |
 
 ## Dependencies (internal imports only, "A -> B" = A imports B)
@@ -32,10 +33,10 @@ Bifrost CLI (`github.com/maximhq/bifrost/cli`, binary `bifrost`): an interactive
 ```
 main        -> command
 command     -> app, runtime, harness, client, browserauth, sessionauth, secrets, config,
-               agentapi, apis, operations, output, update
+               agentapi, apis, operations, output, update, envvar
 app         -> runtime, harness, client, browserauth, sessionauth, secrets, config,
-               apis, ui/tui, ui/logo, installer, mcp, update
-runtime     -> harness, config, apis
+               apis, ui/tui, ui/logo, installer, mcp, update, envvar
+runtime     -> harness, config, apis, envvar
 ui/tui      -> harness, ui/logo
 mcp         -> harness, apis
 installer   -> harness
@@ -44,10 +45,10 @@ agentapi    -> client
 client      -> secrets
 browserauth -> client
 sessionauth -> browserauth, config, secrets
-update      -> config
+update      -> config, envvar
 ```
 
-`apis`, `config`, `secrets`, `operations`, `operations/gen`, `output`, `ui/logo`, `testenv` import no internal package.
+`apis`, `config`, `secrets`, `operations`, `operations/gen`, `output`, `ui/logo`, `testenv`, `envvar` import no internal package.
 `architecture_test.go` fails when an import on any OS and this graph differ.
 
 ## Main flows

@@ -13,6 +13,7 @@ import (
 	"github.com/maximhq/bifrost/cli/internal/app"
 	"github.com/maximhq/bifrost/cli/internal/client"
 	"github.com/maximhq/bifrost/cli/internal/config"
+	"github.com/maximhq/bifrost/cli/internal/envvar"
 	"github.com/maximhq/bifrost/cli/internal/harness"
 	"github.com/maximhq/bifrost/cli/internal/runtime"
 )
@@ -345,7 +346,7 @@ func claudeModels(env *environment) map[string]string {
 
 // defaultModel resolves environment, profile, and launcher selection model defaults.
 func defaultModel(env *environment) string {
-	if model := strings.TrimSpace(environmentDefault("BIFROST_MODEL", "")); model != "" {
+	if model := strings.TrimSpace(environmentDefault(envvar.Model, "")); model != "" {
 		return model
 	}
 	if env.Profile != nil {

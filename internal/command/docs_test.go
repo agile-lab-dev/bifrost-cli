@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/maximhq/bifrost/cli/internal/config"
+	"github.com/maximhq/bifrost/cli/internal/envvar"
 	"github.com/maximhq/bifrost/cli/internal/harness"
 )
 
@@ -125,9 +126,11 @@ func TestDocsAgents(t *testing.T) {
 		names := strings.Join(append([]string{id}, harness.Aliases(id)...), ", ")
 		commands = append(commands, []string{agent.Label, code(names)})
 		credentials = append(credentials, []string{agent.Label, mark(agent.AgentTokenEnv != ""), mark(agent.APIKeyEnv != "")})
-		projects = append(projects, []string{agent.Label,
+		projects = append(projects, []string{
+			agent.Label,
 			mark(harness.ValidateProject(id, project, false) == nil),
-			mark(harness.ValidateProject(id, project, true) == nil)})
+			mark(harness.ValidateProject(id, project, true) == nil),
+		})
 	}
 	checkGeneratedBlock(t, "guides/coding-agents.md", "agents", markdownTable([]string{"Agent", "Commands"}, commands))
 	checkGeneratedBlock(t, "guides/enterprise-sso.md", "agent-credentials",
@@ -149,4 +152,14 @@ func TestDocsResources(t *testing.T) {
 	}
 	checkGeneratedBlock(t, "guides/management.md", "resources",
 		"- **OSS:** "+strings.Join(open, ", ")+"\n- **Enterprise:** "+strings.Join(enterprise, ", ")+"\n")
+}
+
+func TestDocsEnvironmentVariables(t *testing.T) {
+	var rows [][]string
+	for _, variable := range envvar.All {
+		if !variable.Internal {
+			rows = append(rows, []string{code(variable.Name), variable.Description})
+		}
+	}
+	checkGeneratedBlock(t, "guides/contexts.md", "environment", markdownTable([]string{"Variable", "Value"}, rows))
 }
