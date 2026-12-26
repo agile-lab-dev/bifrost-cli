@@ -76,7 +76,7 @@ func (m chooserModel) layoutView(st chooserStyles, title, bodyStr, footer string
 		m.returnToSummary && (m.phase == phaseHarness || m.phase == phaseModel || m.phase == phaseWorktree)
 	logoBlock := ""
 	if !hideLogo {
-		logoBlock = st.brand.Render(logo.Render(w))
+		logoBlock = logo.Render(w, true)
 	}
 
 	// Meta line
