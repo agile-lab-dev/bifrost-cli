@@ -7,6 +7,7 @@ Run `bifrost <command> --help` for the options of a command.
 
 ## Commands
 
+<!-- generated:commands -->
 | Command | Purpose |
 |---|---|
 | `launch` | Open the coding-agent launcher |
@@ -49,9 +50,11 @@ Run `bifrost <command> --help` for the options of a command.
 | `api` | Discover and call bundled OpenAPI operations |
 | `update`, `version` | Update or inspect this CLI |
 | `completion` | Generate shell completion |
+<!-- /generated -->
 
 ## Global flags
 
+<!-- generated:global-flags -->
 | Flag | Effect |
 |---|---|
 | `--context NAME` | Select a named gateway context |
@@ -60,14 +63,19 @@ Run `bifrost <command> --help` for the options of a command.
 | `--timeout DURATION` | Request timeout; header timeout for streams (default 30s) |
 | `--debug` | Print request diagnostics |
 | `--quiet` | Suppress successful response output |
+<!-- /generated -->
 
 ## Exit codes
 
+<!-- generated:exit-codes -->
 | Code | Meaning |
 |---|---|
 | `0` | Success |
-| `1` | General or usage error |
-| `3` | Authentication or authorization |
+| `1` | General/usage error |
+| `3` | Authentication/authorization |
 | `4` | Not found |
 | `5` | Conflict |
-| `6` | Timeout, HTTP 5xx, DNS or connection failure |
+| `6` | Timeout or gateway/server unavailable |
+<!-- /generated -->
+
+"Unavailable" (`6`) covers timeouts, HTTP 5xx, and DNS or connection failures.

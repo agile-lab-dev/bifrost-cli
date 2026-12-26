@@ -92,6 +92,11 @@ No breaking change to CLI commands, config or storage.
 **When** read
 **Then** it has intro, install, quickstart and site links, and no link to upstream CLI docs
 
+### AC-9: Generated documentation
+**Given** a command, global flag, exit code, agent, resource or `BIFROST_*` variable changes
+**When** `go test ./...` runs before the marked blocks of the site are regenerated
+**Then** it fails. `go test ./internal/command -run Docs -update` rewrites the blocks. Replaces AC-6.
+
 ## Tasks
 
 - [x] T1: New URLs, banner and colours, tests first. AC-1, AC-2, AC-3
@@ -100,7 +105,11 @@ No breaking change to CLI commands, config or storage.
 - [x] T4 (after T3): Command coverage test. AC-6
 - [x] T5 (after T2): CI docs job and release deploy job. AC-5, AC-7
 - [x] T6: Docs guidelines, Definition of Done, PR template, architecture note, ADR-0005 (Starlight and release publishing), changelog.
-- [ ] T7 (before the first release): Enable Pages with source "GitHub Actions" and add the `v*` tag rule. AC-7
+- [x] T7 (before the first release): Enable Pages with source "GitHub Actions" and add the `v*` tag rule. AC-7
+- [x] T8: Generate the CLI reference tables from the `help` data. AC-9
+- [ ] T9: Generate the agent, project support and resource tables. AC-9
+- [ ] T10: `internal/envvar` registry and generated variable table. AC-9
+- [ ] T11: Docs guidelines: how to keep the docs current. AC-9
 
 ## Assumptions
 

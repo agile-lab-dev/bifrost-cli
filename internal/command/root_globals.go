@@ -92,10 +92,14 @@ func (r *Runner) parseGlobals(args []string) (globalOptions, []string, error) {
 	return options, remaining, nil
 }
 
+// The global flags that splitGlobalArgs takes out of a command line.
+var (
+	globalValueFlags = map[string]bool{"--context": true, "--base-url": true, "--output": true, "--timeout": true}
+	globalBoolFlags  = map[string]bool{"--debug": true, "--quiet": true}
+)
+
 // splitGlobalArgs removes known global flags while preserving command argument order.
 func splitGlobalArgs(args []string) ([]string, []string, error) {
-	valueFlags := map[string]bool{"--context": true, "--base-url": true, "--output": true, "--timeout": true}
-	boolFlags := map[string]bool{"--debug": true, "--quiet": true}
 	globalArgs := []string{}
 	remaining := []string{}
 	for index := 0; index < len(args); index++ {
@@ -116,11 +120,11 @@ func splitGlobalArgs(args []string) ([]string, []string, error) {
 			name = before
 			hasInlineValue = true
 		}
-		if boolFlags[name] {
+		if globalBoolFlags[name] {
 			globalArgs = append(globalArgs, argument)
 			continue
 		}
-		if valueFlags[name] && !commandOwnsGlobalFlag(remaining, name) {
+		if globalValueFlags[name] && !commandOwnsGlobalFlag(remaining, name) {
 			globalArgs = append(globalArgs, argument)
 			if hasInlineValue {
 				continue
