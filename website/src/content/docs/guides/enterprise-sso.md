@@ -150,14 +150,22 @@ it writes no credential.
 
 Harness authentication and refresh behavior is intentionally explicit:
 
-| Harness | Enterprise agent token | Virtual key | Refresh caveat |
-| --- | --- | --- | --- |
-| Claude Code | Yes | Yes | `apiKeyHelper` can refresh during the session |
-| Codex CLI | Yes | Yes | Token is fixed for the process; restart after expiry |
-| OpenCode | Yes | Yes | Token is fixed for the process; restart after expiry |
-| Gemini CLI | No | Yes | Requires a virtual key when inference auth is enabled |
-| Pi | Yes | Yes | Token is fixed for the process; restart after expiry |
-| Antigravity CLI | No | Yes | Gemini API-key mode requires a virtual key |
+<!-- generated:agent-credentials -->
+| Agent | Enterprise agent token | Virtual key |
+|---|---|---|
+| Antigravity CLI | No | Yes |
+| Claude Code | Yes | Yes |
+| Codex CLI | Yes | Yes |
+| Gemini CLI | No | Yes |
+| Opencode | Yes | Yes |
+| Pi | Yes | Yes |
+<!-- /generated -->
+
+An agent that cannot use the token needs a virtual key when inference auth is
+enabled. During a session:
+
+- **Claude Code:** `apiKeyHelper` can refresh the token.
+- **Codex CLI, OpenCode, Pi:** the token is fixed for the process; restart after expiry.
 
 Gemini API-key mode sends credentials as `x-goog-api-key`, while Enterprise
 agent sessions authenticate through `Authorization: Bearer`. Do not place an

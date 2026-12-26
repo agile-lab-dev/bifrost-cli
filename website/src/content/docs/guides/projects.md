@@ -12,4 +12,15 @@ bifrost configure claude --project-name customer-alpha
 bifrost auth print-token --format claude-desktop --project-id PROJECT_ID
 ```
 
-Project-scoped launches support Claude Code, Codex, OpenCode, Pi, and Gemini. Persistent project configuration supports Claude Code, Codex, OpenCode, and Pi. Other combinations return an error. The interactive chooser has no project selector. Native arguments belong after `--`; managed native settings can override generated settings. Desktop helper JSON contains a token and must not be logged or committed.
+<!-- generated:agent-projects -->
+| Agent | Project launch | Project `configure` |
+|---|---|---|
+| Antigravity CLI | No | No |
+| Claude Code | Yes | Yes |
+| Codex CLI | Yes | Yes |
+| Gemini CLI | Yes | No |
+| Opencode | Yes | Yes |
+| Pi | Yes | Yes |
+<!-- /generated -->
+
+Unsupported combinations return an error. The interactive chooser has no project selector. Native arguments belong after `--`; managed native settings can override generated settings. Desktop helper JSON contains a token and must not be logged or committed.

@@ -213,11 +213,29 @@ func DetectVersion(h Harness) string {
 	return s
 }
 
+// aliases maps the other public names of an agent to its ID.
+var aliases = map[string]string{"agui": "antigravity", "agy": "antigravity", "anti-gravity": "antigravity"}
+
 // CanonicalID normalizes public aliases without consulting the harness registry.
 func CanonicalID(id string) string {
-	switch strings.ToLower(strings.TrimSpace(id)) {
-	case "anti-gravity", "agy", "agui", "antigravity":
-		return "antigravity"
+	name := strings.ToLower(strings.TrimSpace(id))
+	if canonical, ok := aliases[name]; ok {
+		return canonical
+	}
+	if name == "antigravity" {
+		return name
 	}
 	return id
+}
+
+// Aliases returns the sorted other names of the agent with the given ID.
+func Aliases(id string) []string {
+	var names []string
+	for alias, canonical := range aliases {
+		if canonical == id {
+			names = append(names, alias)
+		}
+	}
+	sort.Strings(names)
+	return names
 }

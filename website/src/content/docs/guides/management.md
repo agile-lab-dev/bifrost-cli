@@ -18,14 +18,15 @@ bifrost resources list                   # discover every first-class resource
 bifrost resources describe access-profiles
 ```
 
-The first-class registry covers OSS resources (providers and credentials,
-virtual keys, teams, customers, routing, model configs, pricing, prompts,
-plugins, skills, webhooks, MCP, logs, notifications, and gateway config) plus
-Enterprise resources (users, projects, business units, access profiles, RBAC,
-audit logs, prompt deployments, administrative keys, alerting, guardrails,
-circuit breakers, network trust, cluster, branding, licensing, and edge/device
-policy). `bifrost resources list --output json` is the authoritative list for
-the installed binary.
+The first-class resources are:
+
+<!-- generated:resources -->
+- **OSS:** `agent-gateway`, `agent-history`, `budgets`, `complexity-analyzer`, `credentials`, `customers`, `feature-flags`, `gateway-config`, `governance-providers`, `jobs`, `logs`, `mcp-clients`, `mcp-library`, `mcp-logs`, `mcp-sessions`, `model-configs`, `model-groups`, `models`, `notifications`, `oauth2-sessions`, `plugins`, `pricing-overrides`, `prompt-folders`, `prompt-sessions`, `prompt-versions`, `prompts`, `providers`, `proxy-config`, `rate-limits`, `responses`, `rss`, `rss-feeds`, `skills`, `teams`, `videos`, `virtual-keys`, `virtual-mcps`, `warp-config`, `warp-conversations`, `warp-log-index`, `webhooks`
+- **Enterprise:** `access-profiles`, `adaptive-routing`, `adaptive-routing-history`, `alert-channels`, `alert-history`, `alert-rules`, `audit-logs`, `branding`, `budget-requests`, `business-units`, `circuit-breakers`, `cluster`, `devices`, `edge`, `guardrail-rules`, `guardrails`, `identity-providers`, `large-payload-config`, `license`, `load-balancer-config`, `managed-apps`, `managed-mcp-servers`, `management-keys`, `my-budget-requests`, `network-trust`, `org-chart`, `projects`, `prompt-deployments`, `provisioning`, `rbac`, `roles`, `users`
+<!-- /generated -->
+
+`bifrost resources list --output json` is the authoritative list for the
+installed binary.
 
 JSON-backed first-class management mutations and `bifrost api call` accept
 either inline JSON or a file. They support credential-free dry runs, and

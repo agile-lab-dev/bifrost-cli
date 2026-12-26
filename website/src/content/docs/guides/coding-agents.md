@@ -3,6 +3,19 @@ title: Coding agents
 description: Launch and configure Claude Code, Codex, OpenCode, Gemini CLI, Pi and Antigravity.
 ---
 
+## Agents
+
+<!-- generated:agents -->
+| Agent | Commands |
+|---|---|
+| Antigravity CLI | `antigravity`, `agui`, `agy`, `anti-gravity` |
+| Claude Code | `claude` |
+| Codex CLI | `codex` |
+| Gemini CLI | `gemini` |
+| Opencode | `opencode` |
+| Pi | `pi` |
+<!-- /generated -->
+
 ## Launch and configure
 
 ```bash
@@ -32,7 +45,7 @@ bifrost configure anti-gravity --model gemini/gemini-2.5-pro
 bifrost unconfigure anti-gravity
 ```
 
-All six agents support persistent configuration with a virtual key. Codex embeds
+All agents support persistent configuration with a virtual key. Codex embeds
 the key in its custom provider in `config.toml` and preserves `auth.json`; it honors
 `CODEX_HOME`. OpenCode honors `XDG_CONFIG_HOME` and `OPENCODE_CONFIG`, and needs
 a model on first configuration. Gemini uses `settings.json` and `.gemini/.env`;
@@ -49,8 +62,8 @@ Pi and OpenCode list every chat model of the gateway: see
 [model lists](/bifrost-cli/guides/models-and-pricing/#model-lists).
 
 Antigravity CLI uses the `agy` executable. Install it using Google's official
-instructions before launching. `bifrost antigravity`, `bifrost anti-gravity`,
-`bifrost agy`, and `bifrost AGUI` are equivalent, including for configure/unconfigure.
+instructions before launching. Its command names are equivalent, including for
+configure/unconfigure.
 Its native `~/.gemini/antigravity-cli/settings.json` selects the Gemini API provider
 and custom model. Persistent configuration also adds a managed `agy` function to
 Bash's `.bashrc` or Zsh's `.zshrc` (honoring `ZDOTDIR`) because the native CLI reads

@@ -1,11 +1,15 @@
 package command
 
 import (
+	"maps"
 	"os"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/maximhq/bifrost/cli/internal/config"
+	"github.com/maximhq/bifrost/cli/internal/harness"
 )
 
 const docsRoot = "../../website/src/content/docs/"
@@ -105,4 +109,44 @@ func TestDocsGlobalFlagsMatchParser(t *testing.T) {
 	if !slices.Equal(listed, parsed) {
 		t.Errorf("help lists %v, the parser accepts %v", listed, parsed)
 	}
+}
+
+func TestDocsAgents(t *testing.T) {
+	mark := func(supported bool) string {
+		if supported {
+			return "Yes"
+		}
+		return "No"
+	}
+	project := config.Project{ID: "id"}
+	var commands, credentials, projects [][]string
+	for _, id := range harness.IDs() {
+		agent, _ := harness.Get(id)
+		names := strings.Join(append([]string{id}, harness.Aliases(id)...), ", ")
+		commands = append(commands, []string{agent.Label, code(names)})
+		credentials = append(credentials, []string{agent.Label, mark(agent.AgentTokenEnv != ""), mark(agent.APIKeyEnv != "")})
+		projects = append(projects, []string{agent.Label,
+			mark(harness.ValidateProject(id, project, false) == nil),
+			mark(harness.ValidateProject(id, project, true) == nil)})
+	}
+	checkGeneratedBlock(t, "guides/coding-agents.md", "agents", markdownTable([]string{"Agent", "Commands"}, commands))
+	checkGeneratedBlock(t, "guides/enterprise-sso.md", "agent-credentials",
+		markdownTable([]string{"Agent", "Enterprise agent token", "Virtual key"}, credentials))
+	checkGeneratedBlock(t, "guides/projects.md", "agent-projects",
+		markdownTable([]string{"Agent", "Project launch", "Project `configure`"}, projects))
+}
+
+// TestDocsResources splits the registry by edition: the description of an
+// Enterprise resource says so.
+func TestDocsResources(t *testing.T) {
+	var open, enterprise []string
+	for _, name := range slices.Sorted(maps.Keys(resourceRegistry)) {
+		if strings.Contains(resourceRegistry[name].Description, "Enterprise") {
+			enterprise = append(enterprise, code(name))
+		} else {
+			open = append(open, code(name))
+		}
+	}
+	checkGeneratedBlock(t, "guides/management.md", "resources",
+		"- **OSS:** "+strings.Join(open, ", ")+"\n- **Enterprise:** "+strings.Join(enterprise, ", ")+"\n")
 }
