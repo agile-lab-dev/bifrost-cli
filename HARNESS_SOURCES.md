@@ -64,6 +64,15 @@ replaces the reference, deletes the old secret and rewrites the file with a new 
 order. Per-model choices live under the provider's `settings`. VS Code watches the
 file, so no reload is needed.
 
+## Model lists and limits
+
+Checked December 26, 2026.
+
+- Pi 1.11.0: `providers.bifrost.models[]` takes `contextWindow` and `maxTokens`,
+  each optional.
+- OpenCode 1.18.30: `provider.bifrost.models.<id>.limit` requires both `context`
+  and `output`. https://opencode.ai/config.json
+
 ## Model prices
 
 Checked December 26, 2026. The gateway's `/v1/models` gives `pricing` in USD per

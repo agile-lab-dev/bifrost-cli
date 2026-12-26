@@ -362,7 +362,7 @@ func TestRunTabbedWithoutRawMode(t *testing.T) {
 	broken := errors.New("chooser broke")
 	// A launch that fails before it reaches the terminal.
 	spec := stubAgent(t)
-	spec.Harness.PreLaunch = func(string, string, string, harness.PriceLookup) ([]string, func(), error) { return nil, nil, broken }
+	spec.Harness.PreLaunch = func(string, string, string, harness.ModelLookup) ([]string, func(), error) { return nil, nil, broken }
 
 	for _, test := range []struct {
 		name   string

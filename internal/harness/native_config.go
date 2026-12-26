@@ -17,7 +17,7 @@ import (
 // Tool search lets Claude load tool definitions on demand, while gateway model
 // discovery lets it query models exposed by Bifrost's Anthropic-compatible
 // endpoint. Existing user overrides always win.
-func claudePreLaunch(_, _, model string, _ PriceLookup) ([]string, func(), error) {
+func claudePreLaunch(_, _, model string, _ ModelLookup) ([]string, func(), error) {
 	var env []string
 	if _, exists := os.LookupEnv("ENABLE_TOOL_SEARCH"); !exists {
 		env = append(env, "ENABLE_TOOL_SEARCH=true")
@@ -39,7 +39,7 @@ func claudePreLaunch(_, _, model string, _ PriceLookup) ([]string, func(), error
 // configuration is available when users launch Claude Code directly.
 //
 // It merges into the existing file, preserving any user-defined settings.
-func claudeWriteNativeConfig(baseURL, apiKey, model string, _ PriceLookup) error {
+func claudeWriteNativeConfig(baseURL, apiKey, model string, _ ModelLookup) error {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return fmt.Errorf("resolve home dir: %w", err)
@@ -99,7 +99,7 @@ func claudeWriteNativeConfig(baseURL, apiKey, model string, _ PriceLookup) error
 // codexPreLaunch creates an isolated Codex home with a Bifrost Responses provider.
 // Isolation prevents a launcher session from overwriting the user's persistent
 // Codex authentication, configuration, or session history.
-func codexPreLaunch(baseURL, _ string, model string, _ PriceLookup) ([]string, func(), error) {
+func codexPreLaunch(baseURL, _ string, model string, _ ModelLookup) ([]string, func(), error) {
 	temporaryHome, err := os.MkdirTemp("", "bifrost-codex-home-*")
 	if err != nil {
 		return nil, nil, fmt.Errorf("create temporary Codex home: %w", err)
@@ -147,7 +147,7 @@ func codexUserHome() (string, error) {
 // provider, so Codex authenticates against Bifrost without requiring an
 // OPENAI_API_KEY environment variable. auth.json is deliberately left
 // untouched to avoid overwriting a user's existing OpenAI/ChatGPT login.
-func codexWriteNativeConfig(baseURL, apiKey, model string, _ PriceLookup) error {
+func codexWriteNativeConfig(baseURL, apiKey, model string, _ ModelLookup) error {
 	dir, err := codexUserHome()
 	if err != nil {
 		return err
@@ -326,69 +326,7 @@ func writeNativeJSON(path string, value map[string]any) error {
 	return config.WriteAtomic(path, append(body, '\n'), 0o600)
 }
 
-func opencodeWriteNativeConfig(baseURL, apiKey, model string, prices PriceLookup) error {
-	paths, err := NativeConfigPaths("opencode")
-	if err != nil {
-		return err
-	}
-	settings, err := readNativeJSON(paths[0])
-	if err != nil {
-		return err
-	}
-	if strings.TrimSpace(model) == "" {
-		current, _ := settings["model"].(string)
-		if !strings.HasPrefix(current, "bifrost/") {
-			return fmt.Errorf("OpenCode requires a model; pass --model provider/model")
-		}
-		model = strings.TrimPrefix(current, "bifrost/")
-	}
-	providers, err := nativeObject(settings, "provider")
-	if err != nil {
-		return err
-	}
-	provider, err := nativeObject(providers, "bifrost")
-	if err != nil {
-		return err
-	}
-	provider["npm"], provider["name"] = "@ai-sdk/openai-compatible", "Bifrost"
-	options, err := nativeObject(provider, "options")
-	if err != nil {
-		return err
-	}
-	if _, exists := options["headers"]; exists {
-		headers, err := nativeObject(options, "headers")
-		if err != nil {
-			return err
-		}
-		for name := range headers {
-			switch strings.ToLower(name) {
-			case "authorization", "x-bf-vk", "x-api-key":
-				delete(headers, name)
-			}
-		}
-	}
-	options["baseURL"], options["apiKey"] = openAIBaseURL(baseURL), apiKey
-	if model = strings.TrimSpace(model); model != "" {
-		models, err := nativeObject(provider, "models")
-		if err != nil {
-			return err
-		}
-		if _, exists := models[model]; !exists {
-			models[model] = map[string]any{"name": model}
-		}
-		if price, ok := prices.find(model); ok {
-			entry, err := nativeObject(models, model)
-			if err != nil {
-				return err
-			}
-			entry["cost"] = price.opencodeCost()
-		}
-		settings["model"] = opencodeModelRef(model)
-	}
-	return writeNativeJSON(paths[0], settings)
-}
-
-func geminiWriteNativeConfig(baseURL, apiKey, model string, _ PriceLookup) error {
+func geminiWriteNativeConfig(baseURL, apiKey, model string, _ ModelLookup) error {
 	paths, err := NativeConfigPaths("gemini")
 	if err != nil {
 		return err

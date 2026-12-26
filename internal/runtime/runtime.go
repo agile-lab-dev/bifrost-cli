@@ -37,8 +37,8 @@ type LaunchSpec struct {
 	ClaudeModels       map[string]string // per-role models; Claude only
 	Worktree           string            // empty = no worktree, non-empty = worktree name (or " " for unnamed)
 	Args               []string
-	// Prices tells the harnesses that record costs what the gateway charges.
-	Prices harness.PriceLookup
+	// Models tells the harnesses that list models what the gateway offers.
+	Models harness.ModelLookup
 }
 
 // BuildEnv constructs the environment variables for the harness process,
@@ -227,7 +227,7 @@ func applyPreLaunch(spec LaunchSpec, env []string) ([]string, func(), error) {
 	if credential == "" {
 		credential = "dummy-key"
 	}
-	extraEnv, cleanup, err := spec.Harness.PreLaunch(endpoint, credential, spec.Model, spec.Prices)
+	extraEnv, cleanup, err := spec.Harness.PreLaunch(endpoint, credential, spec.Model, spec.Models)
 	if err != nil {
 		return nil, nil, fmt.Errorf("pre-launch %s: %w", spec.Harness.Label, err)
 	}

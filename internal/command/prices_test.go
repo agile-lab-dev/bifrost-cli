@@ -83,8 +83,51 @@ func TestConfigureSucceedsWithoutPrices(t *testing.T) {
 			if body := configuredFile(t, agent); strings.Contains(body, `"cost"`) {
 				t.Errorf("config has a cost:\n%s", body)
 			}
-			if !strings.Contains(stderr.String(), "warning: model prices unavailable") {
+			if !strings.Contains(stderr.String(), "warning: gateway models unavailable") {
 				t.Errorf("stderr = %q", stderr.String())
+			}
+		})
+	}
+}
+
+// TestConfigureListsGatewayChatModels covers the list, the default, an unpriced
+// model and unconfigure.
+func TestConfigureListsGatewayChatModels(t *testing.T) {
+	const models = `{"data":[{"id":"p/a","pricing":{"prompt":"0.000001","completion":"0.000002"}},{"id":"p/b"},{"id":"p/embed","supported_methods":["embedding"]}]}`
+	for agent, selected := range map[string]string{"pi": `"defaultModel": "p/a"`, "opencode": `"model": "bifrost/p/a"`} {
+		t.Run(agent, func(t *testing.T) {
+			runner, _, stderr := priceRunner(t, func(request *http.Request) (*http.Response, error) {
+				return jsonResponse(request, models), nil
+			})
+			paths, err := nativeConfigPaths(agent)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := runner.Run(context.Background(), []string{"configure", agent, "--model", "p/a"}); err != nil {
+				t.Fatal(err)
+			}
+			var written strings.Builder
+			for _, path := range paths {
+				body, err := os.ReadFile(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				written.Write(body)
+			}
+			body := written.String()
+			if !strings.Contains(body, `"p/b"`) || strings.Contains(body, "p/embed") || !strings.Contains(body, selected) {
+				t.Errorf("config:\n%s", body)
+			}
+			if stderr.Len() != 0 {
+				t.Errorf("stderr = %q", stderr.String())
+			}
+			if err := runner.Run(context.Background(), []string{"unconfigure", agent}); err != nil {
+				t.Fatal(err)
+			}
+			for _, path := range paths {
+				if _, err := os.Stat(path); !os.IsNotExist(err) {
+					t.Errorf("%s remains: %v", path, err)
+				}
 			}
 		})
 	}

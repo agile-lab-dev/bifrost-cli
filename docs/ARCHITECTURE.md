@@ -69,13 +69,13 @@ update      -> config
 1. Direct only: unless `--skip-verify`, check the binary and `GET /v1/models`.
 2. `PrepareLaunchAuthentication`: for Claude with an SSO token, a `print-token` helper command.
 3. `PrepareCommand`: `BuildEnv` -> `Harness.PreLaunch` -> Claude role env -> project headers -> temporary Claude `--settings`.
-   Pi and OpenCode writers ask `LaunchSpec.Prices` for the model's price, which fetches `/v1/models` on first use
-   (`app.PriceLookup`).
+   Pi and OpenCode writers ask `LaunchSpec.Models` for the gateway's chat models, which fetches `/v1/models` on first
+   use (`app.ModelLookup`).
 4. Run in a PTY (Windows: piped stdio, no tabs); run cleanups.
 
 **Persistent configure** (`command/agentconfig.go`; virtual key required)
 1. Snapshot native files (`NativeConfigPaths`) into `receipts/<context>-<agent>.json`, `pending: true`.
-2. Release other contexts' Claude role models, then `WriteNativeConfig` (Pi and OpenCode fetch the model's price),
+2. Release other contexts' Claude role models, then `WriteNativeConfig` (Pi and OpenCode fetch the model list),
    project headers, this context's role models.
 3. Failure: roll back to the pre-attempt state. Success: record SHA-256 hashes, clear `pending`.
 4. `unconfigure` restores originals; changed files or a pending receipt need `--force`.

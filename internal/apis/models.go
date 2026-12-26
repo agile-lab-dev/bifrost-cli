@@ -69,7 +69,7 @@ type ModelEntry struct {
 	MaxInputTokens   int      `json:"max_input_tokens"`
 	MaxOutputTokens  int      `json:"max_output_tokens"`
 	SupportedMethods []string `json:"supported_methods"`
-	// Pricing stays raw: ParsePrices skips a malformed one instead of failing the list.
+	// Pricing stays raw: Price skips a malformed one instead of failing the list.
 	Pricing json.RawMessage `json:"pricing"`
 }
 

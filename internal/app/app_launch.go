@@ -341,7 +341,7 @@ func (l *launcher) prepareLaunch(ctx context.Context, h harness.Harness, chosenB
 	if notify != nil {
 		warnings = noticeWriter(notify) // the next frame would paint over stderr
 	}
-	prices := PriceLookup(func() ([]byte, error) {
+	models := ModelLookup(func() ([]byte, error) {
 		return a.fetchModels(ctx, profileID, baseURL, baseURL, virtualKey)
 	}, warnings)
 
@@ -349,6 +349,6 @@ func (l *launcher) prepareLaunch(ctx context.Context, h harness.Harness, chosenB
 		Harness: h, BaseURL: l.profile.BaseURL, VirtualKey: l.virtualKey, AgentToken: agentToken,
 		Context: l.profile.ID, StatePath: a.statePath, TokenHelperCommand: tokenHelperCommand,
 		Model: l.selection.Model, ClaudeModels: l.profile.ClaudeModels, Worktree: l.worktree,
-		Prices: prices,
+		Models: models,
 	}, nil
 }

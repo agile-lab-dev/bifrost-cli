@@ -209,7 +209,7 @@ func TestRunLaunchesAndReturnsToChooser(t *testing.T) {
 	if spec.Harness.ID != codex.ID || spec.Harness.Binary != codex.Binary {
 		t.Errorf("harness = %+v", spec.Harness)
 	}
-	spec.Harness, spec.Prices = harness.Harness{}, nil // funcs do not compare
+	spec.Harness, spec.Models = harness.Harness{}, nil // funcs do not compare
 	want := cliruntime.LaunchSpec{
 		BaseURL: testGateway, VirtualKey: "sk-bf-vk", Context: "default", StatePath: f.statePath(),
 		Model: "p/m", Worktree: "wt",

@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -17,7 +19,7 @@ import (
 // opencodePreLaunch writes temporary OpenCode config files when Bifrost needs
 // to override runtime model/provider settings and/or supply an adaptive TUI
 // theme. The returned cleanup removes any generated temp files after exit.
-func opencodePreLaunch(baseURL, apiKey, model string, prices PriceLookup) ([]string, func(), error) {
+func opencodePreLaunch(baseURL, apiKey, model string, models ModelLookup) ([]string, func(), error) {
 	var env []string
 	var cleanupFns []func()
 
@@ -35,9 +37,10 @@ func opencodePreLaunch(baseURL, apiKey, model string, prices PriceLookup) ([]str
 		return env, combineCleanup(cleanupFns), nil
 	}
 
-	entry := map[string]any{"name": model}
-	if price, ok := prices.find(model); ok {
-		entry["cost"] = price.opencodeCost()
+	listed, _ := models.find(model)
+	entries := map[string]any{}
+	if err := setOpencodeModels(entries, listed); err != nil {
+		return nil, nil, err
 	}
 	runtimeCfg, err := sonic.MarshalIndent(map[string]any{
 		"$schema": "https://opencode.ai/config.json",
@@ -46,7 +49,7 @@ func opencodePreLaunch(baseURL, apiKey, model string, prices PriceLookup) ([]str
 			"npm":     "@ai-sdk/openai-compatible",
 			"name":    "Bifrost",
 			"options": map[string]any{"baseURL": openAIBaseURL(baseURL), "apiKey": strings.TrimSpace(apiKey)},
-			"models":  map[string]any{model: entry},
+			"models":  entries,
 		}},
 	}, "", "  ")
 	if err != nil {
@@ -70,6 +73,36 @@ func opencodePreLaunch(baseURL, apiKey, model string, prices PriceLookup) ([]str
 	env = append(env, "OPENCODE_CONFIG="+f.Name())
 	cleanupFns = append(cleanupFns, func() { _ = os.Remove(f.Name()) })
 	return env, combineCleanup(cleanupFns), nil
+}
+
+// setOpencodeModels adds models to a provider's entries and updates the price
+// and limits of existing ones, keeping their other keys.
+func setOpencodeModels(entries map[string]any, models []Model) error {
+	for _, m := range models {
+		if _, exists := entries[m.ID]; !exists {
+			entries[m.ID] = map[string]any{"name": m.ID}
+		}
+		// OpenCode rejects a limit without both numbers.
+		limited := m.ContextWindow > 0 && m.MaxOutput > 0
+		if m.Price == nil && !limited {
+			continue
+		}
+		entry, err := nativeObject(entries, m.ID)
+		if err != nil {
+			return err
+		}
+		if m.Price != nil {
+			entry["cost"] = m.Price.opencodeCost()
+		}
+		if limited {
+			limit, err := nativeObject(entry, "limit")
+			if err != nil {
+				return err
+			}
+			limit["context"], limit["output"] = m.ContextWindow, m.MaxOutput
+		}
+	}
+	return nil
 }
 
 // opencodeMajorVersion detects the installed OpenCode major version once.
@@ -197,4 +230,65 @@ func combineCleanup(cleanups []func()) func() {
 			}
 		}
 	}
+}
+
+func opencodeWriteNativeConfig(baseURL, apiKey, model string, models ModelLookup) error {
+	paths, err := NativeConfigPaths("opencode")
+	if err != nil {
+		return err
+	}
+	settings, err := readNativeJSON(paths[0])
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(model) == "" {
+		current, _ := settings["model"].(string)
+		if !strings.HasPrefix(current, "bifrost/") {
+			return fmt.Errorf("OpenCode requires a model; pass --model provider/model")
+		}
+		model = strings.TrimPrefix(current, "bifrost/")
+	}
+	providers, err := nativeObject(settings, "provider")
+	if err != nil {
+		return err
+	}
+	provider, err := nativeObject(providers, "bifrost")
+	if err != nil {
+		return err
+	}
+	provider["npm"], provider["name"] = "@ai-sdk/openai-compatible", "Bifrost"
+	options, err := nativeObject(provider, "options")
+	if err != nil {
+		return err
+	}
+	if _, exists := options["headers"]; exists {
+		headers, err := nativeObject(options, "headers")
+		if err != nil {
+			return err
+		}
+		for name := range headers {
+			switch strings.ToLower(name) {
+			case "authorization", "x-bf-vk", "x-api-key":
+				delete(headers, name)
+			}
+		}
+	}
+	options["baseURL"], options["apiKey"] = openAIBaseURL(baseURL), apiKey
+	if model = strings.TrimSpace(model); model != "" {
+		entries, err := nativeObject(provider, "models")
+		if err != nil {
+			return err
+		}
+		listed, complete := models.find(model)
+		if complete {
+			maps.DeleteFunc(entries, func(id string, _ any) bool {
+				return !slices.ContainsFunc(listed, func(m Model) bool { return m.ID == id })
+			})
+		}
+		if err := setOpencodeModels(entries, listed); err != nil {
+			return err
+		}
+		settings["model"] = opencodeModelRef(model)
+	}
+	return writeNativeJSON(paths[0], settings)
 }

@@ -265,6 +265,13 @@ other providers. Launch with `bifrost pi`; subsequent launches can use the saved
 model without `--model`. Temporary launch configuration is removed on exit while
 sessions and existing resources remain available.
 
+Pi and OpenCode launches and `configure` list every chat model of the gateway, so
+you can switch inside the agent; `--model` sets the default. Token limits come from
+the gateway (OpenCode needs both the context and the output limit). Rerun
+`configure` to refresh the list: it also removes OpenCode's Bifrost models that the
+gateway no longer lists, including ones you added. If the list is unavailable,
+Bifrost warns, sets up the selected model and removes no OpenCode model.
+
 Antigravity CLI uses the `agy` executable. Install it using Google's official
 instructions before launching. `bifrost antigravity`, `bifrost anti-gravity`,
 `bifrost agy`, and `bifrost AGUI` are equivalent, including for configure/unconfigure.
@@ -289,9 +296,9 @@ an agent file edited after Bifrost configured it unless `--force` is supplied.
 
 So that each agent reports the gateway's prices (`pricing` in `/v1/models`):
 
-- **Pi and OpenCode:** launches and `configure` write the selected model's price.
-  Without one, they warn and write no cost. Setups configured earlier get prices
-  when you rerun `configure`.
+- **Pi and OpenCode:** launches and `configure` write each listed model's price.
+  Bifrost warns if the selected model has none. Setups configured earlier get
+  prices when you rerun `configure`.
 - **Claude Code:** it reads prices only from managed settings. Print them, then
   have an administrator add the JSON to the managed settings file:
 

@@ -877,7 +877,7 @@ func TestConfigureGeminiRollsBackWhenEnvWriteFails(t *testing.T) {
 	runner.lookupConfigHarness = func(id string) (harness.Harness, bool) {
 		h, ok := harness.Get(id)
 		write := h.WriteNativeConfig
-		h.WriteNativeConfig = func(baseURL, apiKey, model string, prices harness.PriceLookup) error {
+		h.WriteNativeConfig = func(baseURL, apiKey, model string, prices harness.ModelLookup) error {
 			// settings.json and .env are both written before the injected .env failure.
 			if err := write(baseURL, apiKey, model, prices); err != nil {
 				return err
