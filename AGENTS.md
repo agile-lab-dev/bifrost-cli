@@ -3,7 +3,7 @@
 Bifrost CLI project guidelines for agents.
 
 ## Project Overview
-**Read the [README.md](README.md)** for what the CLI does.
+**Read the [user guide](website/src/content/docs/)** for what the CLI does.
 
 ## Contributing
 **Read [CONTRIBUTING.md](CONTRIBUTING.md)** before doing any changes.

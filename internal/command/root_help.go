@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"strings"
 
 	"github.com/maximhq/bifrost/cli/internal/harness"
 	"github.com/maximhq/bifrost/cli/internal/output"
@@ -73,69 +74,95 @@ func (r *Runner) runCommandHelp(ctx context.Context, name string, args []string,
 	return fmt.Errorf("unknown command %q; run 'bifrost help'", name)
 }
 
+// helpEntry is one line of the help overview and of the CLI reference page.
+type helpEntry struct{ name, text string }
+
+var helpGlobalFlags = []helpEntry{
+	{"--context NAME", "Select a named gateway context"},
+	{"--base-url URL", "Override the gateway URL"},
+	{"--output FORMAT", "table, json, yaml, or raw"},
+	{"--timeout DURATION", "Request timeout; header timeout for streams (default 30s)"},
+	{"--debug", "Print request diagnostics"},
+	{"--quiet", "Suppress successful response output"},
+}
+
+var helpCommands = []helpEntry{
+	{"launch", "Open the coding-agent launcher"},
+	{"run", "Run a coding agent directly"},
+	{"claude, codex", "Direct coding-agent aliases"},
+	{"gemini, opencode", "Direct coding-agent aliases"},
+	{"pi, antigravity", "Direct coding-agent aliases (also anti-gravity, agy, AGUI)"},
+	{"configure", "Persist reversible coding-agent or VS Code configuration"},
+	{"unconfigure", "Restore coding-agent or VS Code configuration from a receipt"},
+	{"context", "Manage gateway contexts"},
+	{"config", "Get or set local context defaults"},
+	{"auth", "Manage context credentials and sessions"},
+	{"usage", "Show user-scoped budgets, rate limits, and usage"},
+	{"status, doctor", "Inspect gateway connectivity and authentication"},
+	{"resources", "Discover first-class resource commands"},
+	{"models", "List and inspect models"},
+	{"providers", "Manage providers"},
+	{"credentials", "Manage provider credentials"},
+	{"virtual-keys", "Manage inference virtual keys"},
+	{"keys", "Short alias for virtual-keys"},
+	{"management-keys", "Manage Enterprise administrative API keys"},
+	{"teams, customers", "Manage governance entities"},
+	{"users", "Manage Enterprise users"},
+	{"business-units", "Manage Enterprise business units"},
+	{"roles", "Manage Enterprise RBAC roles"},
+	{"model-configs", "Manage governance model configurations"},
+	{"pricing-overrides", "Manage model pricing overrides"},
+	{"prompts, skills", "Manage reusable gateway content"},
+	{"plugins, webhooks", "Manage gateway extensions"},
+	{"mcp-clients", "Manage MCP gateway connections"},
+	{"virtual-mcps", "Manage virtual MCP servers"},
+	{"alert-rules", "Manage Enterprise alerting"},
+	{"guardrails", "Manage Enterprise guardrails"},
+	{"devices, edge", "Manage Enterprise agent fleet policy"},
+	{"logs, mcp-logs", "Query observability data"},
+	{"chat", "Create a chat completion"},
+	{"infer", "Invoke a canonical inference endpoint"},
+	{"request", "Call any gateway-relative HTTP endpoint"},
+	{"http request", "Structured alias for request"},
+	{"api", "Discover and call bundled OpenAPI operations"},
+	{"update, version", "Update or inspect this CLI"},
+	{"completion", "Generate shell completion"},
+}
+
+var helpExitCodes = []struct {
+	code int
+	text string
+}{
+	{0, "success"},
+	{1, "general/usage error"},
+	{3, "authentication/authorization"},
+	{4, "not found"},
+	{5, "conflict"},
+	{6, "timeout or gateway/server unavailable"},
+}
+
 // printHelp writes the stable top-level command overview.
 func (r *Runner) printHelp() error {
-	_, err := fmt.Fprint(r.Out, `Bifrost CLI
-
-Usage:
-  bifrost [launcher flags]
-  bifrost [global flags] <command> [arguments]
-
-Global flags:
-  --context NAME       Select a named gateway context
-  --base-url URL       Override the gateway URL
-  --output FORMAT      table, json, yaml, or raw
-  --timeout DURATION   Request timeout; header timeout for streams (default 30s)
-  --debug              Print request diagnostics
-  --quiet              Suppress successful response output
-
-Commands:
-  launch               Open the coding-agent launcher
-  run                  Run a coding agent directly
-  claude, codex        Direct coding-agent aliases
-  gemini, opencode     Direct coding-agent aliases
-  pi, antigravity      Direct coding-agent aliases (also anti-gravity, agy, AGUI)
-  configure            Persist reversible coding-agent or VS Code configuration
-  unconfigure          Restore coding-agent or VS Code configuration from a receipt
-  context              Manage gateway contexts
-  config               Get or set local context defaults
-  auth                 Manage context credentials and sessions
-  usage                Show user-scoped budgets, rate limits, and usage
-  status, doctor       Inspect gateway connectivity and authentication
-  resources            Discover first-class resource commands
-  models               List and inspect models
-  providers            Manage providers
-  credentials          Manage provider credentials
-  virtual-keys         Manage inference virtual keys
-  keys                 Short alias for virtual-keys
-  management-keys      Manage Enterprise administrative API keys
-  teams, customers     Manage governance entities
-  users                Manage Enterprise users
-  business-units       Manage Enterprise business units
-  roles                Manage Enterprise RBAC roles
-  model-configs        Manage governance model configurations
-  pricing-overrides    Manage model pricing overrides
-  prompts, skills      Manage reusable gateway content
-  plugins, webhooks    Manage gateway extensions
-  mcp-clients          Manage MCP gateway connections
-  virtual-mcps         Manage virtual MCP servers
-  alert-rules          Manage Enterprise alerting
-  guardrails           Manage Enterprise guardrails
-  devices, edge        Manage Enterprise agent fleet policy
-  logs, mcp-logs       Query observability data
-  chat                 Create a chat completion
-  infer                Invoke a canonical inference endpoint
-  request              Call any gateway-relative HTTP endpoint
-  http request         Structured alias for request
-  api                  Discover and call bundled OpenAPI operations
-  update, version      Update or inspect this CLI
-  completion           Generate shell completion
-
-Exit codes:
-  0 success; 1 general/usage error; 3 authentication/authorization
-  4 not found; 5 conflict; 6 timeout or gateway/server unavailable
-
-Run 'bifrost <command> --help' for command-specific help.
-`)
+	var help strings.Builder
+	help.WriteString("Bifrost CLI\n\nUsage:\n  bifrost [launcher flags]\n  bifrost [global flags] <command> [arguments]\n")
+	for _, section := range []struct {
+		title   string
+		entries []helpEntry
+	}{{"Global flags", helpGlobalFlags}, {"Commands", helpCommands}} {
+		fmt.Fprintf(&help, "\n%s:\n", section.title)
+		for _, entry := range section.entries {
+			fmt.Fprintf(&help, "  %-20s %s\n", entry.name, entry.text)
+		}
+	}
+	help.WriteString("\nExit codes:")
+	for index, exit := range helpExitCodes {
+		separator := "; "
+		if index%3 == 0 {
+			separator = "\n  "
+		}
+		fmt.Fprintf(&help, "%s%d %s", separator, exit.code, exit.text)
+	}
+	help.WriteString("\n\nRun 'bifrost <command> --help' for command-specific help.\n")
+	_, err := fmt.Fprint(r.Out, help.String())
 	return err
 }

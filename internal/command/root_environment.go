@@ -10,6 +10,7 @@ import (
 	"github.com/maximhq/bifrost/cli/internal/browserauth"
 	"github.com/maximhq/bifrost/cli/internal/client"
 	"github.com/maximhq/bifrost/cli/internal/config"
+	"github.com/maximhq/bifrost/cli/internal/envvar"
 	"github.com/maximhq/bifrost/cli/internal/output"
 	"github.com/maximhq/bifrost/cli/internal/secrets"
 	"github.com/maximhq/bifrost/cli/internal/sessionauth"
@@ -93,11 +94,11 @@ func (r *Runner) resolveEnvironment(options globalOptions, requirements credenti
 		kind        secrets.Kind
 		environment string
 	}{
-		{credentialVirtualKey, &virtualKey, secrets.VirtualKey, "BIFROST_VIRTUAL_KEY"},
-		{credentialManagementKey, &managementKey, secrets.ManagementKey, "BIFROST_MANAGEMENT_KEY"},
-		{credentialSessionToken, &sessionToken, secrets.SessionToken, "BIFROST_SESSION_TOKEN"},
-		{credentialAgentToken, &agentToken, secrets.AgentToken, "BIFROST_AGENT_TOKEN"},
-		{credentialAgentVirtualKeyID, &agentVirtualKeyID, secrets.AgentVirtualKeyID, "BIFROST_AGENT_VIRTUAL_KEY_ID"},
+		{credentialVirtualKey, &virtualKey, secrets.VirtualKey, envvar.VirtualKey},
+		{credentialManagementKey, &managementKey, secrets.ManagementKey, envvar.ManagementKey},
+		{credentialSessionToken, &sessionToken, secrets.SessionToken, envvar.SessionToken},
+		{credentialAgentToken, &agentToken, secrets.AgentToken, envvar.AgentToken},
+		{credentialAgentVirtualKeyID, &agentVirtualKeyID, secrets.AgentVirtualKeyID, envvar.AgentVirtualKeyID},
 	} {
 		if err := load(item.required, item.destination, item.kind, item.environment); err != nil {
 			return nil, err
@@ -147,7 +148,7 @@ func (r *Runner) resolveStatePath() (string, error) {
 	if path := strings.TrimSpace(r.StatePath); path != "" {
 		return path, nil
 	}
-	if path := strings.TrimSpace(os.Getenv("BIFROST_STATE_PATH")); path != "" {
+	if path := strings.TrimSpace(os.Getenv(envvar.StatePath)); path != "" {
 		return path, nil
 	}
 	return config.DefaultStatePath()

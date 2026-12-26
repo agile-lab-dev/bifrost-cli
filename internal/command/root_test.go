@@ -19,9 +19,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/maximhq/bifrost/cli/internal/browserauth"
 	"github.com/maximhq/bifrost/cli/internal/client"
 	"github.com/maximhq/bifrost/cli/internal/config"
+	"github.com/maximhq/bifrost/cli/internal/envvar"
 	"github.com/maximhq/bifrost/cli/internal/operations"
 	"github.com/maximhq/bifrost/cli/internal/secrets"
 	"github.com/maximhq/bifrost/cli/internal/testenv"
@@ -597,7 +597,7 @@ func TestAuthLoginCallbackPort(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			login := func(c loginCase) (int, error) {
-				t.Setenv(browserauth.CallbackPortEnv, c.env)
+				t.Setenv(envvar.CallbackPort, c.env)
 				runner, _, _ := newTestRunner(t, testRoundTripFunc(func(request *http.Request) (*http.Response, error) {
 					switch request.URL.Path {
 					case "/api/agent/auth/status":

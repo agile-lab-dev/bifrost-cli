@@ -164,7 +164,7 @@ func (m confirmModel) homeStyleView(yes, no string) string {
 		h = 24
 	}
 
-	accent := lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("6"))
+	accent := headingStyle()
 	hint := lipgloss.NewStyle().Foreground(lipgloss.Color("241"))
 	boxWidth := 64
 	if w > 0 && w < boxWidth+8 {

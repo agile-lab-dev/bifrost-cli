@@ -12,6 +12,7 @@ import (
 
 	"github.com/maximhq/bifrost/cli/internal/client"
 	"github.com/maximhq/bifrost/cli/internal/config"
+	"github.com/maximhq/bifrost/cli/internal/envvar"
 	"github.com/maximhq/bifrost/cli/internal/output"
 	"github.com/maximhq/bifrost/cli/internal/secrets"
 	"github.com/maximhq/bifrost/cli/internal/sessionauth"
@@ -125,7 +126,7 @@ func (r *Runner) authStatus(ctx context.Context, env *environment) error {
 		"inference_credential_type":  inferenceCredentialType(credentials),
 		"management_credential_type": managementCredentialType(credentials),
 	}
-	if refreshToken, refreshErr := r.resolveSecret(env.Profile, env.ProfileID, secrets.AgentRefreshToken, "BIFROST_AGENT_REFRESH_TOKEN"); refreshErr == nil {
+	if refreshToken, refreshErr := r.resolveSecret(env.Profile, env.ProfileID, secrets.AgentRefreshToken, envvar.AgentRefreshToken); refreshErr == nil {
 		result["has_agent_refresh_token"] = strings.TrimSpace(refreshToken) != ""
 	} else {
 		result["refresh_token_error"] = refreshErr.Error()

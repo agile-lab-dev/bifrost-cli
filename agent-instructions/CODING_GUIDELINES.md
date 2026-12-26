@@ -22,6 +22,8 @@ The quality gates.
 
 CI ([ci.yml](../.github/workflows/ci.yml)) runs `check-full.sh` on Linux, and the tests and install script tests on macOS and Windows,
 for pull requests, pushes to `main` and weekly.
+A separate CI job runs `scripts/check-docs.sh`, which builds the documentation site and fails on a broken internal link.
+It is not part of `check-full.sh`, so Go changes need no Node.
 The policy is in [ADR-0002](../docs/documents/architecture/adr/0002-enforce-quality-gates-in-ci.md).
 
 Two more workflows run weekly and on manual dispatch:
@@ -71,6 +73,6 @@ Version control: see [VERSION_CONTROL.md](VERSION_CONTROL.md).
 
 - All quality gates in [Project commands](#project-commands) pass.
 - Boundaries in [ARCHITECTURE.md](../docs/ARCHITECTURE.md) are met.
-- `README.md`, `HARNESS_SOURCES.md`, `docs/` and these guidelines match the change.
+- `website/`, `README.md`, `HARNESS_SOURCES.md`, `docs/` and these guidelines match the change.
 - A user-facing change adds a line to [changelog.md](../changelog.md).
 - An architectural decision taken or changed is recorded as an ADR.

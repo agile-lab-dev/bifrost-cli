@@ -77,7 +77,7 @@ func (m chooserModel) viewHarness(body *strings.Builder, st chooserStyles, w int
 			cursor = st.accent.Render("> ")
 			style = lipgloss.NewStyle().Bold(true)
 		}
-		status := st.cyan.Render("installed")
+		status := st.brand.Render("installed")
 		if !ho.Installed {
 			status = st.hint.Render("not installed")
 		}

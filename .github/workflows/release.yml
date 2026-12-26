@@ -16,6 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    outputs:
+      latest: ${{ env.MAKE_LATEST }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,6 +40,23 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           # One commit can carry both a release candidate and the release tag.
           GORELEASER_CURRENT_TAG: ${{ github.ref_name }}
+
+  # The site describes the latest release: pre-releases and older lines do not publish it.
+  docs:
+    needs: [publish, smoke]
+    if: needs.publish.outputs.latest == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency: pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      # Deploys the site that the ci job built.
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
   # Installs the published release the way a user does.
   smoke:

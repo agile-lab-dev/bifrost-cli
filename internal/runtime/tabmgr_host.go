@@ -12,6 +12,8 @@ import (
 	"github.com/creack/pty"
 	"github.com/maximhq/vt10x"
 	"golang.org/x/term"
+
+	"github.com/maximhq/bifrost/cli/internal/envvar"
 )
 
 // handleResize updates dimensions, resizes all VT emulators and PTYs,
@@ -46,7 +48,7 @@ func (tm *TabManager) handleResize() {
 }
 
 func (tm *TabManager) initCursorTrace() {
-	path := strings.TrimSpace(os.Getenv("BIFROST_CLAUDE_CURSOR_TRACE"))
+	path := strings.TrimSpace(os.Getenv(envvar.ClaudeCursorTrace))
 	if path == "" {
 		return
 	}

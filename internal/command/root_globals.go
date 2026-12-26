@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/maximhq/bifrost/cli/internal/envvar"
 	"github.com/maximhq/bifrost/cli/internal/harness"
 )
 
@@ -80,9 +81,9 @@ func (r *Runner) parseGlobals(args []string) (globalOptions, []string, error) {
 	}
 	fs := flag.NewFlagSet("bifrost", flag.ContinueOnError)
 	fs.SetOutput(r.ErrOut)
-	fs.StringVar(&options.ContextName, "context", strings.TrimSpace(os.Getenv("BIFROST_CONTEXT")), "named gateway context")
-	fs.StringVar(&options.BaseURL, "base-url", strings.TrimSpace(os.Getenv("BIFROST_BASE_URL")), "gateway base URL")
-	fs.StringVar(&options.Output, "output", environmentDefault("BIFROST_OUTPUT", "table"), "output format: table, json, yaml, raw")
+	fs.StringVar(&options.ContextName, "context", strings.TrimSpace(os.Getenv(envvar.Context)), "named gateway context")
+	fs.StringVar(&options.BaseURL, "base-url", strings.TrimSpace(os.Getenv(envvar.BaseURL)), "gateway base URL")
+	fs.StringVar(&options.Output, "output", environmentDefault(envvar.Output, "table"), "output format: table, json, yaml, raw")
 	fs.DurationVar(&options.Timeout, "timeout", 30*time.Second, "request timeout")
 	fs.BoolVar(&options.Debug, "debug", false, "print request diagnostics to stderr")
 	fs.BoolVar(&options.Quiet, "quiet", false, "suppress successful response output")
@@ -92,10 +93,14 @@ func (r *Runner) parseGlobals(args []string) (globalOptions, []string, error) {
 	return options, remaining, nil
 }
 
+// The global flags that splitGlobalArgs takes out of a command line.
+var (
+	globalValueFlags = map[string]bool{"--context": true, "--base-url": true, "--output": true, "--timeout": true}
+	globalBoolFlags  = map[string]bool{"--debug": true, "--quiet": true}
+)
+
 // splitGlobalArgs removes known global flags while preserving command argument order.
 func splitGlobalArgs(args []string) ([]string, []string, error) {
-	valueFlags := map[string]bool{"--context": true, "--base-url": true, "--output": true, "--timeout": true}
-	boolFlags := map[string]bool{"--debug": true, "--quiet": true}
 	globalArgs := []string{}
 	remaining := []string{}
 	for index := 0; index < len(args); index++ {
@@ -116,11 +121,11 @@ func splitGlobalArgs(args []string) ([]string, []string, error) {
 			name = before
 			hasInlineValue = true
 		}
-		if boolFlags[name] {
+		if globalBoolFlags[name] {
 			globalArgs = append(globalArgs, argument)
 			continue
 		}
-		if valueFlags[name] && !commandOwnsGlobalFlag(remaining, name) {
+		if globalValueFlags[name] && !commandOwnsGlobalFlag(remaining, name) {
 			globalArgs = append(globalArgs, argument)
 			if hasInlineValue {
 				continue

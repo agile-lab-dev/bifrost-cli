@@ -128,7 +128,7 @@ func sourceDirs(t *testing.T) []string {
 			return err
 		}
 		name := entry.Name()
-		if path != "." && (strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") || name == "testdata") {
+		if path != "." && (strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") || name == "testdata" || name == "node_modules") {
 			return filepath.SkipDir
 		}
 		sources, err := filepath.Glob(filepath.Join(path, "*.go"))

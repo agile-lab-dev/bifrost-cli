@@ -206,7 +206,7 @@ func (m chooserModel) updateClaudeModels(s string) (tea.Model, tea.Cmd) {
 // renderModelPicker renders the model search box with the input above the
 // filtered results.
 func (m chooserModel) renderModelPicker(accent, label, hint lipgloss.Style) string {
-	section := lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("6"))
+	section := headingStyle()
 
 	var content strings.Builder
 	content.WriteString(section.Render("Search model"))

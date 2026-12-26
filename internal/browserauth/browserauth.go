@@ -23,9 +23,6 @@ import (
 )
 
 const (
-	// CallbackPortEnv names the environment variable that fixes the loopback
-	// callback port, so it can be forwarded into a container ahead of sign-in.
-	CallbackPortEnv        = "BIFROST_CALLBACK_PORT"
 	clientID               = "bifrost-cli"
 	callbackPath           = "/callback"
 	defaultLoginWait       = 5 * time.Minute

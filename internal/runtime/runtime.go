@@ -15,11 +15,12 @@ import (
 
 	"github.com/maximhq/bifrost/cli/internal/apis"
 	"github.com/maximhq/bifrost/cli/internal/config"
+	"github.com/maximhq/bifrost/cli/internal/envvar"
 	"github.com/maximhq/bifrost/cli/internal/harness"
 )
 
 // claudeRoleEnv lists the model variables a launch set, for nested launches.
-const claudeRoleEnv = "BIFROST_CLAUDE_ROLE_ENV"
+const claudeRoleEnv = envvar.ClaudeRoleEnv
 
 // LaunchSpec holds the parameters needed to launch a harness subprocess.
 type LaunchSpec struct {
@@ -68,20 +69,20 @@ func BuildEnv(spec LaunchSpec) ([]string, error) {
 	}
 	model := strings.TrimSpace(spec.Model)
 	if model != "" {
-		env = setEnv(env, "BIFROST_MODEL", model)
+		env = setEnv(env, envvar.Model, model)
 		if spec.Harness.ModelEnv != "" {
 			env = setEnv(env, spec.Harness.ModelEnv, model)
 		}
 	}
 
 	// Mark session as running inside bifrost
-	env = setEnv(env, "BIFROST_SESSION", "1")
-	env = setEnv(env, "BIFROST_BASE_URL", spec.BaseURL)
+	env = setEnv(env, envvar.Session, "1")
+	env = setEnv(env, envvar.BaseURL, spec.BaseURL)
 	if strings.TrimSpace(spec.Context) != "" {
-		env = setEnv(env, "BIFROST_CONTEXT", spec.Context)
+		env = setEnv(env, envvar.Context, spec.Context)
 	}
 	if strings.TrimSpace(spec.StatePath) != "" {
-		env = setEnv(env, "BIFROST_STATE_PATH", spec.StatePath)
+		env = setEnv(env, envvar.StatePath, spec.StatePath)
 	}
 	return env, nil
 }
