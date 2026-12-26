@@ -5,7 +5,13 @@
   <https://agile-lab-dev.github.io/bifrost-cli/> when a release is tagged.
 - Every user-facing change updates its page under `website/src/content/docs/`. Run `scripts/check-docs.sh`
   (needs Node 22.12+).
-- A new command is added to `reference/cli.md`; a test fails otherwise.
+- Never edit between `<!-- generated:… -->` and `<!-- /generated -->`: change the code, then run
+  `go test ./internal/command -run Docs -update`. `go test` fails on a stale block.
+- A new command needs a `helpCommands` entry in `internal/command/root_help.go`, then the command above and
+  `go test ./internal/command -run Golden -update`. Agents and resources come from their registries.
+  A new `BIFROST_*` variable goes in `internal/envvar`.
+- Examples, caveats, launcher keys and Claude role names are written by hand: update the guide yourself,
+  no test catches it.
 - `README.md` holds only the introduction, install, quickstart and links to the site.
 - `HARNESS_SOURCES.md` records each coding agent's upstream configuration contract and tested version.
 - `docs/ARCHITECTURE.md` describes structure and boundaries.

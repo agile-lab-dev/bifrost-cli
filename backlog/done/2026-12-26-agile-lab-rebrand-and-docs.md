@@ -108,8 +108,8 @@ No breaking change to CLI commands, config or storage.
 - [x] T7 (before the first release): Enable Pages with source "GitHub Actions" and add the `v*` tag rule. AC-7
 - [x] T8: Generate the CLI reference tables from the `help` data. AC-9
 - [x] T9: Generate the agent, project support and resource tables. AC-9
-- [ ] T10: `internal/envvar` registry and generated variable table. AC-9
-- [ ] T11: Docs guidelines: how to keep the docs current. AC-9
+- [x] T10: `internal/envvar` registry and generated variable table. AC-9
+- [x] T11: Docs guidelines: how to keep the docs current. AC-9
 
 ## Assumptions
 

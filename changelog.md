@@ -1,3 +1,4 @@
+[fix]: the documentation site lists every environment variable, and its command, agent and resource tables are generated from the code
 [feat]: documentation site at https://agile-lab-dev.github.io/bifrost-cli/, and the launcher's Docs, Report issue and Star links, logo and colours are Agile Lab's
 [fix]: Pi and OpenCode list every gateway chat model, with its price and token limits, instead of only the selected one; `configure opencode` removes Bifrost models the gateway no longer lists
 [fix]: typing `q` or `y` while editing the URL or virtual key on the Ready screen no longer quits or starts the update
