@@ -12,15 +12,15 @@ import (
 )
 
 // Provider contracts and upstream references are recorded in cli/HARNESS_SOURCES.md.
-func piWriteNativeConfig(baseURL, apiKey, model string) error {
+func piWriteNativeConfig(baseURL, apiKey, model string, prices PriceLookup) error {
 	paths, err := NativeConfigPaths("pi")
 	if err != nil {
 		return err
 	}
-	return writePiConfig(paths, baseURL, apiKey, model)
+	return writePiConfig(paths, baseURL, apiKey, model, prices)
 }
 
-func writePiConfig(paths []string, baseURL, apiKey, model string) error {
+func writePiConfig(paths []string, baseURL, apiKey, model string, prices PriceLookup) error {
 	models, err := readNativeJSON(paths[0])
 	if err != nil {
 		return err
@@ -47,9 +47,13 @@ func writePiConfig(paths []string, baseURL, apiKey, model string) error {
 	// Replace only our provider, removing stale per-model URLs, headers and keys.
 	// A saved project selector is kept so a plain reconfigure does not drop
 	// project attribution; WriteProjectConfig replaces it when one is given.
+	entry := map[string]any{"id": model, "name": model}
+	if price, ok := prices.find(model); ok {
+		entry["cost"] = price.piCost()
+	}
 	provider := map[string]any{
 		"name": "Bifrost", "baseUrl": openAIBaseURL(baseURL), "api": "openai-completions", "authHeader": true,
-		"models": []any{map[string]any{"id": model, "name": model}},
+		"models": []any{entry},
 	}
 	if previous, ok := providers["bifrost"].(map[string]any); ok {
 		if headers, ok := previous["headers"].(map[string]any); ok {
@@ -79,7 +83,7 @@ func writePiConfig(paths []string, baseURL, apiKey, model string) error {
 
 // A temporary agent directory keeps Pi's native config untouched while retaining
 // access to existing resources, sessions and credentials for other providers.
-func piPreLaunch(baseURL, apiKey, model string) ([]string, func(), error) {
+func piPreLaunch(baseURL, apiKey, model string, prices PriceLookup) ([]string, func(), error) {
 	paths, err := NativeConfigPaths("pi")
 	if err != nil {
 		return nil, nil, err
@@ -125,7 +129,7 @@ func piPreLaunch(baseURL, apiKey, model string) ([]string, func(), error) {
 			return nil, nil, err
 		}
 	}
-	if err := writePiConfig(tempPaths, baseURL, apiKey, model); err != nil {
+	if err := writePiConfig(tempPaths, baseURL, apiKey, model, prices); err != nil {
 		cleanup()
 		return nil, nil, err
 	}
@@ -223,7 +227,7 @@ func shellLiteral(value string) (string, error) {
 	return "'" + strings.ReplaceAll(value, "'", "'\"'\"'") + "'", nil
 }
 
-func antigravityWriteNativeConfig(baseURL, apiKey, model string) error {
+func antigravityWriteNativeConfig(baseURL, apiKey, model string, _ PriceLookup) error {
 	paths, err := NativeConfigPaths("antigravity")
 	if err != nil {
 		return err
@@ -274,7 +278,7 @@ func antigravityWriteNativeConfig(baseURL, apiKey, model string) error {
 // Antigravity has no documented temporary-settings flag. Guard the startup
 // fields with an exclusive lock, then restore them on exit without discarding
 // unrelated settings the native CLI may have saved during the session.
-func antigravityPreLaunch(baseURL, apiKey, model string) ([]string, func(), error) {
+func antigravityPreLaunch(baseURL, apiKey, model string, _ PriceLookup) ([]string, func(), error) {
 	path, err := antigravitySettingsPath()
 	if err != nil {
 		return nil, nil, err

@@ -17,7 +17,7 @@ func TestClaudePreLaunchPinsSelectedModelAcrossClaudeTiers(t *testing.T) {
 	unsetEnvForTest(t, "ENABLE_TOOL_SEARCH")
 	unsetEnvForTest(t, "CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY")
 
-	env, cleanup, err := claudePreLaunch("https://example.com/anthropic", "test-key", "openai/gpt-5")
+	env, cleanup, err := claudePreLaunch("https://example.com/anthropic", "test-key", "openai/gpt-5", nil)
 	if err != nil {
 		t.Fatalf("claudePreLaunch() error = %v", err)
 	}
@@ -76,7 +76,7 @@ func TestClaudeWriteNativeConfigPinsTierDefaults(t *testing.T) {
 		t.Fatalf("write initial settings: %v", err)
 	}
 
-	if err := claudeWriteNativeConfig("https://example.com/anthropic", "test-key", "openai/gpt-5"); err != nil {
+	if err := claudeWriteNativeConfig("https://example.com/anthropic", "test-key", "openai/gpt-5", nil); err != nil {
 		t.Fatalf("claudeWriteNativeConfig() error = %v", err)
 	}
 
@@ -189,7 +189,7 @@ func TestOpencodePreLaunchWritesCustomProviderConfig(t *testing.T) {
 	xdg := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", xdg)
 
-	env, cleanup, err := opencodePreLaunch("https://example.com/openai", "test-key", "gpt-4.1")
+	env, cleanup, err := opencodePreLaunch("https://example.com/openai", "test-key", "gpt-4.1", nil)
 	if err != nil {
 		t.Fatalf("opencodePreLaunch() error = %v", err)
 	}
@@ -247,7 +247,7 @@ func TestOpencodePreLaunchPreservesExistingTheme(t *testing.T) {
 		t.Fatalf("write tui config: %v", err)
 	}
 
-	env, cleanup, err := opencodePreLaunch("https://example.com/openai", "test-key", "gpt-4.1")
+	env, cleanup, err := opencodePreLaunch("https://example.com/openai", "test-key", "gpt-4.1", nil)
 	if err != nil {
 		t.Fatalf("opencodePreLaunch() error = %v", err)
 	}
@@ -265,7 +265,7 @@ func TestOpencodePreLaunchAddsSystemThemeWithoutModel(t *testing.T) {
 	xdg := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", xdg)
 
-	env, cleanup, err := opencodePreLaunch("https://example.com/openai", "test-key", "")
+	env, cleanup, err := opencodePreLaunch("https://example.com/openai", "test-key", "", nil)
 	if err != nil {
 		t.Fatalf("opencodePreLaunch() error = %v", err)
 	}
@@ -351,7 +351,7 @@ trust_level = "trusted"
 		t.Fatalf("write initial config.toml: %v", err)
 	}
 
-	if err := codexWriteNativeConfig("http://localhost:8080/openai/v1", "sk-bf-new", "gpt-5.5"); err != nil {
+	if err := codexWriteNativeConfig("http://localhost:8080/openai/v1", "sk-bf-new", "gpt-5.5", nil); err != nil {
 		t.Fatalf("codexWriteNativeConfig() error = %v", err)
 	}
 
@@ -407,7 +407,7 @@ func TestCodexWriteNativeConfigCreatesFilesWhenMissing(t *testing.T) {
 	home := t.TempDir()
 	testenv.SetHome(t, home)
 
-	if err := codexWriteNativeConfig("http://localhost:8080/openai/v1", "sk-bf-fresh", ""); err != nil {
+	if err := codexWriteNativeConfig("http://localhost:8080/openai/v1", "sk-bf-fresh", "", nil); err != nil {
 		t.Fatalf("codexWriteNativeConfig() error = %v", err)
 	}
 
@@ -447,7 +447,7 @@ func TestCodexWriteNativeConfigSkipsAuthForDummyKey(t *testing.T) {
 	home := t.TempDir()
 	testenv.SetHome(t, home)
 
-	if err := codexWriteNativeConfig("http://localhost:8080/openai/v1", "dummy-key", ""); err != nil {
+	if err := codexWriteNativeConfig("http://localhost:8080/openai/v1", "dummy-key", "", nil); err != nil {
 		t.Fatalf("codexWriteNativeConfig() error = %v", err)
 	}
 
@@ -473,7 +473,7 @@ func TestCodexPreLaunchUsesTemporaryHome(t *testing.T) {
 	testenv.SetHome(t, home)
 	t.Setenv("CODEX_HOME", "")
 
-	environment, cleanup, err := codexPreLaunch("http://localhost:8080/openai", "sk-bf-test", "gpt-test")
+	environment, cleanup, err := codexPreLaunch("http://localhost:8080/openai", "sk-bf-test", "gpt-test", nil)
 	if err != nil {
 		t.Fatalf("codexPreLaunch() error = %v", err)
 	}
@@ -528,7 +528,7 @@ base_url = "https://stale.example/v1"
 		t.Fatal(err)
 	}
 
-	environment, cleanup, err := codexPreLaunch("http://localhost:8080/openai", "sk-bf-test", "gpt-selected")
+	environment, cleanup, err := codexPreLaunch("http://localhost:8080/openai", "sk-bf-test", "gpt-selected", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -688,7 +688,7 @@ func TestCodexConfigureReplacesNestedAuthentication(t *testing.T) {
 	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := codexWriteNativeConfig("https://gateway/openai", "virtual-key", "model"); err != nil {
+	if err := codexWriteNativeConfig("https://gateway/openai", "virtual-key", "model", nil); err != nil {
 		t.Fatal(err)
 	}
 	body, err := os.ReadFile(path)
@@ -724,7 +724,7 @@ func TestNativeJSONConfigPreservesUserSettings(t *testing.T) {
 				t.Fatal(err)
 			}
 			agent, _ := Get(agentID)
-			if err := agent.WriteNativeConfig("https://gateway/openai", "sk-bf-literal", "provider/model"); err != nil {
+			if err := agent.WriteNativeConfig("https://gateway/openai", "sk-bf-literal", "provider/model", nil); err != nil {
 				t.Fatal(err)
 			}
 			body, err := os.ReadFile(paths[0])
@@ -749,7 +749,7 @@ func TestNativeJSONConfigPreservesUserSettings(t *testing.T) {
 			if err := os.WriteFile(paths[0], []byte("invalid"), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			if err := agent.WriteNativeConfig("https://gateway", "key", "model"); err == nil {
+			if err := agent.WriteNativeConfig("https://gateway", "key", "model", nil); err == nil {
 				t.Fatal("malformed user config was overwritten")
 			}
 		})
@@ -773,7 +773,7 @@ func TestClaudeConfigureRejectsNullSettings(t *testing.T) {
 			t.Errorf("null config panicked: %v", recovered)
 		}
 	}()
-	if err := claudeWriteNativeConfig("https://gateway", "virtual-key", "model"); err == nil {
+	if err := claudeWriteNativeConfig("https://gateway", "virtual-key", "model", nil); err == nil {
 		t.Fatal("null settings accepted")
 	}
 }
@@ -792,7 +792,7 @@ func TestOpenCodeConfigureRemovesConflictingAuthHeaders(t *testing.T) {
 	if err := os.WriteFile(paths[0], []byte(original), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := opencodeWriteNativeConfig("https://gateway/openai/v1", "selected-virtual-key", "provider/model"); err != nil {
+	if err := opencodeWriteNativeConfig("https://gateway/openai/v1", "selected-virtual-key", "provider/model", nil); err != nil {
 		t.Fatal(err)
 	}
 	body, err := os.ReadFile(paths[0])

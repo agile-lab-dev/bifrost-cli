@@ -41,7 +41,7 @@ func TestPiConfigPreservesOtherProvidersAndOverridesSavedCredential(t *testing.T
 			t.Fatal(err)
 		}
 	}
-	if err := piWriteNativeConfig("https://gateway/openai/v1", "selected-key", "provider/model"); err != nil {
+	if err := piWriteNativeConfig("https://gateway/openai/v1", "selected-key", "provider/model", nil); err != nil {
 		t.Fatal(err)
 	}
 	models := readAgentObject(t, paths[0])["providers"].(map[string]any)
@@ -56,10 +56,10 @@ func TestPiConfigPreservesOtherProvidersAndOverridesSavedCredential(t *testing.T
 	if auth["bifrost"].(map[string]any)["key"] != "selected-key" || auth["other"] == nil {
 		t.Fatal("wrong auth")
 	}
-	if err := piWriteNativeConfig("https://gateway/openai", "replacement", ""); err != nil {
+	if err := piWriteNativeConfig("https://gateway/openai", "replacement", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	env, cleanup, err := piPreLaunch("https://runtime/openai", "runtime-key", "")
+	env, cleanup, err := piPreLaunch("https://runtime/openai", "runtime-key", "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ func TestPiReconfigureKeepsSavedProjectSelector(t *testing.T) {
 	if err := os.WriteFile(paths[0], []byte(`{"providers":{"bifrost":{"headers":{"Authorization":"stale","X-BF-Project-Name":"alpha"}}}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := piWriteNativeConfig("https://gateway/openai", "key", "provider/model"); err != nil {
+	if err := piWriteNativeConfig("https://gateway/openai", "key", "provider/model", nil); err != nil {
 		t.Fatal(err)
 	}
 	headers, _ := readAgentObject(t, paths[0])["providers"].(map[string]any)["bifrost"].(map[string]any)["headers"].(map[string]any)
@@ -112,10 +112,10 @@ func TestAntigravityAliasesAndScopedShellCredentials(t *testing.T) {
 		}
 	}
 	key := "key'$(touch SHOULD_NOT_EXIST)"
-	if err := antigravityWriteNativeConfig("https://gateway/genai", key, "provider/model"); err != nil {
+	if err := antigravityWriteNativeConfig("https://gateway/genai", key, "provider/model", nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := antigravityWriteNativeConfig("https://gateway/genai", key, "provider/next"); err != nil {
+	if err := antigravityWriteNativeConfig("https://gateway/genai", key, "provider/next", nil); err != nil {
 		t.Fatal(err)
 	}
 	args := antigravityRunArgs("")
@@ -164,11 +164,11 @@ func TestAntigravityLaunchRestoresSettingsAndKeepsNativeEdits(t *testing.T) {
 			if err := os.WriteFile(path, original, 0o640); err != nil {
 				t.Fatal(err)
 			}
-			_, cleanup, err := antigravityPreLaunch("https://gateway/genai", "key", "provider/model")
+			_, cleanup, err := antigravityPreLaunch("https://gateway/genai", "key", "provider/model", nil)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, _, err := antigravityPreLaunch("url", "key", "other"); err == nil {
+			if _, _, err := antigravityPreLaunch("url", "key", "other", nil); err == nil {
 				t.Fatal("concurrent launch accepted")
 			}
 			cfg := readAgentObject(t, path)

@@ -17,6 +17,7 @@ var coreResources = map[string]resourceDescriptor{
 			"parameters":     {Method: http.MethodGet, Path: "/api/models/parameters", Auth: client.AuthManagement},
 			"base":           {Method: http.MethodGet, Path: "/api/models/base", Auth: client.AuthManagement},
 			"catalog-update": {Method: http.MethodPut, Path: "/api/models/catalog", Auth: client.AuthManagement, AcceptsBody: true, NeedsBody: true},
+			"claude-pricing": {Method: http.MethodGet, Path: "/v1/models", Auth: client.AuthInference},
 		},
 	},
 	"model-groups": {

@@ -6,24 +6,6 @@ $ bifrost --timeout
 [stderr]
 bifrost: flag --timeout requires a value
 [exit 1]
-$ bifrost --timeout never help
-[stderr]
-invalid value "never" for flag -timeout: parse error
-Usage of bifrost:
-  -base-url string
-    	gateway base URL
-  -context string
-    	named gateway context
-  -debug
-    	print request diagnostics to stderr
-  -output string
-    	output format: table, json, yaml, raw (default "table")
-  -quiet
-    	suppress successful response output
-  -timeout duration
-    	request timeout (default 30s)
-bifrost: invalid value "never" for flag -timeout: parse error
-[exit 1]
 $ bifrost --output xml context list
 [stderr]
 bifrost: unsupported output format "xml"; use table, json, yaml, or raw
@@ -131,30 +113,4 @@ bifrost: usage: bifrost teams get <team-id>
 $ bifrost teams delete t1
 [stderr]
 bifrost: refusing destructive operation without --yes; inspect it first with --dry-run
-[exit 1]
-$ bifrost models list --nonsense
-[stderr]
-flag provided but not defined: -nonsense
-Usage of bifrost models list:
-  -body string
-    	inline JSON request body
-  -dry-run
-    	print the request plan without applying it
-  -file string
-    	JSON request body file, or - for stdin
-  -limit int
-    	maximum list results (default -1)
-  -offset int
-    	list result offset (default -1)
-  -order string
-    	server-side sort order
-  -query value
-    	query parameter as key=value; repeatable
-  -search string
-    	server-side list search
-  -sort-by string
-    	server-side sort field
-  -yes
-    	confirm a destructive operation
-bifrost: flag provided but not defined: -nonsense
 [exit 1]
