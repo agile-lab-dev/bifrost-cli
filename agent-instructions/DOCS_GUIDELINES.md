@@ -9,6 +9,7 @@
   `go test ./internal/command -run Docs -update`. `go test` fails on a stale block.
 - A new command needs a `helpCommands` entry in `internal/command/root_help.go`, then the command above and
   `go test ./internal/command -run Golden -update`. Agents and resources come from their registries.
+  The description of an Enterprise resource says "Enterprise", or the resource list files it under OSS.
   A new `BIFROST_*` variable goes in `internal/envvar`.
 - Examples, caveats, launcher keys and Claude role names are written by hand: update the guide yourself,
   no test catches it.
