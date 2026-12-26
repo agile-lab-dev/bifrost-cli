@@ -394,6 +394,12 @@ func TestChooserUpdateSummaryEditing(t *testing.T) {
 	stop := func(s *chooserState) { s.editing, s.action, s.original, s.focus = false, 0, "", "" }
 	blank := func(c *testChooser) { c.baseInput.SetValue("") }
 	url, key := editing(summaryActionBaseURL, "https://before"), editing(summaryActionVirtualKey, "before")
+	ended := func(k string) chooserSetup {
+		return func(c *testChooser) {
+			m, _ := c.Update(keyMsg(k))
+			c.chooserModel = m.(chooserModel)
+		}
+	}
 	runUpdateCases(t, []updateCase{
 		{"keep URL", setups(url), keys("enter"), stop},
 		{"keep key", setups(key), keys("enter"), stop},
@@ -403,10 +409,13 @@ func TestChooserUpdateSummaryEditing(t *testing.T) {
 		{"restore key", setups(key), keys("esc"), func(s *chooserState) { stop(s); s.vk = "before" }},
 		{"type URL", setups(url), keys("x"), func(s *chooserState) { s.base, s.cmd = s.base+"x", "other" }},
 		{"type key", setups(key), keys("u"), func(s *chooserState) { s.vk, s.cmd = "vku", "other" }},
-		// Current behaviour: the global shortcuts win over inline editing, so q
-		// and, with an update pending, y cannot be typed into these fields.
-		{"q quits while editing", setups(url), keys("q"), quits(func(s *chooserState) { s.quit = true })},
-		{"y updates while editing", setups(key, withUpdate), keys("y"), quits(func(s *chooserState) { s.update = true })},
+		{"q types in the URL", setups(url), keys("q"), func(s *chooserState) { s.base, s.cmd = s.base+"q", "other" }},
+		{"q types in the key", setups(key), keys("q"), func(s *chooserState) { s.vk, s.cmd = "vkq", "other" }},
+		{"y types in the URL", setups(url, withUpdate), keys("y"), func(s *chooserState) { s.base, s.cmd = s.base+"y", "other" }},
+		{"Y types in the key", setups(key, withUpdate), keys("Y"), func(s *chooserState) { s.vk, s.cmd = "vkY", "other" }},
+		{"q quits after saving", setups(url, ended("enter")), keys("q"), quits(func(s *chooserState) { s.quit = true })},
+		{"y updates after cancelling", setups(key, withUpdate, ended("esc")), keys("y"), quits(func(s *chooserState) { s.update = true })},
+		{"interrupt while editing", setups(url), keys("ctrl+c"), quits(func(s *chooserState) { s.quit = true })},
 	})
 }
 
