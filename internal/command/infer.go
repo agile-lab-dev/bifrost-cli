@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/maximhq/bifrost/cli/internal/app"
 	"github.com/maximhq/bifrost/cli/internal/client"
 	"github.com/maximhq/bifrost/cli/internal/config"
 	"github.com/maximhq/bifrost/cli/internal/harness"
@@ -288,11 +289,13 @@ func (r *Runner) runHarness(ctx context.Context, env *environment, args []string
 	if err := harness.ValidateProject(agent.ID, project, false); err != nil {
 		return err
 	}
+	var models []byte // the preflight response, reused for prices
 	if !skipVerify {
 		if _, err := exec.LookPath(agent.Binary); err != nil {
 			return fmt.Errorf("%s is not installed or not in PATH", agent.Label)
 		}
-		if _, err := env.Client.Do(ctx, client.Request{Path: "/v1/models", Headers: project.Apply(nil), Auth: client.AuthInference}); err != nil {
+		var err error
+		if models, err = fetchModels(ctx, env, project); err != nil {
 			return fmt.Errorf("gateway preflight failed: %w", err)
 		}
 	}
@@ -307,7 +310,29 @@ func (r *Runner) runHarness(ctx context.Context, env *environment, args []string
 		Harness:      agent, BaseURL: env.Client.BaseURL, VirtualKey: env.VirtualKey, AgentToken: agentToken,
 		Context: env.ProfileID, StatePath: env.StatePath, TokenHelperCommand: tokenHelperCommand,
 		Project: project, Model: strings.TrimSpace(model), Worktree: strings.TrimSpace(worktree), Args: fs.Args(),
+		Prices: r.modelPrices(ctx, env, project, models),
 	})
+}
+
+// modelPrices looks up what the gateway charges, for a launch or configure.
+// models is an already fetched /v1/models response, or nil.
+func (r *Runner) modelPrices(ctx context.Context, env *environment, project config.Project, models []byte) harness.PriceLookup {
+	return app.PriceLookup(func() ([]byte, error) {
+		if models != nil {
+			return models, nil
+		}
+		return fetchModels(ctx, env, project)
+	}, r.ErrOut)
+}
+
+// fetchModels returns the gateway's /v1/models response for project.
+func fetchModels(ctx context.Context, env *environment, project config.Project) ([]byte, error) {
+	request := client.Request{Path: "/v1/models", Headers: project.Apply(nil), Auth: client.AuthInference}
+	response, err := env.Client.Do(ctx, request)
+	if err != nil {
+		return nil, authErrorHint(env, request, err)
+	}
+	return response.Body, nil
 }
 
 // claudeModels returns the selected context's per-role Claude models.

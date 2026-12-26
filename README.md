@@ -285,6 +285,36 @@ Upstream configuration contracts and tested versions are recorded in
 Restoration receipts are owner-readable only. `unconfigure` refuses to overwrite
 an agent file edited after Bifrost configured it unless `--force` is supplied.
 
+### Cost stats
+
+So that each agent reports the gateway's prices (`pricing` in `/v1/models`):
+
+- **Pi and OpenCode:** launches and `configure` write the selected model's price.
+  Without one, they warn and write no cost. Setups configured earlier get prices
+  when you rerun `configure`.
+- **Claude Code:** it reads prices only from managed settings. Print them, then
+  have an administrator add the JSON to the managed settings file:
+
+  ```bash
+  bifrost models claude-pricing > modelPricing.json
+  ```
+
+  | OS | Managed settings file |
+  |---|---|
+  | macOS | `/Library/Application Support/ClaudeCode/managed-settings.json` |
+  | Linux, WSL | `/etc/claude-code/managed-settings.json` |
+  | Windows | `C:\Program Files\ClaudeCode\managed-settings.json` |
+
+  Prices apply to the gateway's full model ID, such as
+  `anthropic/claude-sonnet-4-6`. Select models by that ID: a bare
+  `claude-sonnet-4-6` keeps Claude Code's list price.
+
+  It needs Claude Code 2.1.242 or later. Check the result with `/cost`. An MDM
+  policy can override the file. Run the command again when gateway prices change.
+- **Codex, Gemini CLI, Antigravity and VS Code:** no price setting was found.
+
+Cache writes use the gateway's `input_cache_write` price, or the input price without one.
+
 ### VS Code (Copilot Chat)
 
 `configure vscode` adds the gateway's chat models to VS Code as one provider named

@@ -142,7 +142,7 @@ func (l *launcher) chooseAndPrepare(ctx, chooserCtx context.Context, request cho
 			continue
 		}
 
-		spec, authErr := l.prepareLaunch(ctx, h, choice.BaseURL)
+		spec, authErr := l.prepareLaunch(ctx, h, choice.BaseURL, request.notify)
 		if authErr != nil {
 			request.message = authErr.Error()
 			request.afterSession = false
@@ -318,8 +318,9 @@ func (a *App) installHarness(ctx context.Context, h harness.Harness) (string, er
 }
 
 // prepareLaunch saves the choices, attaches the MCP server and builds the spec
-// for h. chosenBaseURL is the URL the chooser returned.
-func (l *launcher) prepareLaunch(ctx context.Context, h harness.Harness, chosenBaseURL string) (*runtime.LaunchSpec, error) {
+// for h. chosenBaseURL is the URL the chooser returned. notify is nil outside
+// tab mode.
+func (l *launcher) prepareLaunch(ctx context.Context, h harness.Harness, chosenBaseURL string, notify func(runtime.TabNoticeLevel, string)) (*runtime.LaunchSpec, error) {
 	a := l.app
 	a.persistChooserPreferences(l.profile, l.selection, l.virtualKey)
 
@@ -335,9 +336,19 @@ func (l *launcher) prepareLaunch(ctx context.Context, h harness.Harness, chosenB
 		return nil, err
 	}
 
+	profileID, baseURL, virtualKey := l.profile.ID, l.profile.BaseURL, l.virtualKey
+	warnings := a.errOut
+	if notify != nil {
+		warnings = noticeWriter(notify) // the next frame would paint over stderr
+	}
+	prices := PriceLookup(func() ([]byte, error) {
+		return a.fetchModels(ctx, profileID, baseURL, baseURL, virtualKey)
+	}, warnings)
+
 	return &runtime.LaunchSpec{
 		Harness: h, BaseURL: l.profile.BaseURL, VirtualKey: l.virtualKey, AgentToken: agentToken,
 		Context: l.profile.ID, StatePath: a.statePath, TokenHelperCommand: tokenHelperCommand,
 		Model: l.selection.Model, ClaudeModels: l.profile.ClaudeModels, Worktree: l.worktree,
+		Prices: prices,
 	}, nil
 }

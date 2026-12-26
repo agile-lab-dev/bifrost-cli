@@ -2,6 +2,7 @@
 package apis
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"slices"
@@ -62,12 +63,14 @@ func ParseModels(body []byte) ([]string, error) {
 	return models, nil
 }
 
-// ModelEntry is a /v1/models entry with the metadata that editor configuration needs.
+// ModelEntry is a /v1/models entry with the metadata that agent and editor configuration needs.
 type ModelEntry struct {
 	ID               string   `json:"id"`
 	MaxInputTokens   int      `json:"max_input_tokens"`
 	MaxOutputTokens  int      `json:"max_output_tokens"`
 	SupportedMethods []string `json:"supported_methods"`
+	// Pricing stays raw: ParsePrices skips a malformed one instead of failing the list.
+	Pricing json.RawMessage `json:"pricing"`
 }
 
 // SupportsChat reports whether the model answers chat requests. Most providers

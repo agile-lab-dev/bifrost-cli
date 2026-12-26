@@ -64,6 +64,20 @@ replaces the reference, deletes the old secret and rewrites the file with a new 
 order. Per-model choices live under the provider's `settings`. VS Code watches the
 file, so no reload is needed.
 
+## Model prices
+
+Checked December 26, 2026. The gateway's `/v1/models` gives `pricing` in USD per
+token; every client below takes USD per million tokens.
+
+- Pi 1.11.0: `providers.bifrost.models[].cost` needs `input`, `output`,
+  `cacheRead` and `cacheWrite`. A partial `cost` makes Pi reject all of `models.json`.
+- OpenCode 1.18.30: `provider.bifrost.models.<id>.cost` takes `input`, `output`,
+  `cache_read` and `cache_write`. OpenCode 2.6.7 converts this format on load.
+- Claude Code 2.1.358: managed settings `modelPricing.overrides`, keyed by model
+  ID. A row needs `input`, `output`, `cacheRead`, `cacheWrite5m` and
+  `cacheWrite1h`; versions before 2.1.334 need `cacheWrite`.
+  https://code.claude.com/docs/en/settings-reference#modelpricing
+
 ## Regression checks
 
 `internal/harness/additionalagents_test.go` covers native file merging,

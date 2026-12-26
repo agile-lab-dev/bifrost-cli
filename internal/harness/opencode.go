@@ -17,7 +17,7 @@ import (
 // opencodePreLaunch writes temporary OpenCode config files when Bifrost needs
 // to override runtime model/provider settings and/or supply an adaptive TUI
 // theme. The returned cleanup removes any generated temp files after exit.
-func opencodePreLaunch(baseURL, apiKey, model string) ([]string, func(), error) {
+func opencodePreLaunch(baseURL, apiKey, model string, prices PriceLookup) ([]string, func(), error) {
 	var env []string
 	var cleanupFns []func()
 
@@ -35,32 +35,29 @@ func opencodePreLaunch(baseURL, apiKey, model string) ([]string, func(), error) 
 		return env, combineCleanup(cleanupFns), nil
 	}
 
-	modelRef := opencodeModelRef(model)
-	runtimeCfg := fmt.Sprintf(`{
-  "$schema": "https://opencode.ai/config.json",
-  "model": %q,
-  "provider": {
-    "bifrost": {
-      "npm": "@ai-sdk/openai-compatible",
-      "name": "Bifrost",
-      "options": {
-        "baseURL": %q,
-        "apiKey": %q
-      },
-      "models": {
-        %q: {
-          "name": %q
-        }
-      }
-    }
-  }
-}`, modelRef, openAIBaseURL(baseURL), strings.TrimSpace(apiKey), model, model)
+	entry := map[string]any{"name": model}
+	if price, ok := prices.find(model); ok {
+		entry["cost"] = price.opencodeCost()
+	}
+	runtimeCfg, err := sonic.MarshalIndent(map[string]any{
+		"$schema": "https://opencode.ai/config.json",
+		"model":   opencodeModelRef(model),
+		"provider": map[string]any{"bifrost": map[string]any{
+			"npm":     "@ai-sdk/openai-compatible",
+			"name":    "Bifrost",
+			"options": map[string]any{"baseURL": openAIBaseURL(baseURL), "apiKey": strings.TrimSpace(apiKey)},
+			"models":  map[string]any{model: entry},
+		}},
+	}, "", "  ")
+	if err != nil {
+		return nil, nil, fmt.Errorf("marshal opencode config: %w", err)
+	}
 
 	f, err := os.CreateTemp("", "bifrost-opencode-*.json")
 	if err != nil {
 		return nil, nil, fmt.Errorf("create opencode config: %w", err)
 	}
-	if _, err := f.WriteString(runtimeCfg); err != nil {
+	if _, err := f.Write(runtimeCfg); err != nil {
 		_ = f.Close()
 		_ = os.Remove(f.Name())
 		return nil, nil, fmt.Errorf("write opencode config: %w", err)

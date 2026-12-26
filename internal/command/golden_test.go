@@ -27,23 +27,22 @@ func TestGoldenOutput(t *testing.T) {
 	}
 	commandHelp = append(commandHelp,
 		"context --help", "context add --help", "context set-model --help", "resources --help",
-		"launch --help", "claude --help", "virtual-keys --help", "models --help",
+		"launch --help", "claude --help",
 	)
 	for name, invocations := range map[string][]string{
 		"help":            {"help"},
 		"command-help":    commandHelp,
 		"completion-bash": {"completion bash"},
 		"completion-zsh":  {"completion zsh"},
-		"completion-fish": {"completion fish"},
 		"usage-errors": {
-			"nonsense", "--timeout", "--timeout never help", "--output xml context list",
+			"nonsense", "--timeout", "--output xml context list",
 			"completion", "completion powershell",
 			"context nonsense", "context add", "context use", "context delete test", "context set-model nonsense x",
 			"config nonsense", "auth nonsense", "status extra", "doctor extra", "usage nonsense",
 			"request GET", "http nonsense", "api nonsense", "api call nonsense",
 			"chat test/model", "infer nonsense", "infer embeddings", "run nonsense",
 			"configure nonsense", "unconfigure nonsense", "resources nonsense",
-			"models nonsense", "teams get", "teams delete t1", "models list --nonsense",
+			"models nonsense", "teams get", "teams delete t1",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

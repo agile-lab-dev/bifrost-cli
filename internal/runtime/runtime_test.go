@@ -80,7 +80,7 @@ func TestPrepareCommandDeduplicatesPreLaunchEnvironment(t *testing.T) {
 	t.Setenv("BIFROST_TEST_ENV", "inherited")
 	agent := harness.Harness{
 		ID: "test", Label: "Test", Binary: "test-agent", BasePath: "/openai", BaseURLEnv: "TEST_BASE_URL",
-		PreLaunch: func(_, _, _ string) ([]string, func(), error) {
+		PreLaunch: func(_, _, _ string, _ harness.PriceLookup) ([]string, func(), error) {
 			return []string{"BIFROST_TEST_ENV=override"}, nil, nil
 		},
 	}
@@ -228,5 +228,25 @@ func TestProjectLaunchRejectsConflictingOverrides(t *testing.T) {
 				t.Fatalf("modified native config: %s (%v)", body, err)
 			}
 		})
+	}
+}
+
+// TestPrepareCommandPassesPricesToPreLaunch verifies the hook gets the spec's lookup.
+func TestPrepareCommandPassesPricesToPreLaunch(t *testing.T) {
+	var got harness.Price
+	agent := harness.Harness{
+		ID: "test", Label: "Test", Binary: "test-agent", BasePath: "/openai", BaseURLEnv: "TEST_BASE_URL",
+		PreLaunch: func(_, _, _ string, prices harness.PriceLookup) ([]string, func(), error) {
+			got, _ = prices("p/m")
+			return nil, nil, nil
+		},
+	}
+	want := harness.Price{Input: 1}
+	spec := LaunchSpec{Harness: agent, BaseURL: "https://gateway.example", Prices: func(string) (harness.Price, bool) { return want, true }}
+	if _, err := PrepareCommand(context.Background(), spec); err != nil {
+		t.Fatal(err)
+	}
+	if got != want {
+		t.Errorf("price = %+v, want %+v", got, want)
 	}
 }

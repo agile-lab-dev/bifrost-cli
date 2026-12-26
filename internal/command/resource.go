@@ -104,6 +104,9 @@ func (r *Runner) runResource(ctx context.Context, env *environment, resourceName
 	if resourceName == "credentials" && actionName == "create" && !containsBodyFlag(args[1:]) {
 		return r.createProviderCredential(ctx, env, args[1:])
 	}
+	if resourceName == "models" && actionName == "claude-pricing" {
+		return r.claudePricing(ctx, env, args[1:])
+	}
 	action, ok := descriptor.Actions[actionName]
 	if !ok {
 		return fmt.Errorf("unknown %s action %q", resourceName, actionName)

@@ -744,8 +744,11 @@ func TestConfigureAllHarnessesRoundTrip(t *testing.T) {
 			t.Setenv("CODEX_HOME", filepath.Join(home, "custom-codex"))
 			t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "xdg"))
 			runner, _, _ := newTestRunner(t, testRoundTripFunc(func(req *http.Request) (*http.Response, error) {
-				t.Fatalf("configure made a network request: %s", req.URL)
-				return nil, nil
+				// Only the agents that record costs ask the gateway for prices.
+				if (agent != "pi" && agent != "opencode") || req.URL.Path != "/v1/models" {
+					t.Fatalf("configure made a network request: %s", req.URL)
+				}
+				return jsonResponse(req, `{"data":[]}`), nil
 			}))
 			if err := runner.Run(context.Background(), []string{"configure", agent, "--model", "openai/test-model"}); err != nil {
 				t.Fatal(err)
@@ -874,9 +877,9 @@ func TestConfigureGeminiRollsBackWhenEnvWriteFails(t *testing.T) {
 	runner.lookupConfigHarness = func(id string) (harness.Harness, bool) {
 		h, ok := harness.Get(id)
 		write := h.WriteNativeConfig
-		h.WriteNativeConfig = func(baseURL, apiKey, model string) error {
+		h.WriteNativeConfig = func(baseURL, apiKey, model string, prices harness.PriceLookup) error {
 			// settings.json and .env are both written before the injected .env failure.
-			if err := write(baseURL, apiKey, model); err != nil {
+			if err := write(baseURL, apiKey, model, prices); err != nil {
 				return err
 			}
 			if body, _ := os.ReadFile(paths[0]); string(body) == string(originals[0]) {
@@ -971,7 +974,13 @@ func TestProjectConfigureRoundTrip(t *testing.T) {
 			t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "xdg"))
 			t.Setenv("PI_CODING_AGENT_DIR", filepath.Join(home, "pi"))
 			t.Setenv("BIFROST_VIRTUAL_KEY", "sk-bf-test")
-			runner, _, _ := newTestRunner(t, testRoundTripFunc(func(_ *http.Request) (*http.Response, error) { t.Fatal("configure made a request"); return nil, nil }))
+			runner, _, _ := newTestRunner(t, testRoundTripFunc(func(req *http.Request) (*http.Response, error) {
+				// The price request is attributed to the selected project.
+				if (agent != "pi" && agent != "opencode") || req.Header.Get("x-bf-project-id")+req.Header.Get("x-bf-project-name") == "" {
+					t.Fatalf("configure made a request: %s %v", req.URL, req.Header)
+				}
+				return jsonResponse(req, `{"data":[]}`), nil
+			}))
 			for _, flags := range [][]string{{"--project-id", "project-old"}, {"--project-name", "project-new"}} {
 				args := append([]string{"configure", agent, "--model", "test/model"}, flags...)
 				if err := runner.Run(context.Background(), args); err != nil {

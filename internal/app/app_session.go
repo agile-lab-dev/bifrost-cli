@@ -103,11 +103,19 @@ func (a *App) loginEnterpriseSSO(ctx context.Context, profileID, baseURL string)
 
 // listModels gives the chooser the same SSO-first authentication and refresh
 // semantics as non-interactive CLI inference commands.
-// listModels fetches available models for baseURL. The Enterprise SSO agent
+func (a *App) listModels(ctx context.Context, profileID, trustedBaseURL, baseURL, virtualKey string) ([]string, error) {
+	body, err := a.fetchModels(ctx, profileID, trustedBaseURL, baseURL, virtualKey)
+	if err != nil {
+		return nil, err
+	}
+	return apis.ParseModels(body)
+}
+
+// fetchModels returns the /v1/models response of baseURL. The Enterprise SSO agent
 // bearer is only attached when baseURL matches the profile's configured
 // (trusted) base URL — never to an edited or typo'd URL the user has not
 // confirmed, since that would leak a live credential to an arbitrary host.
-func (a *App) listModels(ctx context.Context, profileID, trustedBaseURL, baseURL, virtualKey string) ([]string, error) {
+func (a *App) fetchModels(ctx context.Context, profileID, trustedBaseURL, baseURL, virtualKey string) ([]byte, error) {
 	store := a.agentSessionStore()
 	credentials := client.Credentials{VirtualKey: virtualKey}
 	if strings.TrimSpace(baseURL) == strings.TrimSpace(trustedBaseURL) {
@@ -138,7 +146,7 @@ func (a *App) listModels(ctx context.Context, profileID, trustedBaseURL, baseURL
 	if err != nil {
 		return nil, err
 	}
-	return apis.ParseModels(response.Body)
+	return response.Body, nil
 }
 
 // launchAgentToken returns the Enterprise SSO agent token to carry into a
