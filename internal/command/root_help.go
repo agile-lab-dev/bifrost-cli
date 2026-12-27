@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/maximhq/bifrost/cli/internal/harness"
@@ -22,7 +23,45 @@ func ignoreFlagHelp(err error) error {
 
 // isHelpRequest reports whether a command invocation only asks for usage information.
 func isHelpRequest(args []string) bool {
-	return len(args) == 0 || args[0] == "--help" || args[0] == "-h"
+	return len(args) == 0 || isHelpFlag(args[0])
+}
+
+// isHelpFlag reports whether arg asks for usage information.
+func isHelpFlag(arg string) bool {
+	return arg == "--help" || arg == "-h"
+}
+
+// actionUsage maps a command, or a command and action, without a flag set of
+// its own to its usage line.
+var actionUsage = map[string]string{
+	"update":                    "bifrost update",
+	"completion":                "bifrost completion <bash|zsh|fish>",
+	"auth status":               "bifrost auth status",
+	"auth logout":               "bifrost auth logout",
+	"auth whoami":               "bifrost auth whoami",
+	"auth clear-selection":      "bifrost auth clear-selection",
+	"auth clear-virtual-key":    "bifrost auth clear-virtual-key",
+	"auth clear-management-key": "bifrost auth clear-management-key",
+	"auth select-virtual-key":   "bifrost auth select-virtual-key <id>",
+	"config get":                "bifrost config get [base-url|default-model|context]",
+	"config set":                "bifrost config set <base-url|default-model> <value>",
+	"config unset":              "bifrost config unset <default-model>",
+}
+
+// actionHelp returns the usage line when --help or -h follows a command or
+// action listed in actionUsage.
+func actionHelp(name string, args []string) (string, bool) {
+	usage, ok := actionUsage[name]
+	if !ok && len(args) > 0 {
+		usage, ok = actionUsage[name+" "+args[0]]
+	}
+	return usage, ok && slices.ContainsFunc(args, isHelpFlag)
+}
+
+// printUsage writes one usage line.
+func (r *Runner) printUsage(usage string) error {
+	_, err := fmt.Fprintf(r.Out, "Usage: %s\n", usage)
+	return err
 }
 
 // bareInvocationRuns reports whether a zero-argument invocation of name runs

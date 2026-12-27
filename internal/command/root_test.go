@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
@@ -22,6 +23,7 @@ import (
 	"github.com/maximhq/bifrost/cli/internal/client"
 	"github.com/maximhq/bifrost/cli/internal/config"
 	"github.com/maximhq/bifrost/cli/internal/envvar"
+	"github.com/maximhq/bifrost/cli/internal/harness"
 	"github.com/maximhq/bifrost/cli/internal/operations"
 	"github.com/maximhq/bifrost/cli/internal/secrets"
 	"github.com/maximhq/bifrost/cli/internal/testenv"
@@ -1986,5 +1988,111 @@ func TestDesktopHelperDenialPrintsNoCredential(t *testing.T) {
 	err := runner.Run(context.Background(), []string{"auth", "print-token", "--format", "claude-desktop", "--project-id", "denied"})
 	if err == nil || out.Len() != 0 {
 		t.Fatalf("err=%v stdout=%q", err, out.String())
+	}
+}
+
+// TestHelpAfterActionPrintsUsageOnly verifies --help and -h never run the
+// command they follow: no secret, state or gateway access.
+func TestHelpAfterActionPrintsUsageOnly(t *testing.T) {
+	usages := maps.Clone(actionUsage)
+	usages["config set default-model"] = actionUsage["config set"]
+	usages["--output json auth logout"] = actionUsage["auth logout"]
+	for command, usage := range usages {
+		for _, help := range []string{"--help", "-h"} {
+			t.Run(command+" "+help, func(t *testing.T) {
+				runner, stdout, _ := newTestRunner(t, testRoundTripFunc(func(request *http.Request) (*http.Response, error) {
+					t.Errorf("help called the gateway: %s", request.URL)
+					return nil, errors.New("no gateway in this test")
+				}))
+				if err := runner.Run(context.Background(), []string{"config", "set", "default-model", "p/m"}); err != nil {
+					t.Fatal(err)
+				}
+				stdout.Reset()
+				before, err := os.ReadFile(runner.StatePath)
+				if err != nil {
+					t.Fatal(err)
+				}
+				store := &recordingSecretStore{values: map[string]string{}}
+				for _, kind := range secrets.Kinds() {
+					store.values["test:"+string(kind)] = "stored"
+				}
+				runner.Secrets = store
+
+				if err := runner.Run(context.Background(), append(strings.Fields(command), help)); err != nil {
+					t.Fatal(err)
+				}
+				if got := stdout.String(); got != "Usage: "+usage+"\n" {
+					t.Fatalf("stdout = %q, want usage %q", got, usage)
+				}
+				if len(store.gets) != 0 || len(store.sets) != 0 || len(store.values) != len(secrets.Kinds()) {
+					t.Fatalf("keyring touched: gets %v, sets %v, left %d", store.gets, store.sets, len(store.values))
+				}
+				after, err := os.ReadFile(runner.StatePath)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !bytes.Equal(before, after) {
+					t.Fatalf("state changed: %s", after)
+				}
+			})
+		}
+	}
+}
+
+// TestHelpNeedsNoGateway verifies help works with no context or gateway URL.
+func TestHelpNeedsNoGateway(t *testing.T) {
+	stdout := &bytes.Buffer{}
+	runner := &Runner{
+		In: strings.NewReader(""), Out: stdout, ErrOut: &bytes.Buffer{},
+		Secrets: memorySecretStore{}, StatePath: filepath.Join(t.TempDir(), "state.json"),
+	}
+	if err := runner.Run(context.Background(), []string{"auth", "logout", "--help"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := stdout.String(); got != "Usage: bifrost auth logout\n" {
+		t.Fatalf("stdout = %q", got)
+	}
+}
+
+// TestActionsWithoutHelpStillRun guards against help detection taking over.
+func TestActionsWithoutHelpStillRun(t *testing.T) {
+	runner, _, secretStore := newTestRunner(t, nil)
+	secretStore["test:management-key"] = "bfst-admin"
+	if err := runner.Run(context.Background(), []string{"auth", "clear-management-key"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := secretStore["test:management-key"]; ok {
+		t.Fatal("management key was not deleted")
+	}
+	if err := runner.Run(context.Background(), []string{"completion"}); ExitCode(err) != ExitGeneral {
+		t.Fatalf("completion without a shell: %v", err)
+	}
+}
+
+// TestHelpAfterContextArgumentsChangesNothing covers context actions without a
+// flag set, where --help can follow an argument.
+func TestHelpAfterContextArgumentsChangesNothing(t *testing.T) {
+	role := harness.ClaudeRoles()[0]
+	for _, command := range []string{"context set-model " + role, "context unset-model " + role, "context use test"} {
+		t.Run(command, func(t *testing.T) {
+			runner, stdout, _ := newTestRunner(t, nil)
+			before, err := os.ReadFile(runner.StatePath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := runner.Run(context.Background(), append(strings.Fields(command), "--help")); err != nil {
+				t.Fatal(err)
+			}
+			if got := stdout.String(); !strings.HasPrefix(got, "Usage: bifrost context ") {
+				t.Fatalf("stdout = %q", got)
+			}
+			after, err := os.ReadFile(runner.StatePath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(before, after) {
+				t.Fatalf("state changed: %s", after)
+			}
+		})
 	}
 }

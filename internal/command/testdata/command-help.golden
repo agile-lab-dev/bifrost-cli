@@ -111,3 +111,27 @@ Usage of bifrost launch:
     	create a git worktree for the session
 $ bifrost claude --help
 Usage: bifrost claude [--model MODEL] [--project-id ID|--project-name NAME] [--worktree NAME] [--skip-verify] [-- agent arguments]
+$ bifrost auth clear-management-key --help
+Usage: bifrost auth clear-management-key
+$ bifrost auth clear-selection --help
+Usage: bifrost auth clear-selection
+$ bifrost auth clear-virtual-key --help
+Usage: bifrost auth clear-virtual-key
+$ bifrost auth logout --help
+Usage: bifrost auth logout
+$ bifrost auth select-virtual-key --help
+Usage: bifrost auth select-virtual-key <id>
+$ bifrost auth status --help
+Usage: bifrost auth status
+$ bifrost auth whoami --help
+Usage: bifrost auth whoami
+$ bifrost completion --help
+Usage: bifrost completion <bash|zsh|fish>
+$ bifrost config get --help
+Usage: bifrost config get [base-url|default-model|context]
+$ bifrost config set --help
+Usage: bifrost config set <base-url|default-model> <value>
+$ bifrost config unset --help
+Usage: bifrost config unset <default-model>
+$ bifrost update --help
+Usage: bifrost update

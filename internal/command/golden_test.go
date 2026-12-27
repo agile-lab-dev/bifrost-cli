@@ -29,6 +29,9 @@ func TestGoldenOutput(t *testing.T) {
 		"context --help", "context add --help", "context set-model --help", "resources --help",
 		"launch --help", "claude --help",
 	)
+	for _, name := range slices.Sorted(maps.Keys(actionUsage)) {
+		commandHelp = append(commandHelp, name+" --help")
+	}
 	for name, invocations := range map[string][]string{
 		"help":            {"help"},
 		"command-help":    commandHelp,

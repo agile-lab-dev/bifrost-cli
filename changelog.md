@@ -1,3 +1,4 @@
+[fix]: `--help` and `-h` after `update`, `completion` and the `auth`, `config` and `context` actions print usage instead of running the command, so `auth logout --help` no longer logs you out
 [fix]: Pi keeps its configured Bifrost models when the gateway's model list is unavailable, and the warning says that configured models are kept
 [fix]: quitting the Home screen clears the terminal
 [feat]: `bifrost configure claude` uses your Enterprise SSO session, when there is one, through a token helper instead of storing a virtual key, even if a virtual key is set

@@ -173,8 +173,10 @@ func checkExample(t *testing.T, args []string) error {
 	if err != nil && !errors.Is(err, errStopped) && (len(rest) > 2 || !strings.HasPrefix(err.Error(), "usage: ")) {
 		return err
 	}
+	// Help is not one of the words a command reads.
+	read := len(slices.DeleteFunc(slices.Clone(rest), isHelpFlag))
 	for command, words := range flaglessCommands {
-		if len(rest) > words && strings.HasPrefix(strings.Join(rest, " ")+" ", command+" ") {
+		if read > words && strings.HasPrefix(strings.Join(rest, " ")+" ", command+" ") {
 			return fmt.Errorf("unexpected arguments after %s", command)
 		}
 	}

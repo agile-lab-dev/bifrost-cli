@@ -132,6 +132,9 @@ func (r *Runner) Run(ctx context.Context, args []string) error {
 	}
 	name := remaining[0]
 	commandArgs := remaining[1:]
+	if usage, ok := actionHelp(name, commandArgs); ok {
+		return r.printUsage(usage)
+	}
 	switch name {
 	case "help", "--help", "-h":
 		return r.printHelp()
