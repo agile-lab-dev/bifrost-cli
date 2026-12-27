@@ -9,7 +9,8 @@ import (
 	"github.com/zalando/go-keyring"
 )
 
-const service = "bifrost-cli"
+// Service is the keyring service that holds every secret.
+const Service = "bifrost-cli"
 
 // AgentAccessTokenPrefix identifies refreshable Bifrost Enterprise agent
 // access tokens without exposing or decoding their opaque contents.
@@ -54,6 +55,11 @@ const (
 	AgentVirtualKeyID Kind = "agent-virtual-key-id"
 )
 
+// Kinds returns every kind of profile secret.
+func Kinds() []Kind {
+	return []Kind{VirtualKey, ManagementKey, SessionToken, AgentToken, AgentRefreshToken, AgentUser, AgentVirtualKeyID}
+}
+
 // keyForProfile returns the keyring account name for a profile secret.
 func keyForProfile(profileID string, kind Kind) string {
 	return "profile:" + profileID + ":" + string(kind)
@@ -64,7 +70,7 @@ func Set(profileID string, kind Kind, value string) error {
 	if strings.TrimSpace(value) == "" {
 		return Delete(profileID, kind)
 	}
-	if err := keyring.Set(service, keyForProfile(profileID, kind), strings.TrimSpace(value)); err != nil {
+	if err := keyring.Set(Service, keyForProfile(profileID, kind), strings.TrimSpace(value)); err != nil {
 		return fmt.Errorf("store %s: %w", kind, err)
 	}
 	return nil
@@ -72,7 +78,7 @@ func Set(profileID string, kind Kind, value string) error {
 
 // Get retrieves a profile secret and returns an empty value when none exists.
 func Get(profileID string, kind Kind) (string, error) {
-	value, err := keyring.Get(service, keyForProfile(profileID, kind))
+	value, err := keyring.Get(Service, keyForProfile(profileID, kind))
 	if err != nil {
 		if errors.Is(err, keyring.ErrNotFound) {
 			return "", nil
@@ -84,7 +90,7 @@ func Get(profileID string, kind Kind) (string, error) {
 
 // Delete removes a profile secret if one exists.
 func Delete(profileID string, kind Kind) error {
-	err := keyring.Delete(service, keyForProfile(profileID, kind))
+	err := keyring.Delete(Service, keyForProfile(profileID, kind))
 	if err != nil && !errors.Is(err, keyring.ErrNotFound) {
 		return fmt.Errorf("delete %s: %w", kind, err)
 	}

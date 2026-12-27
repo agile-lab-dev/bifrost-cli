@@ -21,7 +21,7 @@ func (r *Runner) runResources(format output.Format, args []string) error {
 		fs.SetOutput(r.ErrOut)
 		var search string
 		fs.StringVar(&search, "search", "", "match a resource name or description")
-		if err := fs.Parse(args); err != nil {
+		if err := r.parse(fs, args); err != nil {
 			return err
 		}
 		if len(fs.Args()) > 0 {

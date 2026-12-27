@@ -66,7 +66,7 @@ func (r *Runner) authPrintToken(ctx context.Context, env *environment, args []st
 	format := fs.String("format", "text", "helper output: text or claude-desktop")
 	var project config.Project
 	project.BindFlags(fs)
-	if err := fs.Parse(args); err != nil {
+	if err := r.parse(fs, args); err != nil {
 		return err
 	}
 	if fs.NArg() != 0 {
@@ -114,6 +114,9 @@ func (r *Runner) authPrintToken(ctx context.Context, env *environment, args []st
 
 // authStatus combines local credential presence with the server auth status.
 func (r *Runner) authStatus(ctx context.Context, env *environment) error {
+	if err := r.stop(); err != nil {
+		return err
+	}
 	credentials := env.Client.CredentialsSnapshot()
 	result := map[string]any{
 		"context":                    env.ProfileID,
@@ -182,6 +185,9 @@ func managementCredentialType(credentials client.Credentials) string {
 
 // authWhoAmI reports either the management identity or the stored Enterprise SSO identity.
 func (r *Runner) authWhoAmI(ctx context.Context, env *environment) error {
+	if err := r.stop(); err != nil {
+		return err
+	}
 	credentials := env.Client.CredentialsSnapshot()
 	if strings.TrimSpace(credentials.ManagementKey) != "" || strings.TrimSpace(credentials.SessionToken) != "" {
 		return r.executeAndPrint(ctx, env, client.Request{Path: "/api/governance/users/me/permissions", Auth: client.AuthManagement})
@@ -212,6 +218,9 @@ func (r *Runner) selectAgentVirtualKey(ctx context.Context, env *environment, ar
 	}
 	if len(args) != 1 || strings.TrimSpace(args[0]) == "" {
 		return fmt.Errorf("usage: bifrost auth select-virtual-key <id>")
+	}
+	if err := r.stop(); err != nil {
+		return err
 	}
 	if strings.TrimSpace(env.Client.CredentialsSnapshot().AgentToken) == "" {
 		return fmt.Errorf("enterprise SSO is required; run 'bifrost auth login'")
@@ -251,6 +260,9 @@ func (r *Runner) selectAgentVirtualKey(ctx context.Context, env *environment, ar
 
 // clearAgentVirtualKeySelection returns SSO inference to the gateway's deterministic default.
 func (r *Runner) clearAgentVirtualKeySelection(env *environment) error {
+	if err := r.stop(); err != nil {
+		return err
+	}
 	if err := r.Secrets.Delete(env.ProfileID, secrets.AgentVirtualKeyID); err != nil {
 		return err
 	}
@@ -265,6 +277,9 @@ func (r *Runner) clearAgentVirtualKeySelection(env *environment) error {
 
 // authLogout invalidates and removes the selected context's user sessions.
 func (r *Runner) authLogout(ctx context.Context, env *environment) error {
+	if err := r.stop(); err != nil {
+		return err
+	}
 	var requestErr error
 	credentials := env.Client.CredentialsSnapshot()
 	if strings.TrimSpace(credentials.AgentToken) != "" {
@@ -307,7 +322,7 @@ func (r *Runner) setCredential(env *environment, kind secrets.Kind, args []strin
 	fs.SetOutput(r.ErrOut)
 	var stdin bool
 	fs.BoolVar(&stdin, "stdin", false, "read the credential from stdin")
-	if err := fs.Parse(args); err != nil {
+	if err := r.parse(fs, args); err != nil {
 		return err
 	}
 	value, err := r.readSecret("Credential: ", stdin)
@@ -334,6 +349,9 @@ func requireNamedAuthContext(env *environment) error {
 
 // clearCredential removes one secret from the selected context.
 func (r *Runner) clearCredential(env *environment, kind secrets.Kind) error {
+	if err := r.stop(); err != nil {
+		return err
+	}
 	if err := r.Secrets.Delete(env.ProfileID, kind); err != nil {
 		return err
 	}

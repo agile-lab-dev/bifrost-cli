@@ -12,7 +12,8 @@ you can switch inside the agent; `--model` sets the default. Token limits come f
 the gateway (OpenCode needs both the context and the output limit). Rerun
 `configure` to refresh the list: it also removes OpenCode's Bifrost models that the
 gateway no longer lists, including ones you added (Copilot CLI too). If the list
-is unavailable, Bifrost warns, sets up the selected model and removes no model.
+is unavailable, Bifrost warns and sets up the selected model: OpenCode and Copilot
+CLI remove no model, but Pi keeps only the selected one.
 
 ## Cost stats
 
@@ -28,17 +29,19 @@ So that each agent reports the gateway's prices (`pricing` in `/v1/models`):
   bifrost models claude-pricing > modelPricing.json
   ```
 
+  <!-- generated:managed-settings -->
   | OS | Managed settings file |
   |---|---|
   | macOS | `/Library/Application Support/ClaudeCode/managed-settings.json` |
   | Linux, WSL | `/etc/claude-code/managed-settings.json` |
   | Windows | `C:\Program Files\ClaudeCode\managed-settings.json` |
+  <!-- /generated -->
 
   Prices apply to the gateway's full model ID, such as
   `anthropic/claude-sonnet-4-6`. Select models by that ID: a bare
   `claude-sonnet-4-6` keeps Claude Code's list price.
 
-  It needs Claude Code 2.1.242 or later. Check the result with `/cost`. An MDM
+  Check the result with `/cost`. An MDM
   policy can override the file. Run the command again when gateway prices change.
 - **Codex, Gemini CLI, Antigravity, Copilot CLI and VS Code:** no price setting was found.
 

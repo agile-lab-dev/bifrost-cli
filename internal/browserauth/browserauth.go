@@ -23,8 +23,10 @@ import (
 )
 
 const (
-	clientID               = "bifrost-cli"
-	callbackPath           = "/callback"
+	// ClientID is the public OAuth client of the CLI.
+	ClientID = "bifrost-cli"
+	// CallbackPath is the loopback path of the sign-in callback.
+	CallbackPath           = "/callback"
 	defaultLoginWait       = 5 * time.Minute
 	defaultExchangeTimeout = 30 * time.Second
 	defaultShutdownTimeout = 2 * time.Second
@@ -102,7 +104,7 @@ func (c *Client) SignIn(ctx context.Context, noBrowser bool) (TokenResponse, err
 		return response, err
 	}
 	defer func() { _ = listener.Close() }()
-	redirectURI := "http://" + listener.Addr().String() + callbackPath
+	redirectURI := "http://" + listener.Addr().String() + CallbackPath
 	resultChannel := make(chan callbackResult, 1)
 	exchange := c.codeExchanger(ctx, verifier, redirectURI)
 	server := callbackServer(state, resultChannel, exchange)
@@ -249,7 +251,7 @@ func (c *Client) Logout(ctx context.Context, accessToken string) error {
 // authorizationURL constructs the gateway URL without permitting a host override.
 func (c *Client) authorizationURL(redirectURI, state, challenge string) (string, error) {
 	return client.BuildEndpoint(c.BaseURL, "/api/agent/auth/authorize", url.Values{
-		"client_id": {clientID}, "redirect_uri": {redirectURI}, "state": {state},
+		"client_id": {ClientID}, "redirect_uri": {redirectURI}, "state": {state},
 		"code_challenge": {challenge}, "code_challenge_method": {"S256"},
 	})
 }

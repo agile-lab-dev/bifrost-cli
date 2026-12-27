@@ -7,9 +7,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/maximhq/bifrost/cli/internal/app"
 	"github.com/maximhq/bifrost/cli/internal/envvar"
 	"github.com/maximhq/bifrost/cli/internal/harness"
 )
+
+// defaultTimeout applies when --timeout is not given.
+const defaultTimeout = 30 * time.Second
 
 // globalOptions contains flags shared by all non-interactive commands.
 type globalOptions struct {
@@ -64,12 +68,8 @@ func isLegacyLauncherInvocation(args []string) bool {
 	if before, _, ok := strings.Cut(name, "="); ok {
 		name = before
 	}
-	switch name {
-	case "-config", "--config", "-no-resume", "--no-resume", "-tabs", "--tabs", "-worktree", "--worktree":
-		return true
-	default:
-		return false
-	}
+	flagName, dashed := strings.CutPrefix(name, "-")
+	return dashed && launcherFlags(&app.Options{}).Lookup(strings.TrimPrefix(flagName, "-")) != nil
 }
 
 // parseGlobals extracts shared flags from anywhere before a passthrough separator.
@@ -84,7 +84,7 @@ func (r *Runner) parseGlobals(args []string) (globalOptions, []string, error) {
 	fs.StringVar(&options.ContextName, "context", strings.TrimSpace(os.Getenv(envvar.Context)), "named gateway context")
 	fs.StringVar(&options.BaseURL, "base-url", strings.TrimSpace(os.Getenv(envvar.BaseURL)), "gateway base URL")
 	fs.StringVar(&options.Output, "output", environmentDefault(envvar.Output, "table"), "output format: table, json, yaml, raw")
-	fs.DurationVar(&options.Timeout, "timeout", 30*time.Second, "request timeout")
+	fs.DurationVar(&options.Timeout, "timeout", defaultTimeout, "request timeout")
 	fs.BoolVar(&options.Debug, "debug", false, "print request diagnostics to stderr")
 	fs.BoolVar(&options.Quiet, "quiet", false, "suppress successful response output")
 	if err := fs.Parse(globalArgs); err != nil {
@@ -94,10 +94,21 @@ func (r *Runner) parseGlobals(args []string) (globalOptions, []string, error) {
 }
 
 // The global flags that splitGlobalArgs takes out of a command line.
-var (
-	globalValueFlags = map[string]bool{"--context": true, "--base-url": true, "--output": true, "--timeout": true}
-	globalBoolFlags  = map[string]bool{"--debug": true, "--quiet": true}
-)
+var globalValueFlags, globalBoolFlags = globalFlagNames()
+
+// globalFlagNames splits the flags that help lists: those shown with a value
+// name take a value.
+func globalFlagNames() (value, boolean map[string]bool) {
+	value, boolean = map[string]bool{}, map[string]bool{}
+	for _, entry := range helpGlobalFlags {
+		if name, _, takesValue := strings.Cut(entry.name, " "); takesValue {
+			value[name] = true
+		} else {
+			boolean[name] = true
+		}
+	}
+	return value, boolean
+}
 
 // splitGlobalArgs removes known global flags while preserving command argument order.
 func splitGlobalArgs(args []string) ([]string, []string, error) {

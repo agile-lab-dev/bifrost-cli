@@ -18,9 +18,9 @@ import (
 // configureHarness explicitly writes reversible native configuration for an agent.
 func (r *Runner) configureHarness(ctx context.Context, env *environment, args []string) error {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-		_, err := fmt.Fprint(r.Out, `Usage: bifrost configure <claude|codex|gemini|opencode|pi|antigravity|copilot> [--model MODEL] [--project-id ID|--project-name NAME] [--force]
+		_, err := fmt.Fprintf(r.Out, `Usage: bifrost configure <%s> [--model MODEL] [--project-id ID|--project-name NAME] [--force]
        bifrost configure vscode [--model MODEL]... [--no-browser] [--force]
-`)
+`, strings.Join(configurableAgents(), "|"))
 		return err
 	}
 	if args[0] == vscodeAgent {
@@ -41,7 +41,8 @@ func (r *Runner) configureHarness(ctx context.Context, env *environment, args []
 	if err != nil {
 		return err
 	}
-	if err := requireVirtualKey(env); err != nil {
+	helper, err := r.configureHelper(env, agent)
+	if err != nil {
 		return err
 	}
 	endpoint, err := apis.BuildEndpoint(env.Client.BaseURL, agent.BasePath)
@@ -83,7 +84,7 @@ func (r *Runner) configureHarness(ctx context.Context, env *environment, args []
 		}
 	}
 	write := nativeWrite{
-		env: env, agent: agent, options: options, endpoint: endpoint,
+		env: env, agent: agent, options: options, endpoint: endpoint, helper: helper,
 		receiptPath: receiptPath, paths: paths, receipt: receipt, managed: managed,
 		models: r.modelLookup(ctx, env, options.project, nil),
 	}
@@ -98,6 +99,14 @@ func (r *Runner) configureHarness(ctx context.Context, env *environment, args []
 	}
 	_, err = fmt.Fprintf(r.Out, "Configured %s for context %q. Restore it with 'bifrost unconfigure %s'.\n", agent.Label, env.ProfileID, agent.ID)
 	return err
+}
+
+// configurableAgents returns the harness IDs that configure accepts.
+func configurableAgents() []string {
+	return slices.DeleteFunc(harness.IDs(), func(id string) bool {
+		agent, _ := harness.Get(id)
+		return !agent.SupportsConfigure()
+	})
 }
 
 // configureOptions are the flags of `bifrost configure`.
@@ -115,7 +124,7 @@ func (r *Runner) parseConfigureFlags(env *environment, agentID string, args []st
 	options.project.BindFlags(fs)
 	fs.StringVar(&options.model, "model", defaultModel(env), "default model")
 	fs.BoolVar(&options.force, "force", false, "replace files changed since the last Bifrost configuration")
-	if err := fs.Parse(args); err != nil {
+	if err := r.parse(fs, args); err != nil {
 		return options, err
 	}
 	if fs.NArg() != 0 {
@@ -152,6 +161,7 @@ type nativeWrite struct {
 	agent       harness.Harness
 	options     configureOptions
 	endpoint    string
+	helper      string // token helper command, instead of the virtual key
 	receiptPath string
 	paths       []string
 	receipt     *configReceipt
@@ -168,7 +178,7 @@ func (w nativeWrite) run() error {
 			return err
 		}
 	}
-	if err := w.agent.WriteNativeConfig(w.endpoint, w.env.VirtualKey, strings.TrimSpace(w.options.model), w.models); err != nil {
+	if err := w.writeNative(); err != nil {
 		return err
 	}
 	if err := harness.WriteProjectConfig(w.agent.ID, w.paths, w.options.project); err != nil {
@@ -183,6 +193,15 @@ func (w nativeWrite) run() error {
 	}
 	w.receipt.ManagedEnv, err = harness.WriteClaudeModels(w.paths[0], w.options.model, claudeModels(w.env), w.managed, original, w.receipt.InheritedEnv)
 	return err
+}
+
+// writeNative stores the connection with the token helper or the virtual key.
+func (w nativeWrite) writeNative() error {
+	model := strings.TrimSpace(w.options.model)
+	if w.helper != "" {
+		return w.agent.WriteHelperConfig(w.endpoint, w.helper, model)
+	}
+	return w.agent.WriteNativeConfig(w.endpoint, w.env.VirtualKey, model, w.models)
 }
 
 // finalizeConfigReceipt records what was written and clears the pending mark.
@@ -234,21 +253,21 @@ func releaseClaudeModels(receiptPath, settingsPath string, receipt *configReceip
 // unconfigureHarness restores the exact files captured before explicit configuration.
 func (r *Runner) unconfigureHarness(env *environment, args []string) error {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-		_, err := fmt.Fprint(r.Out, "Usage: bifrost unconfigure <claude|codex|gemini|opencode|pi|antigravity|copilot|vscode> [--force]\n")
+		_, err := fmt.Fprintf(r.Out, "Usage: bifrost unconfigure <%s> [--force]\n", strings.Join(append(configurableAgents(), vscodeAgent), "|"))
 		return err
 	}
 	agentID := args[0]
 	if agent, ok := harness.Get(agentID); ok {
 		agentID = agent.ID
 	}
-	if agent, ok := harness.Get(agentID); agentID != vscodeAgent && agentID != copilotAgent && (!ok || agent.WriteNativeConfig == nil) {
+	if agent, ok := harness.Get(agentID); agentID != vscodeAgent && (!ok || !agent.SupportsConfigure()) {
 		return fmt.Errorf("agent %q does not support persistent Bifrost configuration", agentID)
 	}
 	fs := flag.NewFlagSet("bifrost unconfigure "+agentID, flag.ContinueOnError)
 	fs.SetOutput(r.ErrOut)
 	var force bool
 	fs.BoolVar(&force, "force", false, "restore even if an agent config changed after configuration")
-	if err := fs.Parse(args[1:]); err != nil {
+	if err := r.parse(fs, args[1:]); err != nil {
 		return err
 	}
 	if fs.NArg() != 0 {

@@ -33,7 +33,7 @@ type Variable struct {
 var All = []Variable{
 	{Name: BaseURL, Description: "Gateway URL"},
 	{Name: Context, Description: "Named gateway context"},
-	{Name: Output, Description: "Output format: table, json, yaml, or raw"},
+	{Name: Output, Description: "Default of `--output`"},
 	{Name: Model, Description: "Default model of `chat`, `run` and `configure`"},
 	{Name: VirtualKey, Description: "Inference virtual key"},
 	{Name: ManagementKey, Description: "Management API key"},

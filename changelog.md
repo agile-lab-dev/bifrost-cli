@@ -1,4 +1,7 @@
 [fix]: quitting the Home screen clears the terminal
+[feat]: `bifrost configure claude` uses your Enterprise SSO session, when there is one, through a token helper instead of storing a virtual key, even if a virtual key is set
+[fix]: a `bifrost claude` launch is no longer overridden by the gateway, key or helper that `configure claude` saved in `settings.json`
+[feat]: the documentation has a compatibility table of one-off and `configure` with SSO and virtual keys, generated from the code like its other tables
 [feat]: launch GitHub Copilot CLI through the gateway with `bifrost copilot`, and configure it with `bifrost configure copilot`
 [fix]: the documentation site lists every environment variable, and its command, agent and resource tables are generated from the code
 [feat]: documentation site at https://agile-lab-dev.github.io/bifrost-cli/, and the launcher's Docs, Report issue and Star links, logo and colours are Agile Lab's

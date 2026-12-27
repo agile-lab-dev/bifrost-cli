@@ -30,7 +30,7 @@ type claudePrice struct {
 func (r *Runner) claudePricing(ctx context.Context, env *environment, args []string) error {
 	fs := flag.NewFlagSet("bifrost models claude-pricing", flag.ContinueOnError)
 	fs.SetOutput(r.ErrOut)
-	if err := fs.Parse(args); err != nil {
+	if err := r.parse(fs, args); err != nil {
 		return err
 	}
 	if fs.NArg() != 0 {

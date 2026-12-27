@@ -38,10 +38,22 @@ type Harness struct {
 	// harness CLI's own config file so the same configuration is available
 	// when users launch the CLI directly outside bifrost.
 	WriteNativeConfig func(baseURL, apiKey, model string, models ModelLookup) error
-	// NativeConfigPath is the human-readable path to the file that
-	// WriteNativeConfig modifies (e.g. "~/.claude/settings.json").
-	// Used to inform the user in the confirmation prompt.
-	NativeConfigPath string
+	// WriteHelperConfig persists the connection with a command that prints a
+	// current SSO token instead of a key. Empty means configure needs a
+	// virtual key.
+	WriteHelperConfig func(baseURL, helperCommand, model string) error
+	// PerEntryConfigure means configure has its own writer, which restores one
+	// entry of the agent's files, instead of WriteNativeConfig.
+	PerEntryConfigure bool
+	// TokenHelper means a launch hands the agent a command that prints a
+	// current SSO token, so the session can refresh it.
+	TokenHelper bool
+}
+
+// SupportsConfigure reports whether configure can persist a connection for the
+// agent. Copilot has its own per-entry writer instead of WriteNativeConfig.
+func (h Harness) SupportsConfigure() bool {
+	return h.WriteNativeConfig != nil || h.PerEntryConfigure
 }
 
 // Environment variables through which harnesses receive credentials. The constant
@@ -82,7 +94,8 @@ var all = map[string]Harness{
 		},
 		PreLaunch:         claudePreLaunch,
 		WriteNativeConfig: claudeWriteNativeConfig,
-		NativeConfigPath:  "~/.claude/settings.json",
+		WriteHelperConfig: claudeWriteHelperConfig,
+		TokenHelper:       true,
 	},
 	"codex": {
 		ID:         "codex",
@@ -105,7 +118,6 @@ var all = map[string]Harness{
 		},
 		PreLaunch:         codexPreLaunch,
 		WriteNativeConfig: codexWriteNativeConfig,
-		NativeConfigPath:  "~/.codex/config.toml",
 	},
 	"copilot": {
 		ID: "copilot", Label: "GitHub Copilot CLI", Binary: "copilot", InstallPkg: "@github/copilot",
@@ -117,7 +129,7 @@ var all = map[string]Harness{
 			}
 			return []string{"--model", bifrostModelRef(copilotModelID(model))}
 		},
-		PreLaunch: copilotPreLaunch, NativeConfigPath: "~/.copilot/{providers,settings}.json",
+		PreLaunch: copilotPreLaunch, PerEntryConfigure: true, TokenHelper: true,
 	},
 	"gemini": {
 		ID:         "gemini",
@@ -128,7 +140,6 @@ var all = map[string]Harness{
 			"--version",
 		},
 		WriteNativeConfig: geminiWriteNativeConfig,
-		NativeConfigPath:  "~/.gemini/settings.json and ~/.gemini/.env",
 		BasePath:          "/genai",
 		BaseURLEnv:        "GOOGLE_GEMINI_BASE_URL",
 		APIKeyEnv:         geminiKeyEnv,
@@ -155,7 +166,6 @@ var all = map[string]Harness{
 		RunArgsForMod:     opencodeRunArgs,
 		PreLaunch:         opencodePreLaunch,
 		WriteNativeConfig: opencodeWriteNativeConfig,
-		NativeConfigPath:  "~/.config/opencode/opencode.json",
 	},
 	"pi": {
 		ID: "pi", Label: "Pi", Binary: "pi", InstallPkg: "@earendil-works/pi-coding-agent",
@@ -166,13 +176,13 @@ var all = map[string]Harness{
 			}
 			return []string{"--provider", "bifrost", "--model", model}
 		},
-		PreLaunch: piPreLaunch, WriteNativeConfig: piWriteNativeConfig, NativeConfigPath: "~/.pi/agent/{models,settings,auth}.json",
+		PreLaunch: piPreLaunch, WriteNativeConfig: piWriteNativeConfig,
 	},
 	"antigravity": {
 		ID: "antigravity", Label: "Antigravity CLI", Binary: "agy", InstallURL: "https://antigravity.google/docs/cli/install/", VersionArgs: []string{"--version"},
 		BasePath: "/genai", BaseURLEnv: "GOOGLE_GEMINI_BASE_URL", APIKeyEnv: geminiKeyEnv,
 		RunArgsForMod: antigravityRunArgs,
-		PreLaunch:     antigravityPreLaunch, WriteNativeConfig: antigravityWriteNativeConfig, NativeConfigPath: "~/.gemini/antigravity-cli/settings.json and shell startup file",
+		PreLaunch:     antigravityPreLaunch, WriteNativeConfig: antigravityWriteNativeConfig,
 	},
 }
 

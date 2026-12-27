@@ -91,6 +91,8 @@ type Runner struct {
 	lookupConfigHarness func(string) (harness.Harness, bool)
 	// OpenBrowser overrides the platform browser launcher; tests replace it.
 	OpenBrowser func(string) error
+	// checkOnly stops an invocation once its syntax is validated; see check.go.
+	checkOnly bool
 }
 
 // New creates a command runner backed by the system keyring.
@@ -137,6 +139,9 @@ func (r *Runner) Run(ctx context.Context, args []string) error {
 		_, err := fmt.Fprintf(r.Out, "bifrost %s (%s)\n", r.Build.Version, r.Build.Commit)
 		return err
 	case "update":
+		if err := r.stop(); err != nil {
+			return err
+		}
 		_, err := update.RunSelfUpdate(r.Out, r.Build.Version)
 		return err
 	case "launch":
@@ -192,19 +197,22 @@ func (r *Runner) Run(ctx context.Context, args []string) error {
 	return fmt.Errorf("unknown command %q; run 'bifrost help'", name)
 }
 
+// launcherFlags binds the launcher's flags to options. The docs list them.
+func launcherFlags(options *app.Options) *flag.FlagSet {
+	fs := flag.NewFlagSet("bifrost launch", flag.ContinueOnError)
+	fs.StringVar(&options.Config, "config", "", "path to config.json")
+	fs.BoolVar(&options.NoResume, "no-resume", false, "skip resume flow and open setup")
+	fs.BoolVar(&options.Tabs, "tabs", false, "run harnesses in the Bifrost terminal multiplexer")
+	fs.StringVar(&options.Worktree, "worktree", "", "create a git worktree for the session")
+	return fs
+}
+
 // runLauncher parses the legacy launcher flags and opens the existing TUI.
 func (r *Runner) runLauncher(ctx context.Context, args []string) error {
-	fs := flag.NewFlagSet("bifrost launch", flag.ContinueOnError)
+	var options app.Options
+	fs := launcherFlags(&options)
 	fs.SetOutput(r.ErrOut)
-	var configPath string
-	var noResume bool
-	var tabs bool
-	var worktree string
-	fs.StringVar(&configPath, "config", "", "path to config.json")
-	fs.BoolVar(&noResume, "no-resume", false, "skip resume flow and open setup")
-	fs.BoolVar(&tabs, "tabs", false, "run harnesses in the Bifrost terminal multiplexer")
-	fs.StringVar(&worktree, "worktree", "", "create a git worktree for the session")
-	if err := fs.Parse(args); err != nil {
+	if err := r.parse(fs, args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return nil
 		}
@@ -213,8 +221,7 @@ func (r *Runner) runLauncher(ctx context.Context, args []string) error {
 	if len(fs.Args()) > 0 {
 		return fmt.Errorf("unexpected launcher arguments: %s", strings.Join(fs.Args(), " "))
 	}
-	application := app.New(r.In, r.Out, r.ErrOut, app.Options{
-		Version: r.Build.Version, Commit: r.Build.Commit, NoResume: noResume, Tabs: tabs, Config: configPath, Worktree: worktree,
-	})
+	options.Version, options.Commit = r.Build.Version, r.Build.Commit
+	application := app.New(r.In, r.Out, r.ErrOut, options)
 	return application.Run(ctx)
 }

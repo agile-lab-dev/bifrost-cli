@@ -81,7 +81,7 @@ var helpGlobalFlags = []helpEntry{
 	{"--context NAME", "Select a named gateway context"},
 	{"--base-url URL", "Override the gateway URL"},
 	{"--output FORMAT", "table, json, yaml, or raw"},
-	{"--timeout DURATION", "Request timeout; header timeout for streams (default 30s)"},
+	{"--timeout DURATION", "Request timeout; header timeout for streams (default " + defaultTimeout.String() + ")"},
 	{"--debug", "Print request diagnostics"},
 	{"--quiet", "Suppress successful response output"},
 }
@@ -134,12 +134,12 @@ var helpExitCodes = []struct {
 	code int
 	text string
 }{
-	{0, "success"},
-	{1, "general/usage error"},
-	{3, "authentication/authorization"},
-	{4, "not found"},
-	{5, "conflict"},
-	{6, "timeout or gateway/server unavailable"},
+	{ExitSuccess, "success"},
+	{ExitGeneral, "general/usage error"},
+	{ExitAuthorization, "authentication/authorization"},
+	{ExitNotFound, "not found"},
+	{ExitConflict, "conflict"},
+	{ExitUnavailable, "timeout or gateway/server unavailable"},
 }
 
 // printHelp writes the stable top-level command overview.

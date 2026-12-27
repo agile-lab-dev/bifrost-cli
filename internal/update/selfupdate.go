@@ -17,7 +17,7 @@ import (
 // RunSelfUpdate downloads and replaces the current binary with the latest version,
 // reporting progress to out. It reports whether it installed a new binary.
 func RunSelfUpdate(out io.Writer, currentVersion string) (bool, error) {
-	return selfUpdate(out, releasesURL, currentVersion)
+	return selfUpdate(out, ReleasesURL, currentVersion)
 }
 
 // selfUpdate is RunSelfUpdate against the releases page at base.

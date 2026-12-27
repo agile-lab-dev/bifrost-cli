@@ -26,7 +26,7 @@ Bifrost CLI (`github.com/maximhq/bifrost/cli`, binary `bifrost`): an interactive
 | `mcp` | Best-effort registration of the gateway MCP server |
 | `update` | Version check and checksum-verified self-update from GitHub Releases |
 | `envvar` | Names and descriptions of the `BIFROST_` environment variables |
-| `testenv` | Test-only: temporary home, caller variables cleared |
+| `testenv` | Test-only: temporary home, caller variables cleared, generated doc blocks |
 
 ## Dependencies (internal imports only, "A -> B" = A imports B)
 
@@ -54,7 +54,7 @@ update      -> config, envvar
 ## Main flows
 
 **Dispatch** (`command/root.go`, `Runner.Run`)
-1. No args, or a first arg that is `--config|--no-resume|--tabs|--worktree` -> launcher.
+1. No args, or a first arg that is a [launcher flag](../website/src/content/docs/start/launcher.md#flags) -> launcher.
 2. Global flags are extracted up to `--` or a harness name; after a harness name everything belongs to it.
 3. `help`, `version`, `update`, `launch`, `context`, `completion`, offline `api`/`resources`/help need no gateway.
 4. Otherwise: `commandSpecs`, then harness alias (-> `runHarness`), then `resourceRegistry`.
@@ -74,7 +74,7 @@ update      -> config, envvar
    use (`app.ModelLookup`).
 4. Run in a PTY (Windows: piped stdio, no tabs); run cleanups.
 
-**Persistent configure** (`command/agentconfig.go`; virtual key required)
+**Persistent configure** (`command/agentconfig.go`; virtual key required, or an SSO session for Claude)
 1. Snapshot native files (`NativeConfigPaths`) into `receipts/<context>-<agent>.json`, `pending: true`.
 2. Release other contexts' Claude role models, then `WriteNativeConfig` (Pi and OpenCode fetch the model list),
    project headers, this context's role models.
@@ -97,17 +97,18 @@ update      -> config, envvar
 ## Extension points
 
 **Harness**
-- Add an entry to `all` in `harness/harness.go` (and aliases in `CanonicalID`).
+- Add an entry to `all` in `harness/harness.go` (and aliases in `aliases`).
 - `PreLaunch` returns extra env plus cleanup; `WriteNativeConfig` needs a matching case in `NativeConfigPaths`.
 - Project support: `ValidateProject`, `WriteProjectConfig`, `runtime/project.go`.
-- Empty `AgentTokenEnv` means a virtual key is required.
-- Also update the hard-coded usage strings (`infer.go`, `agentconfig.go`, `printHelp`), `AGENTS` and `config_paths()` in `scripts/testconfigure.py`, and `HARNESS_SOURCES.md`.
+- Empty `AgentTokenEnv` means a virtual key is required. `WriteHelperConfig` lets `configure` use an SSO session.
+  `TokenHelper` gives a launch a token helper; `PerEntryConfigure` marks a `configure` with its own writer.
+- Also update `helpCommands`, `AGENTS` and `config_paths()` in `scripts/testconfigure.py`, and `HARNESS_SOURCES.md`.
 
 **Management resource**
 - Add to `coreResources` (`command/resource_core.go`) or `platformResources` (`command/resource_platform.go`),
   using `crudActions`, `withActions`, etc. Set `Auth` and `Destructive`. `resourceRegistry` merges both.
 - Each route must be in `operations.Catalog` (see Operation) or in `knownPublicCatalogGap` (`command/root_test.go`).
-- Dispatch, help, `resources` and completion read the registry; `printHelp` is hand-written.
+- Dispatch, help, `resources` and completion read the registry; help renders the hand-written `helpCommands`.
 
 **Operation**
 - Public routes come from `operations/openapi.json` (downloaded by `scripts/fetch-openapi.sh`); others go in `operations/management.json`
@@ -115,23 +116,24 @@ update      -> config, envvar
 - Public non-DELETE destructive IDs go in `destructiveOperationIDs` (`operations/gen/main.go`).
 - `scripts/build.sh` fetches and regenerates; never edit `catalog.gen.go`.
 
-**Built-in command**: `commandSpecs` (or the switch in `Run`), `builtInCompletionCommands`, `printHelp`.
+**Built-in command**: `commandSpecs` (or the switch in `Run`), `builtInCompletionCommands`, `helpCommands`.
 
 ## Public contracts
 
-- **CLI**: `bifrost help` lists commands; also the aliases `anti-gravity|agy|agui`. Global flags: `--context --base-url --output --timeout --debug --quiet`.
-- **Exit codes**: 0 ok; 1 general/usage; 3 HTTP 401/403; 4 404; 5 409; 6 5xx, timeout, DNS/connection.
-  `status` and `auth status` exit 0 when a check fails; `doctor` exits 1.
+- **CLI**: `bifrost help` lists commands. The [CLI reference](../website/src/content/docs/reference/cli.md) lists
+  global flags and exit codes, [Coding agents](../website/src/content/docs/guides/coding-agents.md) the agent names.
 - **Files** in `~/.bifrost/`: `config.json` (`base_url`, `default_harness`, `default_model`; legacy `virtual_key`),
   `state.json` (contexts, selections, Claude role models, update check), `receipts/`, `locks/`.
   `receipts/` and `locks/` sit beside the state file, so `BIFROST_STATE_PATH` moves them.
   Directories Bifrost creates for these files are 0700.
 - **Native files written by `configure`**: see `NativeConfigPaths`; Antigravity also gets a marked block in `.bashrc`/`.zshrc`.
-- **Keyring**: service `bifrost-cli`, account `profile:<context-id>:<kind>`; kinds `virtual-key`, `management-key`,
-  `session-token`, `agent-token`, `agent-refresh-token`, `agent-user`, `agent-virtual-key-id`.
-- **Env read**: `BIFROST_` + `BASE_URL`, `CONTEXT`, `OUTPUT`, `STATE_PATH`, `MODEL`, `CALLBACK_PORT`, `NO_UPDATE_CHECK`,
-  `VIRTUAL_KEY`, `MANAGEMENT_KEY`, `SESSION_TOKEN`, `AGENT_TOKEN`, `AGENT_VIRTUAL_KEY_ID`,
-  `AGENT_REFRESH_TOKEN` (`auth status` only), `CLAUDE_CURSOR_TRACE` (tab tracing).
+<!-- generated:keyring -->
+- **Keyring**: service `bifrost-cli`, account `profile:<context-id>:<kind>`; kinds `virtual-key`, `management-key`, `session-token`, `agent-token`, `agent-refresh-token`, `agent-user`, `agent-virtual-key-id`.
+<!-- /generated -->
+- **Env read**: the [environment table](../website/src/content/docs/guides/contexts.md), plus the internal ones below.
+<!-- generated:internal-env -->
+- **Internal env**: `BIFROST_SESSION`, `BIFROST_STATE_PATH`, `BIFROST_CLAUDE_ROLE_ENV`, `BIFROST_CLAUDE_CURSOR_TRACE`.
+<!-- /generated -->
 - **Env set for harnesses**: `BIFROST_SESSION`, `BIFROST_BASE_URL`, `BIFROST_CONTEXT`, `BIFROST_STATE_PATH`,
   `BIFROST_MODEL`, `BIFROST_CLAUDE_ROLE_ENV`, plus per-harness URL, key and model variables.
 - **Gateway**: `x-bf-vk`, `Authorization: Bearer`, `x-bf-agent-vk-id`, `x-bf-project-id|name`,
@@ -144,16 +146,18 @@ update      -> config, envvar
   - Temporary harness config and env can carry the credential; Claude SSO uses a token helper instead.
   - `auth print-token` writes a token to stdout by design.
   - Claude MCP attach passes the virtual key to `claude mcp add-json` as an argument.
-- `configure` never persists SSO tokens.
-- With `--base-url` and no `--context`, no stored credentials are loaded (env only).
-- `client` and `browserauth` URLs require HTTPS except loopback; `client` redirects may not change host or effective port.
-- Request paths must be gateway-relative, with no `.` or `..` segment once percent-decoded.
+- `configure` never persists SSO tokens. For Claude with a stored session for the context's saved URL it stores a
+  `print-token` helper ([ADR-0007](documents/architecture/adr/0007-configure-claude-code-with-a-token-helper.md)).
+- A Claude launch passes a temporary `--settings` file that overrides the saved gateway, credential and models, and
+  carries over the user's other settings, except the keys that the project's settings set.
+- `client` and `browserauth` enforce the [HTTPS rule](../website/src/content/docs/guides/contexts.md); `client`
+  redirects may not change host or effective port.
 - Gateway errors redact the credential headers and base-URL credentials sent, and the secrets the CLI put in the body;
   a user's `--body`/`--file` is not inspected. URLs in request and invalid-URL errors, `--debug` and `--dry-run` carry no user info.
-- The launcher sends the SSO token only to the context's saved URL; changing the URL logs out of the old one first.
-- Inference auth: SSO token, else virtual key. Management: management key, else session token.
-- Refresh retries once; the rotated refresh token is stored first, under a per-context file lock.
-- Destructive resource and `api call` actions need `--yes` or `--dry-run`; raw `request` does not.
+- The launcher sends the SSO token only to the context's saved URL.
+- The rotated refresh token is stored first, under a per-context file lock.
+- Credential and URL order: [Precedence](../website/src/content/docs/guides/contexts.md#precedence). Request paths and
+  `--yes`/`--dry-run`: [Management](../website/src/content/docs/guides/management.md).
 - Self-update refuses a binary without a matching SHA-256. Only a release build (a `vX.Y.Z[-pre]` tag) updates.
 
 ## Releases
@@ -169,7 +173,7 @@ For that version only, after the install check, the workflow deploys `website/` 
 ## Limitations observed
 
 - `apis.BuildEndpoint` (harness launch, `configure`, MCP URL) does not enforce HTTPS.
-- The launcher ignores global flags, `BIFROST_STATE_PATH` and `BIFROST_*` credential variables; it has no project selector.
+- The launcher ignores global flags, `BIFROST_STATE_PATH` and `BIFROST_*` credential variables.
 - `auto_install_harness` and `auto_attach_mcp` are unused; MCP attach always runs in the launcher, never on direct launch.
 - The launch banner says "Enterprise SSO" whenever a token exists, even if the harness uses the virtual key.
 - Catalog tests and generation need the downloaded spec, pinned to an upstream commit in `scripts/fetch-openapi.sh`.
@@ -178,10 +182,7 @@ For that version only, after the install check, the workflow deploys `website/` 
 
 ## Checks
 
-`scripts/check.sh` (module tidiness, 500-line file limit, `.golangci.yml` lint with formatting and vet, tests);
-`scripts/check-full.sh` (adds race tests, build, `scripts/testconfigure.py`, `scripts/testinstall.py`, secret check, and lint, dead code,
-vulnerability and licence checks for three OSes). CI (`.github/workflows/ci.yml`) runs them
+[Development](../website/src/content/docs/reference/development.md) describes the check scripts and CI
 ([ADR-0002](documents/architecture/adr/0002-enforce-quality-gates-in-ci.md)).
 Weekly, `fuzz.yml` fuzzes the terminal stream, endpoint and redirect code, and `upstream-drift.yml`
 compares the operation catalog with upstream `dev`.
-`scripts/auditmanagement.py` compares server routes with the catalog; it needs gateway and Enterprise source checkouts.

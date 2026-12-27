@@ -50,7 +50,7 @@ func (r *Runner) listOperations(env *environment, args []string) error {
 	fs.StringVar(&search, "search", "", "match operation ID, method, path, or summary")
 	fs.StringVar(&tag, "tag", "", "match an exact OpenAPI tag")
 	fs.BoolVar(&includeDeprecated, "include-deprecated", false, "include legacy operations")
-	if err := fs.Parse(args); err != nil {
+	if err := r.parse(fs, args); err != nil {
 		return err
 	}
 	if fs.NArg() != 0 {
@@ -171,7 +171,7 @@ func (r *Runner) parseAPICallFlags(operation operations.Operation, args []string
 	fs.BoolVar(&flags.dryRun, "dry-run", false, "print the request plan without applying it")
 	fs.BoolVar(&flags.yes, "yes", false, "confirm destructive operations")
 	fs.BoolVar(&flags.stream, "stream", false, "copy the response incrementally")
-	if err := fs.Parse(args); err != nil {
+	if err := r.parse(fs, args); err != nil {
 		return flags, err
 	}
 	if fs.NArg() != 0 {
