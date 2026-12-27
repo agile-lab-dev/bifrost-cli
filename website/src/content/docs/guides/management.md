@@ -49,10 +49,8 @@ Two convenience commands have specialized input modes:
 
 ## Operation-level access
 
-The generated operation catalog combines the gateway's `openapi.json` with
-`internal/operations/management.json`, which records audited OSS and Enterprise
-management routes not yet present in public OpenAPI. Use `api list --search`
-to discover their stable operation IDs:
+Use `api list --search` to discover the stable operation IDs of the bundled
+catalog:
 
 ```bash
 bifrost api list --search virtual --tag "Virtual Keys"
@@ -86,10 +84,6 @@ construct multipart uploads from a local file. For large or provider-specific
 multipart File API uploads, use the provider SDK or an HTTP client until the
 CLI exposes a dedicated streaming upload command; list, retrieve, download,
 and delete operations remain available through the catalog.
-
-`--timeout` covers the complete exchange for buffered requests. For `--stream`,
-it limits response-header receipt only; the request context or user cancellation
-controls the body lifetime after streaming begins.
 
 ## Inference
 

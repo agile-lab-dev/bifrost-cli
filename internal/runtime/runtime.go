@@ -3,13 +3,11 @@ package runtime
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"maps"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -153,6 +151,7 @@ func PrepareCommand(ctx context.Context, spec LaunchSpec) (*PreparedCmd, error) 
 			return strings.HasPrefix(strings.ToUpper(entry), "COPILOT_PROVIDER_")
 		})
 	}
+	var managed []string // Claude settings variables this launch decides
 	if spec.Harness.ID == "claude" {
 		models, err := harness.ResolveClaudeModels(spec.Model, spec.ClaudeModels)
 		if err != nil {
@@ -165,13 +164,20 @@ func PrepareCommand(ctx context.Context, spec LaunchSpec) (*PreparedCmd, error) 
 			env = setEnv(env, name, value)
 		}
 		env = setEnv(env, claudeRoleEnv, strings.Join(slices.Sorted(maps.Keys(models)), ","))
+		managed = slices.Collect(maps.Keys(models))
+		if strings.TrimSpace(spec.Model) != "" {
+			managed = append(managed, "ANTHROPIC_MODEL")
+		}
+		if spec.Project != (config.Project{}) {
+			managed = append(managed, "ANTHROPIC_CUSTOM_HEADERS")
+		}
 	}
 	env, err = applyProjectEnvironment(spec, env)
 	if err != nil {
 		runCleanup(cleanupFunctions)
 		return nil, err
 	}
-	settingsArgs, settingsCleanup, err := prepareTokenHelperSettings(spec, env)
+	settingsArgs, userArgs, settingsCleanup, err := prepareSettings(spec, env, managed)
 	if err != nil {
 		runCleanup(cleanupFunctions)
 		return nil, err
@@ -180,15 +186,15 @@ func PrepareCommand(ctx context.Context, spec LaunchSpec) (*PreparedCmd, error) 
 		cleanupFunctions = append(cleanupFunctions, settingsCleanup)
 	}
 
-	args := []string{}
+	// First, because Claude rejects --settings after a subcommand.
+	args := settingsArgs
 	if spec.Harness.RunArgsForMod != nil {
 		args = append(args, spec.Harness.RunArgsForMod(spec.Model)...)
 	}
 	if spec.Worktree != "" && spec.Harness.WorktreeArgs != nil {
 		args = append(args, spec.Harness.WorktreeArgs(spec.Worktree)...)
 	}
-	args = append(args, spec.Args...)
-	args = append(args, settingsArgs...)
+	args = append(args, userArgs...)
 
 	cmd := exec.CommandContext(ctx, spec.Harness.Binary, args...)
 	cmd.Env = env
@@ -264,7 +270,7 @@ func PrepareLaunchAuthentication(agent harness.Harness, agentToken, virtualKey s
 	if strings.TrimSpace(agent.AgentTokenEnv) == "" && strings.TrimSpace(virtualKey) == "" {
 		return "", fmt.Errorf("%s cannot use an Enterprise SSO agent token directly; configure a virtual key with 'bifrost auth set-virtual-key'", agent.Label)
 	}
-	if agent.ID != "claude" && agent.ID != "copilot" {
+	if !agent.TokenHelper {
 		return "", nil
 	}
 	executable, err := os.Executable()
@@ -274,47 +280,22 @@ func PrepareLaunchAuthentication(agent harness.Harness, agentToken, virtualKey s
 	return BuildCommandString(executable, "auth", "print-token"), nil
 }
 
-// prepareTokenHelperSettings gives Claude a refresh-aware credential command
-// without writing the access token or modifying the user's settings file.
-func prepareTokenHelperSettings(spec LaunchSpec, env []string) ([]string, func(), error) {
-	command := strings.TrimSpace(spec.TokenHelperCommand)
-	if spec.Harness.ID == "copilot" {
-		return nil, nil, setCopilotTokenHelper(spec, env) // its providers file holds the helper
-	}
-	if command == "" && (spec.Harness.ID != "claude" || spec.Project == (config.Project{})) {
-		return nil, nil, nil
-	}
-	if spec.Harness.ID != "claude" {
-		return nil, nil, fmt.Errorf("%s does not support a session token helper", spec.Harness.Label)
-	}
-	dir, err := os.MkdirTemp("", "bifrost-claude-auth-*")
-	if err != nil {
-		return nil, nil, fmt.Errorf("create temporary Claude auth settings: %w", err)
-	}
-	cleanup := func() { _ = os.RemoveAll(dir) }
-	settings := map[string]any{}
-	if command != "" {
-		settings["apiKeyHelper"] = command
-	}
-	if spec.Project != (config.Project{}) {
-		for _, entry := range env {
-			if headers, ok := strings.CutPrefix(entry, "ANTHROPIC_CUSTOM_HEADERS="); ok {
-				settings["env"] = map[string]string{"ANTHROPIC_CUSTOM_HEADERS": headers}
-				break
-			}
+// prepareSettings hands the launch's settings and token helper to the harness.
+// It returns the arguments that do so and the agent arguments to pass on.
+func prepareSettings(spec LaunchSpec, env, managed []string) (settingsArgs, userArgs []string, cleanup func(), err error) {
+	switch {
+	case spec.Harness.ID == "claude":
+		userArgs, path, cleanup, err := claudeLaunchSettings(spec, env, managed)
+		if err != nil {
+			return nil, nil, nil, err
 		}
+		return []string{"--settings", path}, userArgs, cleanup, nil
+	case spec.Harness.ID == "copilot":
+		return nil, spec.Args, nil, setCopilotTokenHelper(spec, env) // its providers file holds the helper
+	case strings.TrimSpace(spec.TokenHelperCommand) != "":
+		return nil, nil, nil, fmt.Errorf("%s does not support a session token helper", spec.Harness.Label)
 	}
-	body, err := json.Marshal(settings)
-	if err != nil {
-		cleanup()
-		return nil, nil, fmt.Errorf("encode temporary Claude auth settings: %w", err)
-	}
-	path := filepath.Join(dir, "settings.json")
-	if err := os.WriteFile(path, body, 0o600); err != nil {
-		cleanup()
-		return nil, nil, fmt.Errorf("write temporary Claude auth settings: %w", err)
-	}
-	return []string{"--settings", path}, cleanup, nil
+	return nil, spec.Args, nil, nil
 }
 
 // setCopilotTokenHelper puts the token helper into the temporary providers file.

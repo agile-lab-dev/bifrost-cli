@@ -55,7 +55,7 @@ type callbackResult struct {
 // and shows a CLI-specific completion page only after the exchange succeeds.
 func callbackServer(expectedState string, results chan<- callbackResult, exchange func(string) (TokenResponse, error)) *http.Server {
 	mux := http.NewServeMux()
-	mux.HandleFunc(callbackPath, func(writer http.ResponseWriter, request *http.Request) {
+	mux.HandleFunc(CallbackPath, func(writer http.ResponseWriter, request *http.Request) {
 		writer.Header().Set("Cache-Control", "no-store")
 		writer.Header().Set("Content-Type", "text/html; charset=utf-8")
 		writer.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")

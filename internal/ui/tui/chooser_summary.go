@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"slices"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -270,63 +271,10 @@ func (m chooserModel) updateSummaryEdit(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 // updateSummaryShortcut runs the Ready screen's single-key actions.
 func (m chooserModel) updateSummaryShortcut(s string) (tea.Model, tea.Cmd) {
-	switch s {
-	case "enter":
-		return m.performSummaryAction(m.currentSummaryAction())
-	case "u":
-		m.summaryIdx = m.summaryIndexForAction(summaryActionBaseURL)
-		m.startSummaryEdit(summaryActionBaseURL)
-		return m, nil
-	case "v":
-		m.summaryIdx = m.summaryIndexForAction(summaryActionVirtualKey)
-		m.startSummaryEdit(summaryActionVirtualKey)
-		return m, nil
-	case "a":
-		if m.enterpriseSSOVisible() {
-			return m.requestEnterpriseAuth()
+	for _, key := range readyKeys() {
+		if key.run != nil && slices.Contains(key.keys, s) {
+			return key.run(m)
 		}
-		return m, nil
-	case "w":
-		if m.currentHarness().SupportsWorktree {
-			m.phase = phaseWorktree
-			m.returnToSummary = true
-			m.worktreeInput.Focus()
-			return m, nil
-		}
-	case "h":
-		m.phase = phaseHarness
-		m.returnToSummary = true
-		return m, nil
-	case "m":
-		if !m.currentHarness().SupportsModelOverride {
-			m.notify(m.currentHarness().Label+" manages its own model selection", true)
-			return m, nil
-		}
-		return m.openPicker("")
-	case "c":
-		if m.currentHarness().ID == "claude" {
-			m.summaryIdx = m.summaryIndexForAction(summaryActionClaudeModels)
-			m.phase = phaseClaudeModels
-		}
-		return m, nil
-	case "d":
-		m.openDashboard()
-		return m, nil
-	case "r":
-		openBrowser(docsURL)
-		m.notify("opened docs", false)
-		return m, nil
-	case "i":
-		openBrowser(issuesURL)
-		m.notify("opened GitHub issues", false)
-		return m, nil
-	case "s":
-		openBrowser(repoURL)
-		m.notify("opened GitHub repo", false)
-		return m, nil
-	case "esc":
-		m.quit = true
-		return m, tea.Quit
 	}
 	return m, nil
 }

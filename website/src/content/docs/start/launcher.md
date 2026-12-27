@@ -7,6 +7,7 @@ Run `bifrost` without a command. The launcher asks for the gateway URL, a creden
 
 ## Ready screen keys
 
+<!-- generated:launcher-keys -->
 | Key | Action |
 |---|---|
 | `Enter` | Run the selected row |
@@ -23,15 +24,18 @@ Run `bifrost` without a command. The launcher asks for the gateway URL, a creden
 | `s` | Star the repository |
 | `y` | Install an available update |
 | `q`, `Esc` | Quit |
+<!-- /generated -->
 
 ## Flags
 
+<!-- generated:launcher-flags -->
 | Flag | Effect |
 |---|---|
-| `--config PATH` | Use this `config.json` |
-| `--no-resume` | Skip the resume flow and open setup |
-| `--tabs` | Run agents in the Bifrost terminal multiplexer |
+| `--config PATH` | Path to config.json |
+| `--no-resume` | Skip resume flow and open setup |
+| `--tabs` | Run harnesses in the Bifrost terminal multiplexer |
 | `--worktree NAME` | Create a git worktree for the session |
+<!-- /generated -->
 
 ## Tabs
 

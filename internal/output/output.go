@@ -17,7 +17,8 @@ import (
 
 const (
 	defaultTableWidth = 120
-	maxTableColumns   = 8
+	// MaxTableColumns caps the columns of a table listing.
+	MaxTableColumns   = 8
 	maxTableCellRunes = 48
 )
 
@@ -212,7 +213,7 @@ func fitColumns(writer io.Writer, objects []map[string]any, columns []string) []
 		}
 	}
 
-	selected := make([]string, 0, min(len(columns), maxTableColumns))
+	selected := make([]string, 0, min(len(columns), MaxTableColumns))
 	used := 0
 	for _, column := range columns {
 		width := utf8.RuneCountInString(strings.ToUpper(column))
@@ -230,7 +231,7 @@ func fitColumns(writer io.Writer, objects []map[string]any, columns []string) []
 		}
 		selected = append(selected, column)
 		used += separator + width
-		if len(selected) == maxTableColumns {
+		if len(selected) == MaxTableColumns {
 			break
 		}
 	}

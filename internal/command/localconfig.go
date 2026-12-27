@@ -42,12 +42,14 @@ func (r *Runner) getLocalConfig(env *environment, args []string) error {
 	if len(args) > 1 {
 		return fmt.Errorf("usage: bifrost config get [key]")
 	}
+	if len(args) == 1 && values[args[0]] == nil {
+		return fmt.Errorf("unknown config key %q", args[0])
+	}
+	if err := r.stop(); err != nil {
+		return err
+	}
 	if len(args) == 1 {
-		value, ok := values[args[0]]
-		if !ok {
-			return fmt.Errorf("unknown config key %q", args[0])
-		}
-		_, err := fmt.Fprintln(r.Out, value)
+		_, err := fmt.Fprintln(r.Out, values[args[0]])
 		return err
 	}
 	body, err := json.Marshal(values)
@@ -74,6 +76,9 @@ func (r *Runner) setLocalConfig(env *environment, args []string) error {
 	default:
 		return fmt.Errorf("unknown or read-only config key %q", args[0])
 	}
+	if err := r.stop(); err != nil {
+		return err
+	}
 	if err := config.SaveState(env.StatePath, env.State); err != nil {
 		return err
 	}
@@ -85,6 +90,9 @@ func (r *Runner) setLocalConfig(env *environment, args []string) error {
 func (r *Runner) unsetLocalConfig(env *environment, args []string) error {
 	if len(args) != 1 || args[0] != "default-model" {
 		return fmt.Errorf("usage: bifrost config unset default-model")
+	}
+	if err := r.stop(); err != nil {
+		return err
 	}
 	env.Profile.DefaultModel = ""
 	if err := config.SaveState(env.StatePath, env.State); err != nil {

@@ -3,21 +3,22 @@ title: Contexts and credentials
 description: Gateway contexts, keyring storage and environment variables.
 ---
 
+A context names a gateway; [Getting started](/bifrost-cli/start/getting-started/#connect-a-gateway)
+adds one and stores its virtual key.
+
 ```bash
-bifrost context add local --base-url http://localhost:8080 --use
 bifrost context list
 bifrost context show
 ```
 
-Non-loopback gateway URLs must use HTTPS. Plain HTTP is accepted only for
-`localhost`, `127.0.0.1`, and `::1` development endpoints, preventing stored
-credentials from being sent over a remote plaintext connection.
+Bifrost CLI sends its own requests over HTTPS, and over plain HTTP only to
+loopback hosts such as `localhost`, `127.0.0.1` and `::1`. It does not check the
+scheme of the URL it writes into an agent's configuration.
 
 Contexts contain non-secret connection metadata. Credentials are stored in the
 operating-system keyring and are deliberately separated by purpose:
 
 ```bash
-printf '%s\n' "$BIFROST_TEST_VIRTUAL_KEY" | bifrost auth set-virtual-key --stdin
 printf '%s\n' "$BIFROST_TEST_MANAGEMENT_KEY" | bifrost auth set-management-key --stdin
 bifrost auth status
 ```
@@ -30,16 +31,14 @@ printf '%s\n' "$BIFROST_TEST_ADMIN_PASSWORD" |
 bifrost auth logout
 ```
 
-The following environment variables provide temporary or CI configuration.
-Credential variables override keyring values when the command consumes that
-credential:
+The following environment variables provide temporary or CI configuration:
 
 <!-- generated:environment -->
 | Variable | Value |
 |---|---|
 | `BIFROST_BASE_URL` | Gateway URL |
 | `BIFROST_CONTEXT` | Named gateway context |
-| `BIFROST_OUTPUT` | Output format: table, json, yaml, or raw |
+| `BIFROST_OUTPUT` | Default of `--output` |
 | `BIFROST_MODEL` | Default model of `chat`, `run` and `configure` |
 | `BIFROST_VIRTUAL_KEY` | Inference virtual key |
 | `BIFROST_MANAGEMENT_KEY` | Management API key |
@@ -51,7 +50,19 @@ credential:
 | `BIFROST_NO_UPDATE_CHECK` | `1` or `true` skips the launcher's update check |
 <!-- /generated -->
 
-`BIFROST_AGENT_TOKEN` supplies an access token for the current process only.
-Automatic SSO refresh requires the access/refresh pair stored by
-`bifrost auth login` in a named context; environment-only and ad-hoc
-`--base-url` authentication does not rotate an expired agent token.
+## Precedence
+
+- The gateway URL comes from `--base-url` or `BIFROST_BASE_URL`, then the context.
+- Credential variables override keyring values when the command consumes that
+  credential.
+- Inference uses the [Enterprise SSO](/bifrost-cli/guides/enterprise-sso/) session
+  where the agent or command accepts it, otherwise the virtual key. Explicit
+  `x-bf-vk` or `Authorization` headers on `bifrost request` override this for
+  that request.
+- Management uses the management key, otherwise the OSS dashboard session.
+- Persistent credentials require a named context. With `--base-url` or
+  `BIFROST_BASE_URL`, and no `--context` or `BIFROST_CONTEXT`, only environment
+  variables supply credentials, and `auth login` and `auth set-*` store nothing.
+- Automatic SSO refresh uses the session that `auth login` stored in the named
+  context, even if the rejected token came from the environment. Without a named
+  context nothing is refreshed.

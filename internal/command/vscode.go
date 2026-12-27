@@ -22,8 +22,12 @@ import (
 // vscodeAgent is configurable but not a harness: it gets no launcher row.
 const vscodeAgent = "vscode"
 
-// vscodeKeySteps is the manual step: only VS Code can write its secret storage.
-const vscodeKeySteps = "Set the API key in VS Code: run 'Chat: Manage Language Models', open the Bifrost provider menu, choose 'Update API Key' and paste a virtual key.\n"
+// vscodeKeyActions are the manual step: only VS Code can write its secret
+// storage. The docs list them.
+var vscodeKeyActions = [...]string{"run 'Chat: Manage Language Models'", "open the Bifrost provider menu", "choose 'Update API Key'", "paste a virtual key"}
+
+// vscodeKeySteps is vscodeKeyActions as one message.
+var vscodeKeySteps = "Set the API key in VS Code: " + strings.Join(vscodeKeyActions[:3], ", ") + " and " + vscodeKeyActions[3] + ".\n"
 
 // configureVSCode writes the Bifrost provider into VS Code's model list.
 func (r *Runner) configureVSCode(ctx context.Context, env *environment, args []string) error {
@@ -98,7 +102,7 @@ func (r *Runner) parseVSCodeFlags(args []string) (vscodeOptions, error) {
 	fs.Var(&options.only, "model", "model ID to offer; repeatable (default: every chat model)")
 	fs.BoolVar(&options.force, "force", false, "replace a Bifrost entry changed since the last configuration")
 	fs.BoolVar(&options.noBrowser, "no-browser", false, "print the virtual keys URL without opening a browser")
-	if err := fs.Parse(args); err != nil {
+	if err := r.parse(fs, args); err != nil {
 		return options, err
 	}
 	if fs.NArg() != 0 {

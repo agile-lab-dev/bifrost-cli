@@ -16,7 +16,8 @@ import (
 )
 
 const (
-	releasesURL    = "https://github.com/agile-lab-dev/bifrost-cli/releases"
+	// ReleasesURL is where releases are published.
+	ReleasesURL    = "https://github.com/agile-lab-dev/bifrost-cli/releases"
 	checkInterval  = 24 * time.Hour
 	requestTimeout = 3 * time.Second
 )
@@ -53,7 +54,7 @@ func CheckInBackground(currentVersion, statePath string) <-chan *CheckResult {
 			}
 		}()
 
-		result := doCheck(releasesURL, currentVersion, statePath)
+		result := doCheck(ReleasesURL, currentVersion, statePath)
 		ch <- result
 	}()
 

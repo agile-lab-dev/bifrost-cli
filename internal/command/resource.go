@@ -183,7 +183,7 @@ func (r *Runner) parseResourceFlags(resourceName, actionName string, args []stri
 		fs.StringVar(&flags.sortBy, "sort-by", "", "server-side sort field")
 		fs.StringVar(&flags.order, "order", "", "server-side sort order")
 	}
-	if err := fs.Parse(args); err != nil {
+	if err := r.parse(fs, args); err != nil {
 		return flags, err
 	}
 	if len(fs.Args()) > 0 {
@@ -273,7 +273,7 @@ func (r *Runner) createProviderCredential(ctx context.Context, env *environment,
 	fs.BoolVar(&keyless, "keyless", false, "create an empty credential for a keyless provider")
 	fs.BoolVar(&valueStdin, "value-stdin", false, "read the provider secret from stdin")
 	fs.BoolVar(&dryRun, "dry-run", false, "print the request plan without creating the credential")
-	if err := fs.Parse(args[1:]); err != nil {
+	if err := r.parse(fs, args[1:]); err != nil {
 		return err
 	}
 	if fs.NArg() != 0 {
@@ -341,7 +341,7 @@ func (r *Runner) generateVirtualKey(ctx context.Context, env *environment, args 
 	fs.BoolVar(&disableContentLogging, "disable-content-logging", false, "keep this key's request and response content out of logs and observability exports")
 	fs.BoolVar(&inactive, "inactive", false, "create the key disabled")
 	fs.BoolVar(&dryRun, "dry-run", false, "print the request plan without creating the key")
-	if err := fs.Parse(args); err != nil {
+	if err := r.parse(fs, args); err != nil {
 		return err
 	}
 	if fs.NArg() != 0 {

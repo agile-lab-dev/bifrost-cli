@@ -105,6 +105,9 @@ func (r *Runner) listContexts(state *config.State, format output.Format) error {
 
 // showContext prints one gateway context without credentials.
 func (r *Runner) showContext(state *config.State, name string, format output.Format) error {
+	if err := r.stop(); err != nil {
+		return err
+	}
 	profile := selectProfile(state, name)
 	if profile == nil {
 		return errorsForMissingContext(name)
@@ -121,6 +124,9 @@ func (r *Runner) showContext(state *config.State, name string, format output.For
 
 // showModels prints one context's Claude role models; unset roles are empty.
 func (r *Runner) showModels(state *config.State, name string, format output.Format) error {
+	if err := r.stop(); err != nil {
+		return err
+	}
 	profile := selectProfile(state, name)
 	if profile == nil {
 		return errorsForMissingContext(name)
@@ -140,6 +146,9 @@ func (r *Runner) showModels(state *config.State, name string, format output.Form
 func (r *Runner) setModel(ctx context.Context, statePath string, state *config.State, role, model string, globals globalOptions) error {
 	if !slices.Contains(harness.ClaudeRoles(), role) {
 		return fmt.Errorf("unknown model role %q; use %s", role, strings.Join(harness.ClaudeRoles(), ", "))
+	}
+	if err := r.stop(); err != nil {
+		return err
 	}
 	profile := selectProfile(state, "")
 	if profile == nil {
@@ -201,7 +210,7 @@ func (r *Runner) addContext(statePath string, state *config.State, args []string
 	fs.StringVar(&baseURL, "base-url", "", "gateway base URL")
 	fs.StringVar(&model, "default-model", "", "default model")
 	fs.BoolVar(&makeCurrent, "use", false, "make this the current context")
-	if err := fs.Parse(args[1:]); err != nil {
+	if err := r.parse(fs, args[1:]); err != nil {
 		return err
 	}
 	if name == "" || strings.TrimSpace(baseURL) == "" {
@@ -231,6 +240,9 @@ func (r *Runner) useContext(statePath string, state *config.State, args []string
 	if len(args) != 1 {
 		return fmt.Errorf("usage: bifrost context use <name-or-id>")
 	}
+	if err := r.stop(); err != nil {
+		return err
+	}
 	profile := state.ResolveProfile(args[0])
 	if profile == nil {
 		return errorsForMissingContext(args[0])
@@ -250,13 +262,16 @@ func (r *Runner) deleteContext(statePath string, state *config.State, args []str
 	}
 	profile := state.ResolveProfile(args[0])
 	if profile == nil {
-		return errorsForMissingContext(args[0])
+		if !r.checkOnly {
+			return errorsForMissingContext(args[0])
+		}
+		profile = &config.Profile{}
 	}
 	fs := flag.NewFlagSet("bifrost context delete", flag.ContinueOnError)
 	fs.SetOutput(r.ErrOut)
 	var yes bool
 	fs.BoolVar(&yes, "yes", false, "confirm deletion")
-	if err := fs.Parse(args[1:]); err != nil {
+	if err := r.parse(fs, args[1:]); err != nil {
 		return err
 	}
 	if !yes {
@@ -264,15 +279,7 @@ func (r *Runner) deleteContext(statePath string, state *config.State, args []str
 	}
 	id := profile.ID
 	displayName := profile.Name
-	kinds := []secrets.Kind{
-		secrets.VirtualKey,
-		secrets.ManagementKey,
-		secrets.SessionToken,
-		secrets.AgentToken,
-		secrets.AgentRefreshToken,
-		secrets.AgentUser,
-		secrets.AgentVirtualKeyID,
-	}
+	kinds := secrets.Kinds()
 	// Snapshot every credential before deleting any of them, so a failure
 	// partway through (a delete, or the state save that follows) can be
 	// rolled back: secrets.Delete is idempotent, so simply retrying after a

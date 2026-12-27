@@ -60,11 +60,11 @@ func TestPrepareCommandUsesTemporaryClaudeTokenHelper(t *testing.T) {
 	if strings.Contains(string(body), "ck-bf-agent-current") {
 		t.Fatalf("temporary settings contain the agent token: %s", body)
 	}
-	var settings map[string]string
+	var settings claudeSettings
 	if err := json.Unmarshal(body, &settings); err != nil {
 		t.Fatal(err)
 	}
-	if got := settings["apiKeyHelper"]; got != "'/opt/bifrost cli' auth print-token" {
+	if got := *settings.APIKeyHelper; got != "'/opt/bifrost cli' auth print-token" {
 		t.Fatalf("apiKeyHelper = %q", got)
 	}
 	if got := environmentValue(prepared.Cmd.Env, "ANTHROPIC_AUTH_TOKEN"); got != "" {

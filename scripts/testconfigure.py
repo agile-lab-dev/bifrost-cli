@@ -211,7 +211,8 @@ class CLIProcessTests(unittest.TestCase):
             env["BIFROST_VIRTUAL_KEY"] = ""
             for agent in AGENTS:
                 result = self.cli(env, "configure", agent, "--model", "provider/model", succeeds=False)
-                self.assertIn("a virtual key is required", result.stderr)
+                missing = "a credential is required" if agent == "claude" else "a virtual key is required"
+                self.assertIn(missing, result.stderr)
                 for path in config_paths(home, agent):
                     self.assertFalse(path.exists())
             env["BIFROST_VIRTUAL_KEY"] = KEY

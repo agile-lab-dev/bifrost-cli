@@ -42,25 +42,12 @@ CI runs every gate on Linux and the tests on macOS and Windows, for pull
 requests, pushes to `main` and weekly.
 
 The subprocess suite (`scripts/testconfigure.py`) builds the binary, runs
-configuration/reconfiguration/restoration in isolated homes, checks credentials
+configuration/reconfiguration/restoration of every coding agent and its aliases in
+isolated homes, checks credentials
 and permissions, tests overwrite refusal and rollback, and invokes every
 supplemental management operation plus named resource commands against a local
 HTTP fixture. It checks real process exit codes and socket traffic without using
 live provider accounts.
-
-Gateway smoke test, against a disposable local gateway on port 8080:
-
-```bash
-scripts/build.sh
-./bin/bifrost context add smoke --base-url http://localhost:8080 --use
-./bin/bifrost status --output json
-./bin/bifrost doctor
-./bin/bifrost models list --output json
-./bin/bifrost api call getVersion --auth none --output raw
-```
-
-Use disposable resources for mutation testing and delete only IDs created by
-the test. Never run destructive smoke commands against a production context.
 
 The paid coding-agent E2E suite lives in the
 [upstream monorepo](https://github.com/maximhq/bifrost), not here.
@@ -74,6 +61,8 @@ ergonomic wrapper.
 
 ## Test matrix
 
+Build first with `scripts/build.sh`.
+
 Exercise offline discovery without a running gateway:
 
 ```bash
@@ -85,53 +74,54 @@ Exercise offline discovery without a running gateway:
 ./bin/bifrost completion bash >/tmp/bifrost-completion.bash
 ```
 
-For an integration run, start a disposable OSS gateway and use credentials
-created only for the test:
+For an integration run, start a disposable OSS gateway on port 8080 and use
+credentials created only for the test:
 
 ```bash
-bifrost context add smoke --base-url http://localhost:8080 --use
-printf '%s\n' "$BIFROST_TEST_VIRTUAL_KEY" | bifrost auth set-virtual-key --stdin
-bifrost status --output json
-bifrost doctor
-bifrost models list --output json
-bifrost chat completions "$BIFROST_TEST_MODEL" -m 'user:reply with pong' --output json
-bifrost providers create --file /tmp/provider.json --dry-run --output json
-bifrost request GET /api/version --auth none --output raw
+./bin/bifrost context add smoke --base-url http://localhost:8080 --use
+printf '%s\n' "$BIFROST_TEST_VIRTUAL_KEY" | ./bin/bifrost auth set-virtual-key --stdin
+./bin/bifrost status --output json
+./bin/bifrost doctor
+./bin/bifrost models list --output json
+./bin/bifrost chat completions "$BIFROST_TEST_MODEL" -m 'user:reply with pong' --output json
+./bin/bifrost providers create --file /tmp/provider.json --dry-run --output json
+./bin/bifrost api call getVersion --auth none --output raw
+./bin/bifrost request GET /api/version --auth none --output raw
 ```
 
 Against a disposable Enterprise instance, additionally smoke-test read paths
 before mutations:
 
 ```bash
-bifrost auth login
-bifrost auth whoami --output json
-bifrost virtual-keys assigned --output json
-bifrost usage --output table
-bifrost usage budgets --output json
-bifrost usage rate-limits --output json
-bifrost models list --output json
+./bin/bifrost auth login
+./bin/bifrost auth whoami --output json
+./bin/bifrost virtual-keys assigned --output json
+./bin/bifrost usage --output table
+./bin/bifrost usage budgets --output json
+./bin/bifrost usage rate-limits --output json
+./bin/bifrost models list --output json
 
-printf '%s\n' "$BIFROST_TEST_MANAGEMENT_KEY" | bifrost auth set-management-key --stdin
-bifrost users list --limit 5 --output json
-bifrost projects list --limit 5 --output json
-bifrost access-profiles list --limit 5 --output json
-bifrost roles list --output json
-bifrost audit-logs list --limit 5 --output json
-bifrost cluster health --output json
+printf '%s\n' "$BIFROST_TEST_MANAGEMENT_KEY" | ./bin/bifrost auth set-management-key --stdin
+./bin/bifrost users list --limit 5 --output json
+./bin/bifrost projects list --limit 5 --output json
+./bin/bifrost access-profiles list --limit 5 --output json
+./bin/bifrost roles list --output json
+./bin/bifrost audit-logs list --limit 5 --output json
+./bin/bifrost cluster health --output json
 ```
 
 The coding-agent cloud harness does not replace the management API smoke test.
 Run the block above with a scoped disposable management key, then exercise one
 create/get/update/delete cycle for each high-risk resource family required by
-the release. Run every mutation with `--dry-run` first and retain the returned
-IDs so cleanup targets only resources created by the test.
+the release.
 
-For every mutation, first run the identical invocation with `--dry-run`. Use
-unique test names, record each returned ID, and clean up only those IDs with
-`--yes`. Persistent agent configuration should be tested in a disposable home
-directory or user account, followed immediately by `unconfigure` and a byte-for-byte
-comparison of the original files. Paid inference/agent tests should use one
-small model, one short prompt, and serial execution.
+Never run destructive smoke commands against a production context. Run the
+identical invocation of every mutation with `--dry-run` first, use unique test
+names, record each returned ID, and clean up only those IDs. Persistent agent
+configuration should be tested in a disposable home directory or user account,
+followed immediately by `unconfigure` and a byte-for-byte comparison of the
+original files. Paid inference/agent tests should use one small model, one short
+prompt, and serial execution.
 
 Audit registered management routes against local checkouts of the gateway and Enterprise:
 
@@ -147,8 +137,7 @@ it deliberately skips are listed, with reasons, in `EXCLUDED` in
 [`scripts/auditmanagement.py`](https://github.com/agile-lab-dev/bifrost-cli/blob/main/scripts/auditmanagement.py). After adding
 entries to `management.json`, run `scripts/build.sh`.
 
-The subprocess configuration suite exercises all six agents and their aliases in
-isolated homes. To additionally run the installed Pi and Antigravity binaries
+To additionally run the installed Pi and Antigravity binaries
 against a local streaming HTTP fixture (no paid provider calls):
 
 ```bash
@@ -164,7 +153,7 @@ launch, configure, restoration, and alias checks run in the default suite.
 
 ## Documentation
 
-This site lives in `website/`. Preview it with Node 22.12 or later:
+This site lives in `website/`. Preview it with Node 22.23.4 or later:
 
 ```bash
 cd website
@@ -172,4 +161,6 @@ npm ci
 npm run dev
 ```
 
-`scripts/check-docs.sh` builds it and checks every internal link. CI runs it on each pull request. The site is published when a release is tagged.
+`scripts/check-docs.sh` builds it and checks every internal link. CI runs it on each pull request.
+[Releases](https://github.com/agile-lab-dev/bifrost-cli/blob/main/docs/ARCHITECTURE.md#releases)
+says when the site is published.

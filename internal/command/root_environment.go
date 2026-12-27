@@ -36,6 +36,9 @@ func (r *Runner) resolveEnvironment(options globalOptions, requirements credenti
 	if err != nil {
 		return nil, err
 	}
+	if r.checkOnly {
+		return &environment{Output: format, State: &config.State{}, Profile: &config.Profile{}, Client: &client.Client{}}, nil
+	}
 	statePath, err := r.resolveStatePath()
 	if err != nil {
 		return nil, err

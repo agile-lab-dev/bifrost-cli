@@ -3,7 +3,10 @@ title: CLI reference
 description: Commands, global flags and exit codes.
 ---
 
-Run `bifrost <command> --help` for the options of a command.
+Run `bifrost <command> --help` for the options of a command, except for
+`completion`, `update` and `version`: with `update` it runs the update. Do not add
+`--help` after a subcommand: several ignore it and act. For example,
+`auth logout` with `--help` logs you out.
 
 ## Commands
 
@@ -12,10 +15,7 @@ Run `bifrost <command> --help` for the options of a command.
 |---|---|
 | `launch` | Open the coding-agent launcher |
 | `run` | Run a coding agent directly |
-| `claude`, `codex` | Direct coding-agent aliases |
-| `gemini`, `opencode` | Direct coding-agent aliases |
-| `pi`, `antigravity` | Direct coding-agent aliases (also anti-gravity, agy, AGUI) |
-| `copilot` | Direct coding-agent alias |
+| `<agent>` | Run a [coding agent](/bifrost-cli/guides/coding-agents/#agents) directly |
 | `configure` | Persist reversible coding-agent or VS Code configuration |
 | `unconfigure` | Restore coding-agent or VS Code configuration from a receipt |
 | `context` | Manage gateway contexts |
@@ -80,3 +80,4 @@ Run `bifrost <command> --help` for the options of a command.
 <!-- /generated -->
 
 "Unavailable" (`6`) covers timeouts, HTTP 5xx, and DNS or connection failures.
+`status` and `auth status` exit `0` when a check fails; `doctor` exits `1`.

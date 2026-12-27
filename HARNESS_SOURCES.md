@@ -105,6 +105,18 @@ token; every client below takes USD per million tokens.
   `cacheWrite1h`; versions before 2.1.334 need `cacheWrite`.
   https://code.claude.com/docs/en/settings-reference#modelpricing
 
+## Claude Code settings precedence
+
+Tested with Claude Code 2.1.358 (macOS). Checked December 27, 2026, against a local
+fake gateway. Windows is not verified.
+
+- `env` in `~/.claude/settings.json` beats the process environment.
+- `ANTHROPIC_AUTH_TOKEN` beats `apiKeyHelper` for `Authorization`, but the helper
+  still runs and its output is sent as `x-api-key`.
+- `--settings` beats `settings.json`, and an empty `env` value or `apiKeyHelper`
+  switches off the saved one. A hook in both files runs once.
+- `--settings` must precede a subcommand. Given twice, the last one wins.
+
 ## Regression checks
 
 `internal/harness/additionalagents_test.go` covers native file merging,

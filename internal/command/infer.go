@@ -65,7 +65,7 @@ func (r *Runner) runChat(ctx context.Context, env *environment, args []string) e
 	}
 	var flags chatFlags
 	fs := r.chatFlagSet(env, &flags)
-	if err := fs.Parse(args); err != nil {
+	if err := r.parse(fs, args); err != nil {
 		return err
 	}
 	if err := flags.project.ValidateFlags(fs); err != nil {
@@ -230,7 +230,7 @@ func (r *Runner) runInfer(ctx context.Context, env *environment, args []string) 
 	fs.StringVar(&bodyFile, "file", "", "request body file, or - for stdin")
 	fs.Var(&headerFlags, "header", "request header as Name: value; repeatable")
 	fs.BoolVar(&stream, "stream", false, "copy a streaming response incrementally")
-	if err := fs.Parse(args[1:]); err != nil {
+	if err := r.parse(fs, args[1:]); err != nil {
 		return err
 	}
 	if err := project.ValidateFlags(fs); err != nil {
@@ -264,7 +264,7 @@ func (r *Runner) runInfer(ctx context.Context, env *environment, args []string) 
 // runHarness launches one coding agent directly with argument passthrough.
 func (r *Runner) runHarness(ctx context.Context, env *environment, args []string) error {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-		_, err := fmt.Fprint(r.Out, "Usage: bifrost run <claude|codex|gemini|opencode|pi|antigravity|copilot> [--model MODEL] [--project-id ID|--project-name NAME] [--worktree NAME] [--skip-verify] [-- agent arguments]\n")
+		_, err := fmt.Fprintf(r.Out, "Usage: bifrost run <%s> [--model MODEL] [--project-id ID|--project-name NAME] [--worktree NAME] [--skip-verify] [-- agent arguments]\n", strings.Join(harness.IDs(), "|"))
 		return err
 	}
 	agent, ok := harness.Get(args[0])
@@ -283,6 +283,9 @@ func (r *Runner) runHarness(ctx context.Context, env *environment, args []string
 	fs.BoolVar(&skipVerify, "skip-verify", false, "skip binary and gateway preflight")
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
+	}
+	if r.checkOnly {
+		return errParsed
 	}
 	if err := project.ValidateFlags(fs); err != nil {
 		return err

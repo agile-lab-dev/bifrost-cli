@@ -39,7 +39,7 @@ func TestSetTrimsCredentialAndEmptyDeletes(t *testing.T) {
 	if err := Set("engineering", VirtualKey, "  sk-bf-test  "); err != nil {
 		t.Fatal(err)
 	}
-	if stored, err := keyring.Get(service, "profile:engineering:virtual-key"); err != nil || stored != "sk-bf-test" {
+	if stored, err := keyring.Get(Service, "profile:engineering:virtual-key"); err != nil || stored != "sk-bf-test" {
 		t.Fatalf("stored = %q, %v", stored, err)
 	}
 	// The second empty value finds nothing to delete, which is not an error.
@@ -47,7 +47,7 @@ func TestSetTrimsCredentialAndEmptyDeletes(t *testing.T) {
 		if err := Set("engineering", VirtualKey, "  "); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := keyring.Get(service, "profile:engineering:virtual-key"); !errors.Is(err, keyring.ErrNotFound) {
+		if _, err := keyring.Get(Service, "profile:engineering:virtual-key"); !errors.Is(err, keyring.ErrNotFound) {
 			t.Fatalf("Get() after empty Set = %v", err)
 		}
 	}

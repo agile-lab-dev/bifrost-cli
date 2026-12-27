@@ -60,7 +60,7 @@ func (r *Runner) runRequest(ctx context.Context, env *environment, args []string
 	fs.StringVar(&bodyFile, "file", "", "request body file, or - for stdin")
 	fs.StringVar(&authValue, "auth", "auto", "credential mode: auto, none, management, inference, agent")
 	fs.BoolVar(&stream, "stream", false, "copy the response incrementally")
-	if err := fs.Parse(args[2:]); err != nil {
+	if err := r.parse(fs, args[2:]); err != nil {
 		return err
 	}
 	if fs.NArg() != 0 {
@@ -225,6 +225,9 @@ func authErrorHint(env *environment, request client.Request, err error) error {
 
 // runStatus prints gateway health, version, and authentication status.
 func (r *Runner) runStatus(ctx context.Context, env *environment) error {
+	if err := r.stop(); err != nil {
+		return err
+	}
 	result := map[string]any{
 		"base_url": env.Client.BaseURL,
 		"context":  env.ProfileID,
@@ -262,6 +265,9 @@ func (r *Runner) runStatus(ctx context.Context, env *environment) error {
 
 // runDoctor verifies gateway reachability, management auth, and inference discovery.
 func (r *Runner) runDoctor(ctx context.Context, env *environment) error {
+	if err := r.stop(); err != nil {
+		return err
+	}
 	type checkResult struct {
 		Name   string `json:"name"`
 		Status string `json:"status"`

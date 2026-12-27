@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -15,7 +16,7 @@ import (
 // runUsage prints the Enterprise user's budgets, rate limits, and usage rankings.
 func (r *Runner) runUsage(ctx context.Context, env *environment, args []string) error {
 	if len(args) > 0 && (args[0] == "--help" || args[0] == "-h") {
-		_, err := fmt.Fprintln(r.Out, "Usage: bifrost usage [summary|budgets|rate-limits|models|apps]")
+		_, err := fmt.Fprintln(r.Out, "Usage: bifrost usage ["+strings.Join(usageViews, "|")+"]")
 		return err
 	}
 	action := "summary"
@@ -27,6 +28,9 @@ func (r *Runner) runUsage(ctx context.Context, env *environment, args []string) 
 	}
 	if !isValidUsageView(action) {
 		return fmt.Errorf("unknown usage view %q; use summary, budgets, rate-limits, models, or apps", action)
+	}
+	if err := r.stop(); err != nil {
+		return err
 	}
 	if env == nil || env.Client == nil || strings.TrimSpace(env.Client.CredentialsSnapshot().AgentToken) == "" {
 		return fmt.Errorf("enterprise SSO is required; run 'bifrost auth login'")
@@ -60,14 +64,12 @@ func (r *Runner) runUsage(ctx context.Context, env *environment, args []string) 
 	}
 }
 
+// usageViews are the views of the usage command; "rates" is an alias.
+var usageViews = []string{"summary", "budgets", "rate-limits", "models", "apps"}
+
 // isValidUsageView reports whether action names a supported usage view.
 func isValidUsageView(action string) bool {
-	switch action {
-	case "summary", "budgets", "rate-limits", "rates", "models", "apps":
-		return true
-	default:
-		return false
-	}
+	return action == "rates" || slices.Contains(usageViews, action)
 }
 
 // effectiveUsageBudgets preserves compatibility with gateways that return only the legacy headline budget.
