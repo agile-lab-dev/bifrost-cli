@@ -126,7 +126,7 @@ func TestCopilotLaunchWithSSO(t *testing.T) {
 		}
 		prepared, _, body, parsed := prepareCopilot(t, spec)
 		provider := parsed.Providers[1]
-		if !strings.Contains(provider.APIKeyCommand, "print-token") || provider.APIKey != "" {
+		if spec.TokenHelperCommand == "" || provider.APIKeyCommand != spec.TokenHelperCommand || provider.APIKey != "" {
 			t.Errorf("provider = %+v", provider)
 		}
 		if strings.Contains(string(body), "sso-token") || strings.Contains(string(body), "sk-bf-vk") {
