@@ -78,13 +78,13 @@ func runWithPTY(_ context.Context, stdout io.Writer, cmd *exec.Cmd) error {
 	}()
 
 	// Relay stdin: outer terminal → PTY master. Use an independently opened
-	// controlling-terminal descriptor when possible so it can be closed after
-	// the child exits. This matters to the launcher, which returns to its chooser
+	// terminal descriptor when possible so it can be closed after the child
+	// exits. This matters to the launcher, which returns to its chooser
 	// and must not leave an old reader behind to steal the next keystroke.
 	input := io.Reader(os.Stdin)
 	var terminalInput *os.File
 	if term.IsTerminal(int(os.Stdin.Fd())) {
-		if tty, openErr := os.OpenFile("/dev/tty", os.O_RDONLY|syscall.O_NONBLOCK, 0); openErr == nil {
+		if tty, openErr := os.OpenFile(ttyPath(os.Stdin, os.Stdout, os.Stderr), os.O_RDONLY|syscall.O_NONBLOCK, 0); openErr == nil {
 			terminalInput = tty
 			input = tty
 		}
@@ -117,7 +117,7 @@ func runWithPTY(_ context.Context, stdout io.Writer, cmd *exec.Cmd) error {
 
 // relayTerminalInput copies keyboard input into a child PTY while remaining
 // cancellable when the child exits. A short read deadline avoids leaving a
-// goroutine blocked on /dev/tty when the launcher needs stdin back.
+// goroutine blocked on the terminal when the launcher needs stdin back.
 func relayTerminalInput(destination io.Writer, source *os.File, stop <-chan struct{}, done chan<- struct{}) {
 	defer close(done)
 	buffer := make([]byte, 4096)
