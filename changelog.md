@@ -1,3 +1,4 @@
+[fix]: quitting the Home screen clears the terminal
 [feat]: launch GitHub Copilot CLI through the gateway with `bifrost copilot`, and configure it with `bifrost configure copilot`
 [fix]: the documentation site lists every environment variable, and its command, agent and resource tables are generated from the code
 [feat]: documentation site at https://agile-lab-dev.github.io/bifrost-cli/, and the launcher's Docs, Report issue and Star links, logo and colours are Agile Lab's

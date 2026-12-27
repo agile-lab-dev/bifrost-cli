@@ -69,6 +69,7 @@ func (l *launcher) loop(ctx context.Context) error {
 		}
 
 		if errors.Is(err, runtime.ErrQuit) {
+			_, _ = io.WriteString(a.out, "\x1b[2J\x1b[H") // drop the Home screen's last frame
 			return nil
 		}
 		if launched {
