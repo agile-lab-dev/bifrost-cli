@@ -1,6 +1,6 @@
 ---
 title: Coding agents
-description: Launch and configure Claude Code, Codex, OpenCode, Gemini CLI, Pi and Antigravity.
+description: Launch and configure Claude Code, Codex, OpenCode, Gemini CLI, Pi, Antigravity and GitHub Copilot CLI.
 ---
 
 ## Agents
@@ -11,6 +11,7 @@ description: Launch and configure Claude Code, Codex, OpenCode, Gemini CLI, Pi a
 | Antigravity CLI | `antigravity`, `agui`, `agy`, `anti-gravity` |
 | Claude Code | `claude` |
 | Codex CLI | `codex` |
+| GitHub Copilot CLI | `copilot` |
 | Gemini CLI | `gemini` |
 | Opencode | `opencode` |
 | Pi | `pi` |
@@ -43,6 +44,8 @@ bifrost configure pi --model openai/gpt-5
 bifrost unconfigure pi
 bifrost configure anti-gravity --model gemini/gemini-2.5-pro
 bifrost unconfigure anti-gravity
+bifrost configure copilot --model openai/gpt-5
+bifrost unconfigure copilot
 ```
 
 All agents support persistent configuration with a virtual key. Codex embeds
@@ -58,8 +61,33 @@ other providers. Launch with `bifrost pi`; subsequent launches can use the saved
 model without `--model`. Temporary launch configuration is removed on exit while
 sessions and existing resources remain available.
 
-Pi and OpenCode list every chat model of the gateway: see
+Pi, OpenCode and Copilot CLI list every chat model of the gateway: see
 [model lists](/bifrost-cli/guides/models-and-pricing/#model-lists).
+
+## GitHub Copilot CLI
+
+`bifrost copilot` and `configure copilot` add a `bifrost` provider to Copilot's
+`providers.json`; no GitHub login is needed. A first run needs `--model`, so that
+Copilot cannot fall back to a GitHub model.
+
+- A launch passes a temporary copy of `providers.json` in
+  `COPILOT_PROVIDERS_CONFIG`. Sessions, MCP servers and settings stay available.
+  Inherited `COPILOT_PROVIDER_*` variables are dropped, and `COPILOT_MODEL` is
+  set to the gateway model.
+- Headers of the `bifrost` provider, including the project, are kept only while
+  its gateway URL stays the same.
+- With Enterprise SSO, the provider runs `bifrost auth print-token` before each
+  request. This is not verified on Windows.
+- `configure` stores the virtual key in `providers.json` (owner-only) and sets
+  `model` to `bifrost/<id>` in `settings.json`. Comments in these files are lost.
+  It honors `COPILOT_HOME` and `COPILOT_PROVIDERS_CONFIG`.
+- `unconfigure` restores only the `bifrost` provider, its models and `model`; a
+  `model` you moved to another provider is kept.
+- One context at a time can configure Copilot CLI.
+- Every model is declared to accept images and tool calls. Images fail on
+  text-only models.
+
+## Antigravity
 
 Antigravity CLI uses the `agy` executable. Install it using Google's official
 instructions before launching. Its command names are equivalent, including for

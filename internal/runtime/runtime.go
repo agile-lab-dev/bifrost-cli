@@ -147,6 +147,12 @@ func PrepareCommand(ctx context.Context, spec LaunchSpec) (*PreparedCmd, error) 
 			cleanupFunctions = append(cleanupFunctions, cleanup)
 		}
 	}
+	if spec.Harness.ID == "copilot" {
+		// Inherited provider variables must not redirect or authenticate the session.
+		env = slices.DeleteFunc(env, func(entry string) bool {
+			return strings.HasPrefix(strings.ToUpper(entry), "COPILOT_PROVIDER_")
+		})
+	}
 	if spec.Harness.ID == "claude" {
 		models, err := harness.ResolveClaudeModels(spec.Model, spec.ClaudeModels)
 		if err != nil {
@@ -225,7 +231,10 @@ func applyPreLaunch(spec LaunchSpec, env []string) ([]string, func(), error) {
 	if credential == "" {
 		credential = strings.TrimSpace(spec.VirtualKey)
 	}
-	if credential == "" {
+	// Copilot runs the token helper instead of storing any credential.
+	if spec.Harness.ID == "copilot" && strings.TrimSpace(spec.TokenHelperCommand) != "" {
+		credential = ""
+	} else if credential == "" {
 		credential = "dummy-key"
 	}
 	extraEnv, cleanup, err := spec.Harness.PreLaunch(endpoint, credential, spec.Model, spec.Models)
@@ -255,12 +264,12 @@ func PrepareLaunchAuthentication(agent harness.Harness, agentToken, virtualKey s
 	if strings.TrimSpace(agent.AgentTokenEnv) == "" && strings.TrimSpace(virtualKey) == "" {
 		return "", fmt.Errorf("%s cannot use an Enterprise SSO agent token directly; configure a virtual key with 'bifrost auth set-virtual-key'", agent.Label)
 	}
-	if agent.ID != "claude" {
+	if agent.ID != "claude" && agent.ID != "copilot" {
 		return "", nil
 	}
 	executable, err := os.Executable()
 	if err != nil {
-		return "", fmt.Errorf("resolve Bifrost executable for Claude authentication: %w", err)
+		return "", fmt.Errorf("resolve Bifrost executable for %s authentication: %w", agent.Label, err)
 	}
 	return BuildCommandString(executable, "auth", "print-token"), nil
 }
@@ -269,6 +278,9 @@ func PrepareLaunchAuthentication(agent harness.Harness, agentToken, virtualKey s
 // without writing the access token or modifying the user's settings file.
 func prepareTokenHelperSettings(spec LaunchSpec, env []string) ([]string, func(), error) {
 	command := strings.TrimSpace(spec.TokenHelperCommand)
+	if spec.Harness.ID == "copilot" {
+		return nil, nil, setCopilotTokenHelper(spec, env) // its providers file holds the helper
+	}
 	if command == "" && (spec.Harness.ID != "claude" || spec.Project == (config.Project{})) {
 		return nil, nil, nil
 	}
@@ -303,6 +315,20 @@ func prepareTokenHelperSettings(spec LaunchSpec, env []string) ([]string, func()
 		return nil, nil, fmt.Errorf("write temporary Claude auth settings: %w", err)
 	}
 	return []string{"--settings", path}, cleanup, nil
+}
+
+// setCopilotTokenHelper puts the token helper into the temporary providers file.
+func setCopilotTokenHelper(spec LaunchSpec, env []string) error {
+	command := strings.TrimSpace(spec.TokenHelperCommand)
+	if command == "" {
+		return nil
+	}
+	for _, entry := range env {
+		if path, ok := strings.CutPrefix(entry, "COPILOT_PROVIDERS_CONFIG="); ok {
+			return harness.SetCopilotTokenHelper(path, command)
+		}
+	}
+	return fmt.Errorf("missing temporary Copilot providers file")
 }
 
 func runCleanup(functions []func()) {

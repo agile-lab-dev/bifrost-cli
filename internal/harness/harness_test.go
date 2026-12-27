@@ -129,8 +129,8 @@ func TestClaudeWriteNativeConfigPinsTierDefaults(t *testing.T) {
 func TestOpencodeModelRef(t *testing.T) {
 	t.Parallel()
 
-	if got := opencodeModelRef("gpt-4.1"); got != "bifrost/gpt-4.1" {
-		t.Fatalf("opencodeModelRef() = %q, want %q", got, "bifrost/gpt-4.1")
+	if got := bifrostModelRef("gpt-4.1"); got != "bifrost/gpt-4.1" {
+		t.Fatalf("bifrostModelRef() = %q, want %q", got, "bifrost/gpt-4.1")
 	}
 }
 

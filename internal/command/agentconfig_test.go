@@ -744,8 +744,8 @@ func TestConfigureAllHarnessesRoundTrip(t *testing.T) {
 			t.Setenv("CODEX_HOME", filepath.Join(home, "custom-codex"))
 			t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "xdg"))
 			runner, _, _ := newTestRunner(t, testRoundTripFunc(func(req *http.Request) (*http.Response, error) {
-				// Only the agents that record costs ask the gateway for prices.
-				if (agent != "pi" && agent != "opencode") || req.URL.Path != "/v1/models" {
+				// Only the agents that record costs or list models ask the gateway.
+				if (agent != "pi" && agent != "opencode" && agent != "copilot") || req.URL.Path != "/v1/models" {
 					t.Fatalf("configure made a network request: %s", req.URL)
 				}
 				return jsonResponse(req, `{"data":[]}`), nil

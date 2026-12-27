@@ -156,6 +156,7 @@ Harness authentication and refresh behavior is intentionally explicit:
 | Antigravity CLI | No | Yes |
 | Claude Code | Yes | Yes |
 | Codex CLI | Yes | Yes |
+| GitHub Copilot CLI | Yes | Yes |
 | Gemini CLI | No | Yes |
 | Opencode | Yes | Yes |
 | Pi | Yes | Yes |
@@ -165,6 +166,7 @@ An agent that cannot use the token needs a virtual key when inference auth is
 enabled. During a session:
 
 - **Claude Code:** `apiKeyHelper` can refresh the token.
+- **Copilot CLI:** `apiKeyCommand` prints a current token before each request.
 - **Codex CLI, OpenCode, Pi:** the token is fixed for the process; restart after expiry.
 
 Gemini API-key mode sends credentials as `x-goog-api-key`, while Enterprise

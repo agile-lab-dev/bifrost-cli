@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -61,7 +62,7 @@ func otherReceipts(receiptPath, agentID, configPath string) ([]*configReceipt, e
 		if err != nil {
 			return nil, err
 		}
-		if other != nil && len(other.Files) > 0 && other.Files[0].Path == configPath {
+		if other != nil && slices.ContainsFunc(other.Files, func(file configSnapshot) bool { return file.Path == configPath }) {
 			others = append(others, other)
 		}
 	}

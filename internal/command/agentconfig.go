@@ -18,13 +18,16 @@ import (
 // configureHarness explicitly writes reversible native configuration for an agent.
 func (r *Runner) configureHarness(ctx context.Context, env *environment, args []string) error {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-		_, err := fmt.Fprint(r.Out, `Usage: bifrost configure <claude|codex|gemini|opencode|pi|antigravity> [--model MODEL] [--project-id ID|--project-name NAME] [--force]
+		_, err := fmt.Fprint(r.Out, `Usage: bifrost configure <claude|codex|gemini|opencode|pi|antigravity|copilot> [--model MODEL] [--project-id ID|--project-name NAME] [--force]
        bifrost configure vscode [--model MODEL]... [--no-browser] [--force]
 `)
 		return err
 	}
 	if args[0] == vscodeAgent {
 		return r.configureVSCode(ctx, env, args[1:])
+	}
+	if args[0] == copilotAgent {
+		return r.configureCopilot(ctx, env, args[1:])
 	}
 	lookup := r.lookupConfigHarness
 	if lookup == nil {
@@ -38,8 +41,8 @@ func (r *Runner) configureHarness(ctx context.Context, env *environment, args []
 	if err != nil {
 		return err
 	}
-	if strings.TrimSpace(env.VirtualKey) == "" {
-		return fmt.Errorf("a virtual key is required; run 'bifrost auth set-virtual-key'")
+	if err := requireVirtualKey(env); err != nil {
+		return err
 	}
 	endpoint, err := apis.BuildEndpoint(env.Client.BaseURL, agent.BasePath)
 	if err != nil {
@@ -231,14 +234,14 @@ func releaseClaudeModels(receiptPath, settingsPath string, receipt *configReceip
 // unconfigureHarness restores the exact files captured before explicit configuration.
 func (r *Runner) unconfigureHarness(env *environment, args []string) error {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-		_, err := fmt.Fprint(r.Out, "Usage: bifrost unconfigure <claude|codex|gemini|opencode|pi|antigravity|vscode> [--force]\n")
+		_, err := fmt.Fprint(r.Out, "Usage: bifrost unconfigure <claude|codex|gemini|opencode|pi|antigravity|copilot|vscode> [--force]\n")
 		return err
 	}
 	agentID := args[0]
 	if agent, ok := harness.Get(agentID); ok {
 		agentID = agent.ID
 	}
-	if agent, ok := harness.Get(agentID); agentID != vscodeAgent && (!ok || agent.WriteNativeConfig == nil) {
+	if agent, ok := harness.Get(agentID); agentID != vscodeAgent && agentID != copilotAgent && (!ok || agent.WriteNativeConfig == nil) {
 		return fmt.Errorf("agent %q does not support persistent Bifrost configuration", agentID)
 	}
 	fs := flag.NewFlagSet("bifrost unconfigure "+agentID, flag.ContinueOnError)
@@ -302,6 +305,9 @@ func restoreAgent(receipt *configReceipt, force bool) (string, error) {
 	if receipt.Agent == vscodeAgent {
 		return restoreVSCode(receipt, force) // never pending; compares only its entry
 	}
+	if receipt.Agent == copilotAgent {
+		return "", restoreCopilot(receipt, force) // never pending; compares only its entry
+	}
 	if receipt.Pending {
 		if !force {
 			return "", fmt.Errorf("a previous configuration attempt for %q did not complete; rerun with --force to restore the captured originals", receipt.Agent)
@@ -315,4 +321,12 @@ func restoreAgent(receipt *configReceipt, force bool) (string, error) {
 // nativeConfigPaths resolves the exact files changed by persistent agent configuration.
 func nativeConfigPaths(agentID string) ([]string, error) {
 	return harness.NativeConfigPaths(agentID)
+}
+
+// requireVirtualKey rejects configuring without a key to store.
+func requireVirtualKey(env *environment) error {
+	if strings.TrimSpace(env.VirtualKey) == "" {
+		return fmt.Errorf("a virtual key is required; run 'bifrost auth set-virtual-key'")
+	}
+	return nil
 }

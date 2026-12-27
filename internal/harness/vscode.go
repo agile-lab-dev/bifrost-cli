@@ -90,28 +90,39 @@ func (f *VSCodeFile) Write(entry json.RawMessage) error {
 	default:
 		f.providers[f.index] = entry
 	}
+	body, err := encodeJSON(f.providers, "\t")
+	if err != nil {
+		return fmt.Errorf("encode %s: %w", f.path, err)
+	}
+	mode := os.FileMode(0o600)
+	if info, err := os.Stat(f.path); err == nil {
+		mode = info.Mode().Perm()
+	}
+	return writeThroughLink(f.path, body, mode)
+}
+
+// encodeJSON indents value and leaves HTML characters alone.
+func encodeJSON(value any, indent string) ([]byte, error) {
 	var body bytes.Buffer
 	encoder := json.NewEncoder(&body)
 	encoder.SetEscapeHTML(false)
-	encoder.SetIndent("", "\t") // as VS Code writes it
-	if err := encoder.Encode(f.providers); err != nil {
-		return fmt.Errorf("encode %s: %w", f.path, err)
-	}
-	path := f.path
+	encoder.SetIndent("", indent)
+	err := encoder.Encode(value)
+	return body.Bytes(), err
+}
+
+// writeThroughLink writes path atomically, through a symlink.
+func writeThroughLink(path string, body []byte, mode os.FileMode) error {
 	if target, err := filepath.EvalSymlinks(path); err == nil {
 		path = target
 	} else if info, statErr := os.Lstat(path); statErr == nil && info.Mode()&os.ModeSymlink != 0 {
 		// Renaming over a dangling link would destroy it.
 		return fmt.Errorf("resolve symlink %s: %w", path, err)
 	}
-	mode := os.FileMode(0o600)
-	if info, err := os.Stat(path); err == nil {
-		mode = info.Mode().Perm()
-	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return fmt.Errorf("create VS Code user directory: %w", err)
+		return fmt.Errorf("create directory of %s: %w", path, err)
 	}
-	return config.WriteAtomic(path, body.Bytes(), mode)
+	return config.WriteAtomic(path, body, mode)
 }
 
 // NewVSCodeEntry builds the Bifrost provider, keeping the apiKey and settings of
@@ -180,7 +191,12 @@ func VSCodeEntryDigest(entry json.RawMessage) (string, error) {
 	for _, key := range vscodeUserKeys {
 		delete(owned, key)
 	}
-	body, err := json.Marshal(owned)
+	return canonicalDigest(owned)
+}
+
+// canonicalDigest fingerprints a decoded JSON value; object keys encode sorted.
+func canonicalDigest(value any) (string, error) {
+	body, err := json.Marshal(value)
 	if err != nil {
 		return "", err
 	}

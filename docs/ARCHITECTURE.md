@@ -68,9 +68,9 @@ update      -> config, envvar
 
 **Harness launch** (`bifrost run X` / `bifrost X`, and the launcher)
 1. Direct only: unless `--skip-verify`, check the binary and `GET /v1/models`.
-2. `PrepareLaunchAuthentication`: for Claude with an SSO token, a `print-token` helper command.
+2. `PrepareLaunchAuthentication`: for Claude and Copilot with an SSO token, a `print-token` helper command.
 3. `PrepareCommand`: `BuildEnv` -> `Harness.PreLaunch` -> Claude role env -> project headers -> temporary Claude `--settings`.
-   Pi and OpenCode writers ask `LaunchSpec.Models` for the gateway's chat models, which fetches `/v1/models` on first
+   Pi, OpenCode and Copilot writers ask `LaunchSpec.Models` for the gateway's chat models, which fetches `/v1/models` on first
    use (`app.ModelLookup`).
 4. Run in a PTY (Windows: piped stdio, no tabs); run cleanups.
 
@@ -87,6 +87,12 @@ update      -> config, envvar
 3. The receipt holds only the original `Bifrost` entry. `unconfigure` restores that entry and keeps its current
    `apiKey` and `settings` ([ADR-0001](documents/architecture/adr/0001-restore-vscode-configuration-per-entry.md)).
 4. No credential is written: the user sets the key in VS Code.
+
+**Copilot configure** (`command/copilot.go`, writer `harness/copilot.go`; virtual key required)
+1. Copilot is in the harness registry, but has no `WriteNativeConfig`.
+2. Rewrite the `bifrost` provider and its models in `providers.json`, and `model` in `settings.json`.
+3. The receipt holds only the original entry and model. `unconfigure` restores them
+   ([ADR-0006](documents/architecture/adr/0006-restore-copilot-cli-configuration-per-entry.md)).
 
 ## Extension points
 

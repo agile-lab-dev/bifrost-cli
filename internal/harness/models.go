@@ -47,9 +47,9 @@ func (p Price) opencodeCost() map[string]any {
 	return map[string]any{"input": p.Input, "output": p.Output, "cache_read": p.CacheRead, "cache_write": p.CacheWrite}
 }
 
-// find returns the models to set up, always including selected. listed reports
+// Find returns the models to set up, always including selected. listed reports
 // whether they are the gateway's list.
-func (lookup ModelLookup) find(selected string) (models []Model, listed bool) {
+func (lookup ModelLookup) Find(selected string) (models []Model, listed bool) {
 	if lookup != nil {
 		models = lookup(selected)
 	}

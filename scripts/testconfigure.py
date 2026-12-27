@@ -19,7 +19,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 CLI_ROOT = Path(__file__).resolve().parents[1]
-AGENTS = ("claude", "codex", "opencode", "gemini", "pi", "antigravity")
+AGENTS = ("claude", "codex", "opencode", "gemini", "pi", "antigravity", "copilot")
 KEY = "sk-bf-subprocess-integration"
 
 
@@ -28,7 +28,7 @@ def isolated_env(home):
            if not key.startswith("BIFROST_") and key not in {
                "HOME", "USERPROFILE", "CODEX_HOME", "XDG_CONFIG_HOME",
                "OPENCODE_CONFIG", "OPENCODE_CONFIG_CONTENT", "CLAUDE_CONFIG_DIR",
-               "PI_CODING_AGENT_DIR", "ZDOTDIR", "SHELL", "APPDATA"}}
+               "PI_CODING_AGENT_DIR", "COPILOT_HOME", "COPILOT_PROVIDERS_CONFIG", "ZDOTDIR", "SHELL", "APPDATA"}}
     env.update(HOME=str(home), USERPROFILE=str(home), SHELL="/bin/bash",
                CODEX_HOME=str(home / "codex-home"),
                XDG_CONFIG_HOME=str(home / "xdg"),
@@ -49,6 +49,7 @@ def config_paths(home, agent, existing=False):
         "gemini": [home / ".gemini/settings.json", home / ".gemini/.env"],
         "pi": [home / ".pi/agent/models.json", home / ".pi/agent/settings.json", home / ".pi/agent/auth.json"],
         "antigravity": [home / ".gemini/antigravity-cli/settings.json", home / ".bashrc"],
+        "copilot": [home / ".copilot/providers.json", home / ".copilot/settings.json"],
     }[agent]
 
 
@@ -155,7 +156,8 @@ class CLIProcessTests(unittest.TestCase):
                 self.assertFalse(path.exists())
 
     def test_configure_reconfigure_refuse_edits_and_restore(self):
-        for agent in AGENTS:
+        # Copilot restores per entry: see test_copilot_launch_configure_and_restore.
+        for agent in (a for a in AGENTS if a != "copilot"):
             for existing in (False, True):
                 with self.subTest(agent=agent, existing=existing), tempfile.TemporaryDirectory() as directory:
                     home = Path(directory)
@@ -359,6 +361,64 @@ class CLIProcessTests(unittest.TestCase):
             server.shutdown()
             server.server_close()
             thread.join(timeout=5)
+
+    @unittest.skipIf(os.name == "nt", "POSIX executable fixtures")
+    def test_copilot_launch_configure_and_restore(self):
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(b'{"data":[{"id":"provider/a"},{"id":"provider/b"}]}')
+
+            def log_message(self, *args):
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            base = f"http://127.0.0.1:{server.server_port}"
+            with tempfile.TemporaryDirectory() as directory:
+                home = Path(directory)
+                env = isolated_env(home)
+                env.pop("BIFROST_AGENT_TOKEN")
+                providers, settings = config_paths(home, "copilot")
+                providers.parent.mkdir()
+                other = {"name": "other", "baseUrl": "http://other"}
+                providers.write_text(json.dumps({"providers": [other]}))
+                settings.write_text('{"beep": true}')
+                bin_dir = home / "bin"
+                bin_dir.mkdir()
+                executable = bin_dir / "copilot"
+                executable.write_text("#!" + shutil.which("python3") + "\n" +
+                    "import os,json,sys\n" +
+                    "c=json.load(open(os.environ['COPILOT_PROVIDERS_CONFIG']))\n" +
+                    "assert [p['name'] for p in c['providers']]==['other','bifrost']\n" +
+                    "assert sys.argv[1:]==['--model','bifrost/provider/a','-p','ping']\n" +
+                    "print('AGENT_FIXTURE_OK')\n")
+                executable.chmod(0o700)
+                env["PATH"] = str(bin_dir) + os.pathsep + env["PATH"]
+
+                before = providers.read_bytes()
+                result = self.cli(env, "copilot", "--model", "provider/a", "--", "-p", "ping", base=base)
+                self.assertIn("AGENT_FIXTURE_OK", result.stdout)
+                self.assertEqual(providers.read_bytes(), before)
+
+                self.cli(env, "configure", "copilot", "--model", "provider/a", base=base)
+                configured = providers.read_bytes(), settings.read_bytes()
+                self.cli(env, "configure", "copilot", base=base)
+                self.assertEqual((providers.read_bytes(), settings.read_bytes()), configured)
+                self.assertEqual(json.loads(settings.read_text())["model"], "bifrost/provider/a")
+                for path in (providers, settings):
+                    self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+
+                settings.write_text(json.dumps({"beep": False, "model": "bifrost/provider/b"}))
+                self.cli(env, "unconfigure", "copilot", base=base)
+                self.assertEqual(json.loads(providers.read_text()), {"providers": [other]})
+                self.assertEqual(json.loads(settings.read_text()), {"beep": False})
+        finally:
+            server.shutdown()
+            server.server_close()
 
     @unittest.skipIf(os.name == "nt", "POSIX executable fixtures")
     def test_new_agent_aliases_launch_and_restore(self):
