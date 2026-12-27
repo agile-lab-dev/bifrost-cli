@@ -1,3 +1,4 @@
+[fix]: Pi keeps its configured Bifrost models when the gateway's model list is unavailable, and the warning says that configured models are kept
 [fix]: quitting the Home screen clears the terminal
 [feat]: `bifrost configure claude` uses your Enterprise SSO session, when there is one, through a token helper instead of storing a virtual key, even if a virtual key is set
 [fix]: a `bifrost claude` launch is no longer overridden by the gateway, key or helper that `configure claude` saved in `settings.json`

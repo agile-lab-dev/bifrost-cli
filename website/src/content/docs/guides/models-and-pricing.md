@@ -12,8 +12,8 @@ you can switch inside the agent; `--model` sets the default. Token limits come f
 the gateway (OpenCode needs both the context and the output limit). Rerun
 `configure` to refresh the list: it also removes OpenCode's Bifrost models that the
 gateway no longer lists, including ones you added (Copilot CLI too). If the list
-is unavailable, Bifrost warns and sets up the selected model: OpenCode and Copilot
-CLI remove no model, but Pi keeps only the selected one.
+is unavailable, Bifrost warns, keeps the configured models and adds the selected
+one if missing.
 
 ## Cost stats
 

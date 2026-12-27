@@ -271,3 +271,62 @@ func TestOpencodeConfigureMirrorsGateway(t *testing.T) {
 		})
 	}
 }
+
+// TestPiKeepsModelsWithoutList covers configure and a launch when the gateway's
+// model list is unavailable.
+func TestPiKeepsModelsWithoutList(t *testing.T) {
+	for name, tc := range map[string]struct {
+		model string
+		want  []any
+	}{
+		"new model":        {"p/z", append(slices.Clone(wantPi), map[string]any{"id": "p/z", "name": "p/z"})},
+		"configured model": {"p/a", wantPi},
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := piHome(t)
+			if err := piWriteNativeConfig("https://gateway/openai", "key", "p/a", gateway); err != nil {
+				t.Fatal(err)
+			}
+			native, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			env, cleanup, err := piPreLaunch("https://gateway/openai", "key", tc.model, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer cleanup()
+			launched := filepath.Join(envValue(env, "PI_CODING_AGENT_DIR"), "models.json")
+			if got := piList(t, launched); !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("launch: models = %v, want %v", got, tc.want)
+			}
+			if after, err := os.ReadFile(path); err != nil || string(after) != string(native) {
+				t.Errorf("launch changed the native file: %v", err)
+			}
+			if err := piWriteNativeConfig("https://gateway/openai", "key", tc.model, nil); err != nil {
+				t.Fatal(err)
+			}
+			if got := piList(t, path); !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("configure: models = %v, want %v", got, tc.want)
+			}
+			settings := readAgentObject(t, filepath.Join(filepath.Dir(path), "settings.json"))
+			if got := settings["defaultModel"]; got != tc.model {
+				t.Errorf("defaultModel = %v, want %v", got, tc.model)
+			}
+		})
+	}
+}
+
+// TestPiConfigureReplacesModelsWithList removes a model the gateway no longer lists.
+func TestPiConfigureReplacesModelsWithList(t *testing.T) {
+	path := piHome(t)
+	if err := piWriteNativeConfig("https://gateway/openai", "key", "p/stale", nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := piWriteNativeConfig("https://gateway/openai", "key", "p/a", gateway); err != nil {
+		t.Fatal(err)
+	}
+	if got := piList(t, path); !reflect.DeepEqual(got, wantPi) {
+		t.Errorf("models = %v, want %v", got, wantPi)
+	}
+}
