@@ -29,7 +29,8 @@ func TestRunQuitFromFirstChooser(t *testing.T) {
 
 	f.wantCalls(checked, "chooser")
 	f.nothingPersisted()
-	if f.out.Len() != 0 || f.errOut.Len() != 0 {
+	// Quitting clears the screen and prints nothing else.
+	if f.out.String() != "\x1b[2J\x1b[H" || f.errOut.Len() != 0 {
 		t.Errorf("output = %q, %q", f.out.String(), f.errOut.String())
 	}
 	got := f.configs[0]
@@ -460,8 +461,9 @@ func TestRunInstallsMissingHarness(t *testing.T) {
 			if got.Message != test.message || !got.AfterSession {
 				t.Errorf("message = %q, after session = %t, want %q, true", got.Message, got.AfterSession, test.message)
 			}
-			if f.out.String() != test.out {
-				t.Errorf("stdout = %q, want %q", f.out.String(), test.out)
+			// The run ends by quitting, which clears the screen.
+			if want := test.out + "\x1b[2J\x1b[H"; f.out.String() != want {
+				t.Errorf("stdout = %q, want %q", f.out.String(), want)
 			}
 			index := slices.IndexFunc(got.Harnesses, func(o tui.HarnessOption) bool { return o.ID == test.harness })
 			if got.Harnesses[index].Installed != test.onPath {
