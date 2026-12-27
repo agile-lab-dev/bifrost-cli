@@ -31,7 +31,7 @@ func ModelLookup(fetch func() ([]byte, error), warn io.Writer) harness.ModelLook
 	return func(selected string) []harness.Model {
 		entries, err := load()
 		if err != nil {
-			_, _ = fmt.Fprintf(warn, "warning: gateway models unavailable, only %q is set up, without prices or limits: %v\n", selected, err)
+			_, _ = fmt.Fprintf(warn, "warning: gateway models unavailable, configured models are kept and %q is added if missing: %v\n", selected, err)
 			return nil
 		}
 		var models []harness.Model

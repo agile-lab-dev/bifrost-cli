@@ -2,3 +2,4 @@
 /internal/operations/openapi.json
 .tmp-skills/
 /dist/
+.DS_Store

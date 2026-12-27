@@ -67,7 +67,7 @@ func TestModelLookupWarnsWithoutList(t *testing.T) {
 		"empty": func() ([]byte, error) { return []byte(`{"data":[]}`), nil },
 	} {
 		var warnings bytes.Buffer
-		if got := ModelLookup(fetch, &warnings)("p/m"); len(got) != 0 || !strings.Contains(warnings.String(), "warning: gateway models unavailable") {
+		if got := ModelLookup(fetch, &warnings)("p/m"); len(got) != 0 || !strings.Contains(warnings.String(), `warning: gateway models unavailable, configured models are kept and "p/m" is added if missing: `) {
 			t.Errorf("%s: models = %+v, warnings = %q", name, got, warnings.String())
 		}
 	}

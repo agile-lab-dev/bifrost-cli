@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/maximhq/bifrost/cli/internal/config"
@@ -44,29 +45,33 @@ func writePiConfig(paths []string, baseURL, apiKey, model string, models ModelLo
 	if err != nil {
 		return err
 	}
-	// Replace only our provider, removing stale per-model URLs, headers and keys.
+	// Replace only our provider. With a model list this removes stale per-model
+	// URLs, headers and keys; without one the previous models are kept as they are.
 	// A saved project selector is kept so a plain reconfigure does not drop
 	// project attribution; WriteProjectConfig replaces it when one is given.
-	listed, _ := models.Find(model)
-	entries := make([]any, len(listed))
-	for i, m := range listed {
+	found, listed := models.Find(model)
+	entries := make([]any, len(found))
+	for i, m := range found {
 		entries[i] = m.piEntry()
+	}
+	previous, _ := providers["bifrost"].(map[string]any)
+	if !listed {
+		// Without a list, entries holds only the selected model.
+		entries = piKeepModels(previous, model, entries[0])
 	}
 	provider := map[string]any{
 		"name": "Bifrost", "baseUrl": openAIBaseURL(baseURL), "api": "openai-completions", "authHeader": true,
 		"models": entries,
 	}
-	if previous, ok := providers["bifrost"].(map[string]any); ok {
-		if headers, ok := previous["headers"].(map[string]any); ok {
-			kept := map[string]any{}
-			for key, value := range headers {
-				if config.IsProjectHeader(key) {
-					kept[key] = value
-				}
+	if headers, ok := previous["headers"].(map[string]any); ok {
+		kept := map[string]any{}
+		for key, value := range headers {
+			if config.IsProjectHeader(key) {
+				kept[key] = value
 			}
-			if len(kept) > 0 {
-				provider["headers"] = kept
-			}
+		}
+		if len(kept) > 0 {
+			provider["headers"] = kept
 		}
 	}
 	providers["bifrost"] = provider
@@ -80,6 +85,19 @@ func writePiConfig(paths []string, baseURL, apiKey, model string, models ModelLo
 		}
 	}
 	return nil
+}
+
+// piKeepModels returns the models of the previous provider, followed by entry if
+// none of them has its id.
+func piKeepModels(previous map[string]any, id string, entry any) []any {
+	kept, _ := previous["models"].([]any)
+	if slices.ContainsFunc(kept, func(model any) bool {
+		m, ok := model.(map[string]any)
+		return ok && m["id"] == id
+	}) {
+		return kept
+	}
+	return append(kept, entry)
 }
 
 // A temporary agent directory keeps Pi's native config untouched while retaining
