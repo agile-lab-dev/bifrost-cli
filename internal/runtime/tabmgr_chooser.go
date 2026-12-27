@@ -190,7 +190,7 @@ func (tm *TabManager) runChooser(ctx context.Context, newTabFn NewTabFunc, termS
 	}
 
 	// Pause the stdinCh goroutine so Bubble Tea can own os.Stdin exclusively.
-	// SetReadDeadline on the dup'd non-blocking fd forces the blocked Read
+	// SetReadDeadline on the separate non-blocking fd forces the blocked Read
 	// to return immediately, so the goroutine enters its sleep loop without
 	// eating the user's next keystroke.
 	tm.stdinPaused.Store(true)

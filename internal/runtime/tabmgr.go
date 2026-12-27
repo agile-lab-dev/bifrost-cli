@@ -101,7 +101,7 @@ type TabManager struct {
 	closeOnce   sync.Once
 	stdinCh     chan stdinResult
 	stdinPaused atomic.Bool // true while chooser owns os.Stdin
-	stdinPollFd *os.File    // dup'd non-blocking stdin for the reader goroutine
+	stdinPollFd *os.File    // non-blocking terminal fd for the reader goroutine
 
 	cursorTraceMu sync.Mutex
 	cursorTrace   io.WriteCloser
@@ -114,7 +114,7 @@ type TabManager struct {
 // the main event loop. Returns ErrQuit if the user quits the initial chooser
 // without creating any tabs.
 func RunTabbed(ctx context.Context, stdout, stderr io.Writer, version string, updateVersion string, newTabFn NewTabFunc) error {
-	return runTabbed(ctx, inputTerminal{file: os.Stdin, path: "/dev/tty"}, stdout, stderr, version, updateVersion, newTabFn)
+	return runTabbed(ctx, inputTerminal{file: os.Stdin, path: ttyPath(os.Stdin, os.Stdout, os.Stderr)}, stdout, stderr, version, updateVersion, newTabFn)
 }
 
 // inputTerminal is the terminal RunTabbed reads keys from.
@@ -196,14 +196,14 @@ func runTabbed(ctx context.Context, input inputTerminal, stdout, stderr io.Write
 		}
 	}()
 
-	// Open a separate non-blocking fd to the controlling terminal for the
+	// Open a separate non-blocking fd to the terminal for the
 	// reader goroutine. We can't use syscall.Dup because dup'd fds share
 	// file status flags — SetNonblock would also make os.Stdin non-blocking.
-	// Opening /dev/tty creates an independent file description, so its
+	// Opening the device creates an independent file description, so its
 	// O_NONBLOCK flag is separate from stdin's. This lets Go's runtime
 	// poller register the fd, making SetReadDeadline work — which lets
 	// openNewTab interrupt a blocked Read so the goroutine yields the
-	// terminal to the chooser.
+	// terminal to the chooser. ttyPath explains why it is not /dev/tty.
 	tm.stdinPollFd, err = os.OpenFile(input.path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return fmt.Errorf("open %s: %w", input.path, err)

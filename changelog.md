@@ -1,3 +1,4 @@
+[fix]: on macOS, bifrost no longer uses a full CPU core while an agent is open and idle
 [fix]: `--help` and `-h` after `update`, `completion` and the `auth`, `config` and `context` actions print usage instead of running the command, so `auth logout --help` no longer logs you out
 [fix]: Pi keeps its configured Bifrost models when the gateway's model list is unavailable, and the warning says that configured models are kept
 [fix]: quitting the Home screen clears the terminal
