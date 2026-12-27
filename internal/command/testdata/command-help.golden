@@ -16,7 +16,7 @@ Usage:
   bifrost config set <base-url|default-model> <value>
   bifrost config unset <default-model>
 $ bifrost configure --help
-Usage: bifrost configure <claude|codex|gemini|opencode|pi|antigravity> [--model MODEL] [--project-id ID|--project-name NAME] [--force]
+Usage: bifrost configure <claude|codex|gemini|opencode|pi|antigravity|copilot> [--model MODEL] [--project-id ID|--project-name NAME] [--force]
        bifrost configure vscode [--model MODEL]... [--no-browser] [--force]
 $ bifrost doctor --help
 Usage: bifrost doctor
@@ -83,11 +83,11 @@ List flags: --limit N | --offset N | --search TERM | --sort-by FIELD | --order O
 $ bifrost request --help
 Usage: bifrost request <METHOD> <PATH> [--query key=value] [--header 'Name: value'] [--body VALUE|--file PATH] [--auth auto|none|management|inference|agent] [--project-id ID|--project-name NAME] [--stream]
 $ bifrost run --help
-Usage: bifrost run <claude|codex|gemini|opencode|pi|antigravity> [--model MODEL] [--project-id ID|--project-name NAME] [--worktree NAME] [--skip-verify] [-- agent arguments]
+Usage: bifrost run <claude|codex|gemini|opencode|pi|antigravity|copilot> [--model MODEL] [--project-id ID|--project-name NAME] [--worktree NAME] [--skip-verify] [-- agent arguments]
 $ bifrost status --help
 Usage: bifrost status
 $ bifrost unconfigure --help
-Usage: bifrost unconfigure <claude|codex|gemini|opencode|pi|antigravity|vscode> [--force]
+Usage: bifrost unconfigure <claude|codex|gemini|opencode|pi|antigravity|copilot|vscode> [--force]
 $ bifrost usage --help
 Usage: bifrost usage [summary|budgets|rate-limits|models|apps]
 $ bifrost context --help

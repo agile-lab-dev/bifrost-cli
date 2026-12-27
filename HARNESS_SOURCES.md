@@ -43,6 +43,24 @@ environment, verified against `/genai/v1beta/models/provider/model:streamGenerat
 The same fixture observes background helper requests to native default models;
 Bifrost does not override the CLI's helper-model policy.
 
+## GitHub Copilot CLI
+
+Tested with Copilot CLI 1.0.129 (macOS). Checked December 27, 2026, against a local
+fake gateway, including a tool call. A real gateway, a session with a GitHub login
+and Windows are not verified.
+
+- BYOK: https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/use-byok-models
+- Local help: `copilot help providers-local`, `copilot help providers-env`
+
+`providers.json` (in `COPILOT_HOME`, default `~/.copilot`, or the file named by
+`COPILOT_PROVIDERS_CONFIG`) holds `providers[]` and `models[]`. Bifrost owns the
+provider named `bifrost` (`type: openai`, base URL `/openai/v1`, `apiKey` or
+`apiKeyCommand`, `headers`) and the models with `provider: bifrost` (`id`,
+`maxPromptTokens`, `maxOutputTokens`, `capabilities.supports`). A model is selected
+as `bifrost/<id>`, by `--model` or `model` in `settings.json`. A file named by
+`COPILOT_PROVIDERS_CONFIG` beats `COPILOT_PROVIDER_*` variables. `COPILOT_MODEL`
+beats `model` in `settings.json`, and `--model` beats both.
+
 ## VS Code (Copilot Chat)
 
 Tested with VS Code 1.151.1. Checked December 24, 2026. A chat or agent-mode

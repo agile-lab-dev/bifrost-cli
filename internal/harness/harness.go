@@ -107,6 +107,18 @@ var all = map[string]Harness{
 		WriteNativeConfig: codexWriteNativeConfig,
 		NativeConfigPath:  "~/.codex/config.toml",
 	},
+	"copilot": {
+		ID: "copilot", Label: "GitHub Copilot CLI", Binary: "copilot", InstallPkg: "@github/copilot",
+		VersionArgs: []string{"--version"}, BasePath: "/openai",
+		APIKeyEnv: "COPILOT_PROVIDER_API_KEY", AgentTokenEnv: "COPILOT_PROVIDER_BEARER_TOKEN",
+		RunArgsForMod: func(model string) []string {
+			if strings.TrimSpace(model) == "" {
+				return nil
+			}
+			return []string{"--model", bifrostModelRef(copilotModelID(model))}
+		},
+		PreLaunch: copilotPreLaunch, NativeConfigPath: "~/.copilot/{providers,settings}.json",
+	},
 	"gemini": {
 		ID:         "gemini",
 		Label:      "Gemini CLI",

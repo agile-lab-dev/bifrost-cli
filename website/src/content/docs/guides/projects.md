@@ -18,6 +18,7 @@ bifrost auth print-token --format claude-desktop --project-id PROJECT_ID
 | Antigravity CLI | No | No |
 | Claude Code | Yes | Yes |
 | Codex CLI | Yes | Yes |
+| GitHub Copilot CLI | Yes | Yes |
 | Gemini CLI | Yes | No |
 | Opencode | Yes | Yes |
 | Pi | Yes | Yes |

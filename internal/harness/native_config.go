@@ -236,6 +236,8 @@ func NativeConfigPaths(agent string) ([]string, error) {
 			return nil, err
 		}
 		return []string{filepath.Join(home, ".gemini", "antigravity-cli", "settings.json"), profile}, nil
+	case "copilot":
+		return copilotPaths(home)
 	case "claude":
 		return []string{filepath.Join(home, ".claude", "settings.json")}, nil
 	case "vscode":

@@ -7,12 +7,12 @@ List the gateway's models with `bifrost models list`.
 
 ## Model lists
 
-Pi and OpenCode launches and `configure` list every chat model of the gateway, so
+Pi, OpenCode and Copilot CLI launches and `configure` list every chat model of the gateway, so
 you can switch inside the agent; `--model` sets the default. Token limits come from
 the gateway (OpenCode needs both the context and the output limit). Rerun
 `configure` to refresh the list: it also removes OpenCode's Bifrost models that the
-gateway no longer lists, including ones you added. If the list is unavailable,
-Bifrost warns, sets up the selected model and removes no OpenCode model.
+gateway no longer lists, including ones you added (Copilot CLI too). If the list
+is unavailable, Bifrost warns, sets up the selected model and removes no model.
 
 ## Cost stats
 
@@ -40,6 +40,6 @@ So that each agent reports the gateway's prices (`pricing` in `/v1/models`):
 
   It needs Claude Code 2.1.242 or later. Check the result with `/cost`. An MDM
   policy can override the file. Run the command again when gateway prices change.
-- **Codex, Gemini CLI, Antigravity and VS Code:** no price setting was found.
+- **Codex, Gemini CLI, Antigravity, Copilot CLI and VS Code:** no price setting was found.
 
 Cache writes use the gateway's `input_cache_write` price, or the input price without one.

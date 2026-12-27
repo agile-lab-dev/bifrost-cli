@@ -47,7 +47,7 @@ func writePiConfig(paths []string, baseURL, apiKey, model string, models ModelLo
 	// Replace only our provider, removing stale per-model URLs, headers and keys.
 	// A saved project selector is kept so a plain reconfigure does not drop
 	// project attribution; WriteProjectConfig replaces it when one is given.
-	listed, _ := models.find(model)
+	listed, _ := models.Find(model)
 	entries := make([]any, len(listed))
 	for i, m := range listed {
 		entries[i] = m.piEntry()

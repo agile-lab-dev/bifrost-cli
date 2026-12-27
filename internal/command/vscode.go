@@ -36,7 +36,7 @@ func (r *Runner) configureVSCode(ctx context.Context, env *environment, args []s
 		return err
 	}
 	receiptPath := r.agentReceiptPath(env, vscodeAgent)
-	if err := refuseOtherVSCodeContext(env.State, receiptPath, paths[0]); err != nil {
+	if err := refuseOtherContext(env.State, receiptPath, vscodeAgent, "VS Code", paths[0]); err != nil {
 		return err
 	}
 	receipt, err := loadConfigReceipt(receiptPath)
@@ -75,7 +75,7 @@ func (r *Runner) configureVSCode(ctx context.Context, env *environment, args []s
 		receipt.Files = []configSnapshot{{Path: paths[0], Existed: current != nil, Original: current}}
 	}
 	receipt.Files[0].ConfiguredSHA256 = digest
-	if err := writeVSCodeEntry(file, entry, receipt, receiptPath, first); err != nil {
+	if err := writeEntry(func() error { return file.Write(entry) }, receipt, receiptPath, first); err != nil {
 		return err
 	}
 
@@ -107,16 +107,16 @@ func (r *Runner) parseVSCodeFlags(args []string) (vscodeOptions, error) {
 	return options, nil
 }
 
-// writeVSCodeEntry writes entry and its receipt. The receipt must hold the
+// writeEntry runs write, which stores the Bifrost entry, and saves its receipt. The receipt must hold the
 // original before the file first changes. A rerun keeps that original and
 // records the new entry only once it is written.
-func writeVSCodeEntry(file *harness.VSCodeFile, entry json.RawMessage, receipt *configReceipt, receiptPath string, first bool) error {
+func writeEntry(write func() error, receipt *configReceipt, receiptPath string, first bool) error {
 	if first {
 		if err := saveConfigReceipt(receiptPath, receipt); err != nil {
 			return err
 		}
 	}
-	if err := file.Write(entry); err != nil {
+	if err := write(); err != nil {
 		if first {
 			return errors.Join(err, os.Remove(receiptPath))
 		}
@@ -217,18 +217,18 @@ func printable(value string) string {
 	return value
 }
 
-// refuseOtherVSCodeContext protects the one VS Code file that all contexts share.
-func refuseOtherVSCodeContext(state *config.State, receiptPath, configPath string) error {
-	others, err := otherReceipts(receiptPath, vscodeAgent, configPath)
+// refuseOtherContext protects the files of agentID that all contexts share.
+func refuseOtherContext(state *config.State, receiptPath, agentID, label, configPath string) error {
+	others, err := otherReceipts(receiptPath, agentID, configPath)
 	if err != nil || len(others) == 0 {
 		return err
 	}
 	// An ad hoc --base-url run has no stored context to select or recreate.
 	id := others[0].ContextID
 	if id == "default" && state.ProfileByID(id) == nil {
-		return fmt.Errorf("VS Code is already configured through --base-url; run 'bifrost --base-url <url> unconfigure %s' first", vscodeAgent)
+		return fmt.Errorf("%s is already configured through --base-url; run 'bifrost --base-url <url> unconfigure %s' first", label, agentID)
 	}
-	return fmt.Errorf("context %[1]q already configured VS Code; run 'bifrost --context %[1]s unconfigure %[2]s' first. If that context was deleted, recreate it with 'bifrost context add %[1]s --base-url <url>'", id, vscodeAgent)
+	return fmt.Errorf("context %[1]q already configured %[3]s; run 'bifrost --context %[1]s unconfigure %[2]s' first. If that context was deleted, recreate it with 'bifrost context add %[1]s --base-url <url>'", id, agentID, label)
 }
 
 // verifyVSCodeEntry refuses to overwrite a Bifrost entry changed since configure.
@@ -237,6 +237,11 @@ func verifyVSCodeEntry(receipt *configReceipt, current json.RawMessage) error {
 	if err != nil {
 		return err
 	}
+	return verifyEntryDigest(receipt, digest)
+}
+
+// verifyEntryDigest compares digest with the one recorded at configure.
+func verifyEntryDigest(receipt *configReceipt, digest string) error {
 	if digest != receipt.Files[0].ConfiguredSHA256 {
 		return fmt.Errorf("the Bifrost entry in %s changed after Bifrost configured it; rerun with --force to overwrite", receipt.Files[0].Path)
 	}

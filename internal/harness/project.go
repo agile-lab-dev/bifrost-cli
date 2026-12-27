@@ -30,7 +30,7 @@ func ValidateProject(agent string, project config.Project, persistent bool) erro
 			return fmt.Errorf("project selectors for OpenCode must be literal values; use --project-id")
 		}
 		return nil
-	case "claude", "codex":
+	case "claude", "codex", "copilot":
 		return nil
 	case "gemini":
 		if !persistent {
@@ -105,6 +105,9 @@ func WriteProjectConfig(agent string, paths []string, project config.Project) er
 		return fmt.Errorf("missing native project configuration path for %s", agent)
 	}
 	name, value := project.Header()
+	if agent == "copilot" {
+		return editCopilotProvider(paths[0], func(entry *CopilotEntry) error { return entry.SetProject(project) })
+	}
 	if agent == "codex" {
 		path := paths[len(paths)-1]
 		body, err := os.ReadFile(path)
@@ -142,14 +145,19 @@ func WriteProjectConfig(agent string, paths []string, project config.Project) er
 		existing, _ := target["ANTHROPIC_CUSTOM_HEADERS"].(string)
 		target["ANTHROPIC_CUSTOM_HEADERS"] = project.MergeHeaders(existing, "\n")
 	} else {
-		for key := range target {
-			if config.IsProjectHeader(key) {
-				delete(target, key)
-			}
-		}
-		target[name] = value
+		replaceProjectHeader(target, name, value)
 	}
 	return writeNativeJSON(paths[0], settings)
+}
+
+// replaceProjectHeader drops every project selector in headers and sets name.
+func replaceProjectHeader(headers map[string]any, name, value string) {
+	for key := range headers {
+		if config.IsProjectHeader(key) {
+			delete(headers, key)
+		}
+	}
+	headers[name] = value
 }
 
 // setProjectTOMLHeaders preserves unrelated header entries while replacing project selectors.

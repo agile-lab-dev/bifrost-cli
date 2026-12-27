@@ -37,14 +37,14 @@ func opencodePreLaunch(baseURL, apiKey, model string, models ModelLookup) ([]str
 		return env, combineCleanup(cleanupFns), nil
 	}
 
-	listed, _ := models.find(model)
+	listed, _ := models.Find(model)
 	entries := map[string]any{}
 	if err := setOpencodeModels(entries, listed); err != nil {
 		return nil, nil, err
 	}
 	runtimeCfg, err := sonic.MarshalIndent(map[string]any{
 		"$schema": "https://opencode.ai/config.json",
-		"model":   opencodeModelRef(model),
+		"model":   bifrostModelRef(model),
 		"provider": map[string]any{"bifrost": map[string]any{
 			"npm":     "@ai-sdk/openai-compatible",
 			"name":    "Bifrost",
@@ -136,11 +136,11 @@ func opencodeArgs(major int, model string) []string {
 	if strings.TrimSpace(model) == "" {
 		return nil
 	}
-	return []string{"--model", opencodeModelRef(model)}
+	return []string{"--model", bifrostModelRef(model)}
 }
 
-// opencodeModelRef returns the Opencode model reference.
-func opencodeModelRef(model string) string {
+// bifrostModelRef returns the Opencode model reference.
+func bifrostModelRef(model string) string {
 	return "bifrost/" + strings.TrimSpace(model)
 }
 
@@ -267,8 +267,7 @@ func opencodeWriteNativeConfig(baseURL, apiKey, model string, models ModelLookup
 			return err
 		}
 		for name := range headers {
-			switch strings.ToLower(name) {
-			case "authorization", "x-bf-vk", "x-api-key":
+			if isAuthHeader(name) {
 				delete(headers, name)
 			}
 		}
@@ -279,7 +278,7 @@ func opencodeWriteNativeConfig(baseURL, apiKey, model string, models ModelLookup
 		if err != nil {
 			return err
 		}
-		listed, complete := models.find(model)
+		listed, complete := models.Find(model)
 		if complete {
 			maps.DeleteFunc(entries, func(id string, _ any) bool {
 				return !slices.ContainsFunc(listed, func(m Model) bool { return m.ID == id })
@@ -288,7 +287,16 @@ func opencodeWriteNativeConfig(baseURL, apiKey, model string, models ModelLookup
 		if err := setOpencodeModels(entries, listed); err != nil {
 			return err
 		}
-		settings["model"] = opencodeModelRef(model)
+		settings["model"] = bifrostModelRef(model)
 	}
 	return writeNativeJSON(paths[0], settings)
+}
+
+// isAuthHeader reports whether a header carries a gateway credential.
+func isAuthHeader(name string) bool {
+	switch strings.ToLower(name) {
+	case "authorization", "x-bf-vk", "x-api-key":
+		return true
+	}
+	return false
 }
