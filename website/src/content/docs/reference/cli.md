@@ -3,10 +3,11 @@ title: CLI reference
 description: Commands, global flags and exit codes.
 ---
 
-Run `bifrost <command> --help` for the options of a command, except for
-`completion`, `update` and `version`: with `update` it runs the update. Do not add
-`--help` after a subcommand: several ignore it and act. For example,
-`auth logout` with `--help` logs you out.
+Run `bifrost <command> --help`, or `-h`, for the usage of a command. `version` is the
+exception: it prints the version. Where a command takes an ID or path, put `--help`
+after it. After a subcommand, agent name, ID or path, help can need a configured
+gateway URL. `usage <view>`, `api describe` and `resources describe` report an error
+instead.
 
 ## Commands
 

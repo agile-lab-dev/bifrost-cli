@@ -33,7 +33,9 @@ func (r *Runner) runContext(ctx context.Context, args []string, globals globalOp
 		_, err := fmt.Fprint(r.Out, "Usage: bifrost context <list|show|add|use|delete|models|set-model|unset-model>\n")
 		return err
 	}
-	if len(args) > 1 && (args[1] == "--help" || args[1] == "-h") {
+	// add and delete have a flag set that prints help; the other actions would
+	// take or ignore a --help that follows an argument.
+	if len(args) > 1 && (isHelpFlag(args[1]) || args[0] != "add" && args[0] != "delete" && slices.ContainsFunc(args[2:], isHelpFlag)) {
 		roles := strings.Join(harness.ClaudeRoles(), "|")
 		usage := map[string]string{
 			"models":      "Usage: bifrost context models [name-or-id]\n",
