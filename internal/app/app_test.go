@@ -106,25 +106,6 @@ func TestListModelsUsesEnterpriseAgentSession(t *testing.T) {
 	}
 }
 
-// TestLaunchAgentTokenWithheldFromEditedBaseURL verifies the Enterprise SSO
-// agent token is not carried into a LaunchSpec whose base URL was edited
-// away from the profile's trusted origin in the chooser, since a coding
-// agent launched against an edited URL would send that live bearer token to
-// it for the entire session (CWE-522).
-func TestLaunchAgentTokenWithheldFromEditedBaseURL(t *testing.T) {
-	if got := launchAgentToken("ck-bf-agent-test", "https://gateway.example", "https://typo-gateway.example"); got != "" {
-		t.Fatalf("launchAgentToken() = %q, want empty for an edited base URL", got)
-	}
-}
-
-// TestLaunchAgentTokenKeptForTrustedBaseURL verifies the ordinary case,
-// where the base URL was not edited, still carries the token.
-func TestLaunchAgentTokenKeptForTrustedBaseURL(t *testing.T) {
-	if got := launchAgentToken("ck-bf-agent-test", "https://gateway.example", "https://gateway.example"); got != "ck-bf-agent-test" {
-		t.Fatalf("launchAgentToken() = %q, want the token preserved for the trusted base URL", got)
-	}
-}
-
 // TestListModelsDoesNotSendAgentTokenToUntrustedBaseURL verifies the live
 // Enterprise SSO bearer token is only attached when the requested base URL
 // matches the profile's configured (trusted) base URL, not an edited or

@@ -10,3 +10,4 @@
 | [0006](0006-restore-copilot-cli-configuration-per-entry.md) | Restore Copilot CLI configuration per entry | accepted | 2026-12-27 |
 | [0007](0007-configure-claude-code-with-a-token-helper.md) | Configure Claude Code with a token helper | accepted | 2026-12-27 |
 | [0008](0008-remove-tab-mode.md) | Remove tab mode | accepted | 2026-12-28 |
+| [0009](0009-model-launcher-choices-as-data.md) | Model launcher choices as data | accepted | 2026-12-28 |

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -18,22 +17,21 @@ import (
 
 // chooserState is everything Update can change, plus what it asked for.
 type chooserState struct {
-	phase, logoutReturn chooserPhase
+	phase  chooserPhase
+	exit   Exit
+	prompt promptKind
 
-	quit, done, install, update, login, logout            bool
-	returnToSummary, confirming, loading, manual, warming bool
-	editing                                               bool
+	loading, manual, warming, urlRejected bool
 
-	harness, model, role, summary, logoutChoice, fetchSeq, width, height int
+	harness, modelIdx, role, summary, answer, fetchSeq, width, height int
 
-	base, vk, worktree, filter, focus                string
-	models, filtered, roles                          string
-	message, loadErr, roleErr, pickerRole, mainModel string
+	url, key, agent, model, tree, roles   string // the confirmed choices
+	urlDraft, keyDraft, treeDraft, filter string
+	focus, models, filtered               string
+	message, loadErr, roleErr, pickerRole string
+	returnTo                              chooserPhase
 
-	urlRejected bool
-
-	action   summaryAction
-	original string
+	editing textField
 
 	cmd string // "", "quit", "clear screen" or "other"
 }
@@ -43,26 +41,20 @@ type testChooser struct {
 	chooserModel
 }
 
-func newTestChooser() *testChooser {
-	c := &testChooser{}
-	saved := map[string]string{}
-	c.chooserModel = newChooserModel(ChooserConfig{
-		BaseURL: "https://gw.example", VirtualKey: "vk", Harness: "codex", Model: "gpt", Worktree: "wt",
+func newTestChooser() *testChooser { return newTestChooserWith(func(*ChooserConfig) {}) }
+
+func newTestChooserWith(change func(*ChooserConfig)) *testChooser {
+	cfg := ChooserConfig{
+		Saved: Selection{BaseURL: "https://gw.example", VirtualKey: "vk", Harness: "codex", Model: "gpt", Worktree: "wt"},
 		Harnesses: []HarnessOption{
 			{ID: "claude", Label: "Claude Code", Installed: true, SupportsModelOverride: true, SupportsWorktree: true},
 			{ID: "codex", Label: "Codex CLI", Installed: true, SupportsModelOverride: true},
 			{ID: "gemini", Label: "Gemini CLI"},
 		},
 		FetchModels: func(context.Context, string, string) ([]string, error) { return []string{"p/a"}, nil },
-		SaveClaudeModel: func(role, model string) (map[string]string, error) {
-			saved[role] = model
-			if model == "" {
-				delete(saved, role)
-			}
-			return maps.Clone(saved), nil
-		},
-	})
-	return c
+	}
+	change(&cfg)
+	return &testChooser{newChooserModel(cfg)}
 }
 
 func (c *testChooser) state(cmd tea.Cmd) chooserState {
@@ -78,19 +70,17 @@ func (c *testChooser) state(cmd tea.Cmd) chooserState {
 	}
 	slices.Sort(focused)
 	s := chooserState{
-		phase: m.phase, logoutReturn: m.logoutReturnPhase,
-		quit: m.quit, done: m.done, install: m.installHarness, update: m.updateRequested,
-		login: m.loginRequested, logout: m.logoutRequested, returnToSummary: m.returnToSummary,
-		confirming: m.confirmingLogout, loading: m.loading, manual: m.modelManualSelected, warming: m.warming,
-		editing: m.summaryEditing,
-		harness: m.harnessIdx, model: m.modelIdx, role: m.roleIdx, summary: m.summaryIdx,
-		logoutChoice: m.logoutConfirmIdx, fetchSeq: m.fetchSeq, width: m.width, height: m.height,
-		base: m.baseInput.Value(), vk: m.vkInput.Value(), worktree: m.worktreeInput.Value(), filter: m.filterInput.Value(),
-		focus:  strings.Join(focused, " "),
-		models: strings.Join(m.models, " "), roles: fmt.Sprint(m.cfg.ClaudeModels),
+		phase: m.phase, exit: m.exit, prompt: m.prompt,
+		returnTo: m.returnTo, loading: m.loading, manual: m.modelManualSelected, warming: m.warming,
 		urlRejected: m.urlRejected,
-		message:     m.message, loadErr: m.loadErr, roleErr: m.roleErr, pickerRole: m.pickerRole, mainModel: m.mainModel,
-		action: m.summaryEditAction, original: m.summaryEditOriginal,
+		harness:     m.harnessIdx, modelIdx: m.modelIdx, role: m.roleIdx, summary: m.summaryIdx,
+		answer: m.promptIdx, fetchSeq: m.fetchSeq, width: m.width, height: m.height,
+		url: m.chosen.BaseURL, key: m.chosen.VirtualKey, agent: m.chosen.Harness, model: m.chosen.Model,
+		tree: m.chosen.Worktree, roles: fmt.Sprint(m.chosen.ClaudeModels),
+		urlDraft: m.baseInput.Value(), keyDraft: m.vkInput.Value(), treeDraft: m.worktreeInput.Value(), filter: m.filterInput.Value(),
+		focus: strings.Join(focused, " "), models: strings.Join(m.models, " "),
+		message: m.message, loadErr: m.loadErr, roleErr: m.roleErr, pickerRole: m.pickerRole,
+		editing: m.editing,
 	}
 	if m.filtered != nil {
 		s.filtered = fmt.Sprint(m.filtered)
@@ -122,41 +112,30 @@ func keyMsg(key string) tea.KeyMsg {
 // Starting points, applied to the Ready screen.
 type chooserSetup = func(*testChooser)
 
-func inBaseURL(c *testChooser) { c.phase = phaseBaseURL; c.baseInput.Focus() }
-func inVirtualKey(c *testChooser) {
-	c.phase = phaseVirtualKey
-	c.vkInput.Focus()
+func inPhase(phase chooserPhase) chooserSetup {
+	return func(c *testChooser) { c.chooserModel = c.open(phase) }
 }
-func inHarness(c *testChooser) { c.phase = phaseHarness }
+func inBaseURL(c *testChooser)    { inPhase(phaseBaseURL)(c) }
+func inVirtualKey(c *testChooser) { inPhase(phaseVirtualKey)(c) }
+func inHarness(c *testChooser)    { inPhase(phaseHarness)(c) }
 func inModel(c *testChooser) {
 	c.phase, c.models = phaseModel, []string{"p/a", "p/b", "p/c"}
 	c.filterInput.Focus()
 }
-func inRoles(c *testChooser) { c.phase, c.harnessIdx = phaseClaudeModels, 0 }
-func inWorktree(c *testChooser) {
-	c.phase, c.returnToSummary = phaseWorktree, true
-	c.worktreeInput.Focus()
-}
-func fromSummary(c *testChooser) { c.returnToSummary = true }
-func onClaude(c *testChooser)    { c.harnessIdx = 0 }
+func inRoles(c *testChooser)     { c.phase, c.chosen.Harness = phaseClaudeModels, "claude" }
+func inWorktree(c *testChooser)  { fromSummary(c); inPhase(phaseWorktree)(c) }
+func fromSummary(c *testChooser) { c.returnTo = phaseSummary }
+func onClaude(c *testChooser)    { c.chosen.Harness, c.saved.Harness = "claude", "claude" }
 func withUpdate(c *testChooser)  { c.cfg.UpdateVersion = "v2.0.0" }
 func withSSO(c *testChooser)     { c.cfg.EnterpriseSSOAvailable = true }
 func signedInSSO(c *testChooser) { c.cfg.AgentSignedIn = true }
-func confirmingOn(index int) chooserSetup {
-	return func(c *testChooser) {
-		c.confirmingLogout, c.logoutConfirmIdx, c.logoutReturnPhase = true, index, phaseSummary
-	}
+func edited(c *testChooser)      { c.chosen.Model = "edited" }
+func asking(kind promptKind, index int) chooserSetup {
+	return func(c *testChooser) { c.prompt, c.promptIdx = kind, index }
 }
 
-func editing(action summaryAction, original string) chooserSetup {
-	return func(c *testChooser) {
-		c.summaryEditing, c.summaryEditAction, c.summaryEditOriginal = true, action, original
-		if action == summaryActionVirtualKey {
-			c.vkInput.Focus()
-		} else {
-			c.baseInput.Focus()
-		}
-	}
+func editing(field textField) chooserSetup {
+	return func(c *testChooser) { c.chooserModel = c.editInPlace(field) }
 }
 
 type updateCase struct {
@@ -168,8 +147,8 @@ type updateCase struct {
 
 func unchanged(*chooserState) {}
 
-func quits(set func(*chooserState)) func(*chooserState) {
-	return func(s *chooserState) { s.cmd = "quit"; set(s) }
+func leaves(exit Exit) func(*chooserState) {
+	return func(s *chooserState) { s.cmd, s.exit = "quit", exit }
 }
 
 // runUpdateCases sends one key and compares the whole state with the state
@@ -199,74 +178,85 @@ func setups(s ...chooserSetup) []chooserSetup { return s }
 func keys(k ...string) []string               { return k }
 
 func TestChooserUpdateEverywhere(t *testing.T) {
-	t.Setenv("PATH", t.TempDir()) // never open the caller's browser
 	warming := func(c *testChooser) { c.warming = true }
 	runUpdateCases(t, []updateCase{
 		{"warming ignores keys", setups(warming), keys("ctrl+c", "enter", "esc"), unchanged},
-		{"interrupt", nil, keys("ctrl+c"), quits(func(s *chooserState) { s.quit = true })},
-		{"interrupt while typing", setups(inBaseURL), keys("ctrl+c"), quits(func(s *chooserState) { s.quit = true })},
-		{"interrupt while confirming", setups(confirmingOn(1)), keys("ctrl+c"), quits(func(s *chooserState) { s.quit = true })},
-		{"update", setups(withUpdate), keys("y", "Y"), quits(func(s *chooserState) { s.update = true })},
-		{"update from harness list", setups(withUpdate, inHarness), keys("y"), quits(func(s *chooserState) { s.update = true })},
-		{"update from role list", setups(withUpdate, inRoles), keys("y"), quits(func(s *chooserState) { s.update = true })},
+		{"interrupt", nil, keys("ctrl+c"), leaves(ExitDiscard)},
+		{"interrupt never asks", setups(edited), keys("ctrl+c"), leaves(ExitDiscard)},
+		{"interrupt while typing", setups(inBaseURL), keys("ctrl+c"), leaves(ExitDiscard)},
+		{"interrupt while asked", setups(asking(promptSignOut, 0)), keys("ctrl+c"), leaves(ExitDiscard)},
+		{"update", setups(withUpdate), keys("y", "Y"), leaves(ExitUpdate)},
+		{"update from harness list", setups(withUpdate, inHarness), keys("y"), leaves(ExitUpdate)},
+		{"update from role list", setups(withUpdate, inRoles), keys("y"), leaves(ExitUpdate)},
 		{"no update to install", nil, keys("y", "Y"), unchanged},
-		{"y types in the URL", setups(withUpdate, inBaseURL), keys("y"), func(s *chooserState) { s.base, s.cmd = s.base+"y", "other" }},
-		{"q types in the key", setups(withUpdate, inVirtualKey), keys("q"), func(s *chooserState) { s.vk, s.cmd = "vkq", "other" }},
-		{"q types in the URL", setups(inBaseURL), keys("q"), func(s *chooserState) { s.base, s.cmd = s.base+"q", "other" }},
-		{"q types in the worktree", setups(inWorktree), keys("q"), func(s *chooserState) { s.worktree, s.cmd = "wtq", "other" }},
+		{"y types in the URL", setups(withUpdate, inBaseURL), keys("y"), func(s *chooserState) { s.urlDraft, s.cmd = s.urlDraft+"y", "other" }},
+		{"q types in the key", setups(withUpdate, inVirtualKey), keys("q"), func(s *chooserState) { s.keyDraft, s.cmd = "vkq", "other" }},
+		{"q types in the URL", setups(inBaseURL), keys("q"), func(s *chooserState) { s.urlDraft, s.cmd = s.urlDraft+"q", "other" }},
+		{"q types in the worktree", setups(inWorktree), keys("q"), func(s *chooserState) { s.treeDraft, s.cmd = "wtq", "other" }},
 		{"q searches models", setups(inModel), keys("q"), func(s *chooserState) { s.filter, s.filtered, s.cmd = "q", "[]", "other" }},
-		{"y types in the worktree", setups(withUpdate, inWorktree), keys("y"), func(s *chooserState) { s.worktree, s.cmd = "wty", "other" }},
+		{"y types in the worktree", setups(withUpdate, inWorktree), keys("y"), func(s *chooserState) { s.treeDraft, s.cmd = "wty", "other" }},
 		{"y searches models", setups(withUpdate, inModel), keys("y"), func(s *chooserState) { s.filter, s.filtered, s.cmd = "y", "[]", "other" }},
-		{"q quits", nil, keys("q"), quits(func(s *chooserState) { s.quit = true })},
-		{"q quits the harness list", setups(inHarness), keys("q"), quits(func(s *chooserState) { s.quit = true })},
-		{"q quits the role list", setups(inRoles), keys("q"), quits(func(s *chooserState) { s.quit = true })},
+		{"q and esc only highlight discard", setups(edited), keys("q", "esc"), func(s *chooserState) { s.summary = 10 }},
+		{"x saves and quits", setups(edited), keys("x"), leaves(ExitSave)},
+		{"q goes back from the harness list", setups(edited, inHarness, fromSummary), keys("q"), func(s *chooserState) {
+			s.phase, s.returnTo = phaseSummary, phaseNone
+		}},
+		{"q goes back from the role list", setups(onClaude, inRoles), keys("q"), func(s *chooserState) { s.phase = phaseSummary }},
 	})
 }
 
-func TestChooserUpdateSignOutPrompt(t *testing.T) {
-	toggled := func(index int) func(*chooserState) {
-		return func(s *chooserState) { s.logoutChoice = index }
+func TestChooserUpdatePrompts(t *testing.T) {
+	moved := func(index int) func(*chooserState) {
+		return func(s *chooserState) { s.answer = index }
 	}
-	signsOut := quits(func(s *chooserState) { s.logout, s.confirming = true, false })
-	cancels := func(s *chooserState) { s.confirming = false }
-	toVirtualKey := func(c *testChooser) { c.logoutReturnPhase = phaseVirtualKey }
-	moves := keys("left", "h", "right", "l", "tab")
+	closed := func(s *chooserState) { s.prompt, s.answer = promptNone, 0 }
+	left := func(exit Exit) func(*chooserState) {
+		return func(s *chooserState) { closed(s); leaves(exit)(s) }
+	}
 	runUpdateCases(t, []updateCase{
-		{"move to yes", setups(confirmingOn(1)), moves, toggled(0)},
-		{"move to no", setups(confirmingOn(0)), moves, toggled(1)},
-		{"yes key", setups(confirmingOn(1)), keys("y", "Y"), signsOut},
-		{"enter on yes", setups(confirmingOn(0)), keys("enter"), signsOut},
-		{"enter on no", setups(confirmingOn(1)), keys("enter"), cancels},
-		{"cancel", setups(confirmingOn(0)), keys("n", "N", "q", "esc"), cancels},
-		{"cancel to the key entry", setups(confirmingOn(1), toVirtualKey), keys("esc"), func(s *chooserState) {
-			s.confirming, s.phase, s.focus = false, phaseVirtualKey, "vk"
-		}},
-		{"other keys wait", setups(confirmingOn(1)), keys("x", "up", "u"), unchanged},
+		{"sign out: move to yes", setups(asking(promptSignOut, 1)), keys("left", "h", "right", "l", "tab"), moved(0)},
+		{"sign out: move to no", setups(asking(promptSignOut, 0)), keys("left", "h", "right", "l", "tab"), moved(1)},
+		{"sign out: yes key", setups(asking(promptSignOut, 1), withUpdate), keys("y", "Y"), left(ExitLogout)},
+		{"sign out: enter on yes", setups(asking(promptSignOut, 0)), keys("enter"), left(ExitLogout)},
+		{"sign out: enter on no", setups(asking(promptSignOut, 1)), keys("enter"), closed},
+		{"sign out: cancel", setups(asking(promptSignOut, 0)), keys("n", "N", "q", "esc"), closed},
+		{"sign out: cancel to the key entry", setups(inVirtualKey, asking(promptSignOut, 1)), keys("esc"), closed},
+		{"sign out: other keys wait", setups(asking(promptSignOut, 1)), keys("x", "up", "u"), unchanged},
 	})
 }
 
 func TestChooserUpdateTextPhases(t *testing.T) {
-	t.Setenv("PATH", t.TempDir())
 	blank := func(c *testChooser) { c.baseInput.SetValue("  ") }
-	toSummary := func(s *chooserState) { s.phase, s.returnToSummary, s.focus = phaseSummary, false, "" }
+	noURL := func(c *testChooser) { c.chosen.BaseURL = "" }
+	drafted := func(c *testChooser) {
+		c.baseInput.SetValue(" https://new ")
+		c.vkInput.SetValue(" new ")
+		c.worktreeInput.SetValue(" new ")
+	}
+	toSummary := func(s *chooserState) { s.phase, s.returnTo, s.focus = phaseSummary, phaseNone, "" }
 	runUpdateCases(t, []updateCase{
 		{"URL required", setups(inBaseURL, blank), keys("enter"), func(s *chooserState) { s.urlRejected = true }},
-		{"URL accepted", setups(inBaseURL), keys("enter"), func(s *chooserState) { s.phase, s.focus = phaseVirtualKey, "vk" }},
-		{"URL edited from summary", setups(inBaseURL, fromSummary), keys("enter", "esc"), toSummary},
-		{"escape stays on first screen", setups(inBaseURL), keys("esc"), unchanged},
-		{"URL typed", setups(inBaseURL), keys("x"), func(s *chooserState) { s.base, s.cmd = s.base+"x", "other" }},
-		{"key accepted", setups(inVirtualKey), keys("enter"), func(s *chooserState) { s.phase, s.focus = phaseHarness, "" }},
-		{"key back to URL", setups(inVirtualKey), keys("esc"), func(s *chooserState) { s.phase, s.focus = phaseBaseURL, "base" }},
-		{"key from summary", setups(inVirtualKey, fromSummary), keys("enter", "esc"), toSummary},
-		{"key erased", setups(inVirtualKey), keys("backspace"), func(s *chooserState) { s.vk, s.cmd = "v", "other" }},
-		{"f2 signs in", setups(inVirtualKey, withSSO), keys("f2"), quits(func(s *chooserState) { s.login = true })},
-		{"f2 asks to sign out", setups(inVirtualKey, signedInSSO), keys("f2"), func(s *chooserState) {
-			s.phase, s.logoutReturn, s.confirming, s.logoutChoice, s.focus = phaseSummary, phaseVirtualKey, true, 1, ""
+		{"URL accepted", setups(inBaseURL, drafted), keys("enter"), func(s *chooserState) {
+			s.url, s.phase, s.focus, s.keyDraft = "https://new", phaseVirtualKey, "vk", "vk"
 		}},
-		{"f2 without SSO", setups(inVirtualKey), keys("f2"), unchanged},
-		{"f1 without a URL", setups(inVirtualKey, blank), keys("f1"), unchanged},
-		{"worktree accepted", setups(inWorktree), keys("enter", "esc"), toSummary},
-		{"worktree typed", setups(inWorktree), keys("x"), func(s *chooserState) { s.worktree, s.cmd = "wtx", "other" }},
+		{"escape stays on first screen", setups(inBaseURL), keys("esc"), unchanged},
+		{"URL typed", setups(inBaseURL), keys("x"), func(s *chooserState) { s.urlDraft, s.cmd = s.urlDraft+"x", "other" }},
+		{"key accepted", setups(inVirtualKey, drafted), keys("enter"), func(s *chooserState) {
+			s.key, s.phase, s.focus, s.harness = "new", phaseHarness, "", 1
+		}},
+		{"key back to URL", setups(inVirtualKey, drafted), keys("esc"), func(s *chooserState) {
+			s.phase, s.focus, s.urlDraft = phaseBaseURL, "base", "https://gw.example"
+		}},
+		{"key erased", setups(inVirtualKey), keys("backspace"), func(s *chooserState) { s.keyDraft, s.cmd = "v", "other" }},
+		{"f2 signs in", setups(inVirtualKey, withSSO), keys("f2"), leaves(ExitLogin)},
+		{"f2 asks to sign out", setups(inVirtualKey, signedInSSO), keys("f2"), func(s *chooserState) {
+			s.prompt, s.answer = promptSignOut, 1
+		}},
+		{"f1 without a URL", setups(inVirtualKey, noURL), keys("f1"), unchanged},
+		{"f1 opens the dashboard", setups(inVirtualKey), keys("f1"), func(s *chooserState) { s.cmd = "other" }},
+		{"worktree accepted", setups(inWorktree, drafted), keys("enter"), func(s *chooserState) { toSummary(s); s.tree = "new" }},
+		{"worktree cancelled", setups(inWorktree, drafted), keys("esc"), toSummary},
+		{"worktree typed", setups(inWorktree), keys("x"), func(s *chooserState) { s.treeDraft, s.cmd = "wtx", "other" }},
 	})
 }
 
@@ -277,28 +267,30 @@ func TestChooserUpdateHarnessList(t *testing.T) {
 		c.loadErr, c.models, c.filtered = "old", []string{"old"}, []int{0}
 		c.filterInput.SetValue("old")
 	}
+	installs := func(s *chooserState) { leaves(ExitInstall)(s); s.agent = "gemini" }
+	back := func(s *chooserState) { s.phase, s.returnTo = phaseSummary, phaseNone }
 	runUpdateCases(t, []updateCase{
 		{"up", setups(inHarness), keys("up", "k"), moved(0)},
 		{"up at the top", setups(inHarness, at(0)), keys("up", "k"), unchanged},
 		{"down", setups(inHarness), keys("down", "j"), moved(2)},
 		{"down at the bottom", setups(inHarness, at(2)), keys("down", "j"), unchanged},
-		{"install", setups(inHarness, at(2)), keys("enter"), quits(func(s *chooserState) { s.install = true })},
-		{"install from summary", setups(inHarness, fromSummary, at(2)), keys("enter"), quits(func(s *chooserState) { s.install = true })},
-		{"changed from summary", setups(inHarness, fromSummary), keys("enter", "esc"), func(s *chooserState) {
-			s.phase, s.returnToSummary = phaseSummary, false
-		}},
+		{"install", setups(inHarness, at(2)), keys("enter"), installs},
+		{"install from summary", setups(inHarness, fromSummary, at(2)), keys("enter"), installs},
+		{"changed from summary", setups(inHarness, fromSummary, at(0)), keys("enter"), func(s *chooserState) { back(s); s.agent = "claude" }},
+		{"cancelled from summary", setups(inHarness, fromSummary, at(0)), keys("esc"), back},
 		{"pick fetches models", setups(inHarness, stale), keys("enter"), func(s *chooserState) {
 			s.phase, s.loading, s.loadErr, s.models, s.filtered, s.filter = phaseModel, true, "", "", "", ""
 			s.fetchSeq, s.cmd = 1, "other"
 		}},
-		{"back to the key", setups(inHarness), keys("esc"), func(s *chooserState) { s.phase, s.focus = phaseVirtualKey, "vk" }},
+		{"back to the key", setups(inHarness, at(0)), keys("esc"), func(s *chooserState) {
+			s.phase, s.focus, s.keyDraft = phaseVirtualKey, "vk", "vk"
+		}},
 		{"unbound", setups(inHarness), keys("x", "h", "u"), unchanged},
 	})
 }
 
 func TestChooserUpdateModelPicker(t *testing.T) {
 	loading := func(c *testChooser) { c.loading = true }
-	main := func(c *testChooser) { c.mainModel = "main" }
 	at := func(index int) chooserSetup { return func(c *testChooser) { c.modelIdx = index } }
 	typed := func(text string, filtered ...int) chooserSetup {
 		return func(c *testChooser) {
@@ -308,30 +300,34 @@ func TestChooserUpdateModelPicker(t *testing.T) {
 	}
 	manual := func(c *testChooser) { c.modelManualSelected = true }
 	empty := func(c *testChooser) { c.models = nil }
-	role := func(c *testChooser) { c.pickerRole, c.mainModel = "opus", "main" }
+	role := func(c *testChooser) { c.pickerRole, c.returnTo = "opus", phaseClaudeModels }
 	moved := func(index int, byHand bool) func(*chooserState) {
-		return func(s *chooserState) { s.model, s.manual = index, byHand }
+		return func(s *chooserState) { s.modelIdx, s.manual = index, byHand }
 	}
-	picked := func(model string) func(*chooserState) {
+	closed := func(phase chooserPhase) func(*chooserState) {
 		return func(s *chooserState) {
-			s.phase, s.models, s.model, s.manual = phaseSummary, model, 0, false
-			s.filtered, s.filter, s.focus, s.returnToSummary = "", "", "", false
+			s.phase, s.models, s.modelIdx, s.manual, s.loading = phase, "", 0, false, false
+			s.filtered, s.filter, s.focus, s.returnTo, s.pickerRole = "", "", "", phaseNone, ""
 		}
 	}
+	picked := func(model string) func(*chooserState) {
+		return func(s *chooserState) { closed(phaseSummary)(s); s.model = model }
+	}
+	toHarnesses := func(s *chooserState) { closed(phaseHarness)(s); s.harness = 1 }
 	cleared := func(s *chooserState) {
-		s.filter, s.filtered, s.model, s.manual, s.message, s.loadErr = "", "", 0, false, "", ""
+		s.filter, s.filtered, s.modelIdx, s.manual, s.message, s.loadErr = "", "", 0, false, "", ""
 	}
 	noMatch := []int{}
 	runUpdateCases(t, []updateCase{
 		{"keys wait while loading", setups(inModel, loading), keys("enter", "up", "x"), unchanged},
-		{"leave while loading", setups(inModel, loading), keys("esc"), func(s *chooserState) { s.phase = phaseHarness }},
-		{"close while loading", setups(inModel, loading, fromSummary, main), keys("esc"), picked("main")},
+		{"leave while loading", setups(inModel, loading), keys("esc"), toHarnesses},
+		{"close while loading", setups(inModel, loading, fromSummary), keys("esc"), closed(phaseSummary)},
 		{"clear a search", setups(inModel, typed("p/b", 1), at(0)), keys("esc"), cleared},
 		{"clear a selection by hand", setups(inModel, manual, at(2)), keys("esc"), cleared},
 		{"clear a message", setups(inModel, func(c *testChooser) { c.message, c.loadErr = "m", "e" }), keys("esc"), cleared},
-		{"back to harnesses", setups(inModel), keys("esc"), func(s *chooserState) { s.phase, s.focus = phaseHarness, "" }},
-		{"back to summary", setups(inModel, fromSummary, main), keys("esc"), picked("main")},
-		{"back with no model", setups(inModel, fromSummary), keys("esc"), picked("")},
+		{"back to harnesses", setups(inModel, at(1)), keys("esc"), toHarnesses},
+		{"back to summary", setups(inModel, fromSummary, at(1)), keys("esc"), closed(phaseSummary)},
+		{"back to roles", setups(inModel, role, at(1)), keys("esc"), closed(phaseClaudeModels)},
 		{"up", setups(inModel, at(2)), keys("up"), moved(1, false)},
 		{"up wraps", setups(inModel), keys("up"), moved(2, false)},
 		{"up to the typed name", setups(inModel, typed("p")), keys("up"), moved(0, true)},
@@ -348,12 +344,12 @@ func TestChooserUpdateModelPicker(t *testing.T) {
 		{"choose the typed name", setups(inModel, typed(" mine "), manual), keys("enter"), picked("mine")},
 		{"typed name without matches", setups(inModel, typed("mine", noMatch...)), keys("enter"), picked("mine")},
 		{"nothing to choose", setups(inModel, empty), keys("enter"), func(s *chooserState) { s.message = "select a model" }},
-		{"choose a role model", setups(inModel, fromSummary, role, at(1)), keys("enter"), func(s *chooserState) {
-			picked("main")(s)
-			s.phase, s.pickerRole, s.roles = phaseClaudeModels, "", "map[opus:p/b]"
+		{"choose a role model", setups(inModel, role, at(1)), keys("enter"), func(s *chooserState) {
+			closed(phaseClaudeModels)(s)
+			s.roles = "map[opus:p/b]"
 		}},
 		{"search", setups(inModel, at(2), manual, func(c *testChooser) { c.message = "m" }), keys("b"), func(s *chooserState) {
-			s.filter, s.filtered, s.model, s.manual, s.message, s.cmd = "b", "[1]", 0, false, "", "other"
+			s.filter, s.filtered, s.modelIdx, s.manual, s.message, s.cmd = "b", "[1]", 0, false, "", "other"
 		}},
 	})
 }
@@ -362,7 +358,7 @@ func TestChooserUpdateRoleList(t *testing.T) {
 	at := func(index int) chooserSetup { return func(c *testChooser) { c.roleIdx = index } }
 	moved := func(index int) func(*chooserState) { return func(s *chooserState) { s.role = index } }
 	failed := func(c *testChooser) { c.roleErr = "old" }
-	set := func(c *testChooser) { c.setClaudeModel("sonnet", "p/s") }
+	set := func(c *testChooser) { c.chosen = c.chosen.withClaudeModel("sonnet", "p/s") }
 	last := len(harness.ClaudeRoles()) - 1
 	runUpdateCases(t, []updateCase{
 		{"up", setups(inRoles, at(2)), keys("up", "k"), moved(1)},
@@ -370,8 +366,8 @@ func TestChooserUpdateRoleList(t *testing.T) {
 		{"down", setups(inRoles), keys("down", "j"), moved(1)},
 		{"down wraps", setups(inRoles, at(last)), keys("down", "j"), moved(0)},
 		{"open picker", setups(inRoles, at(1), failed), keys("enter"), func(s *chooserState) {
-			s.phase, s.roleErr, s.pickerRole, s.mainModel = phaseModel, "", "sonnet", "gpt"
-			s.returnToSummary, s.loading, s.models, s.fetchSeq, s.cmd = true, true, "", 1, "other"
+			s.phase, s.roleErr, s.pickerRole, s.returnTo = phaseModel, "", "sonnet", phaseClaudeModels
+			s.loading, s.fetchSeq, s.cmd = true, 1, "other"
 		}},
 		{"clear a role", setups(inRoles, at(1), set), keys("x", "backspace", "delete"), func(s *chooserState) { s.roles = "map[]" }},
 		{"back", setups(inRoles, failed), keys("esc"), func(s *chooserState) { s.phase, s.roleErr = phaseSummary, "" }},
@@ -380,71 +376,49 @@ func TestChooserUpdateRoleList(t *testing.T) {
 }
 
 func TestChooserUpdateSummaryEditing(t *testing.T) {
-	stop := func(s *chooserState) { s.editing, s.action, s.original, s.focus = false, 0, "", "" }
-	blank := func(c *testChooser) { c.baseInput.SetValue("") }
-	url, key := editing(summaryActionBaseURL, "https://before"), editing(summaryActionVirtualKey, "before")
-	ended := func(k string) chooserSetup {
-		return func(c *testChooser) {
-			m, _ := c.Update(keyMsg(k))
-			c.chooserModel = m.(chooserModel)
-		}
-	}
+	stop := func(s *chooserState) { s.editing, s.focus = fieldNone, "" }
+	blank := func(c *testChooser) { c.baseInput.SetValue(""); c.vkInput.SetValue("") }
+	drafted := func(c *testChooser) { c.baseInput.SetValue(" https://new "); c.vkInput.SetValue(" new ") }
+	url, key := editing(fieldBaseURL), editing(fieldVirtualKey)
 	runUpdateCases(t, []updateCase{
-		{"keep URL", setups(url), keys("enter"), stop},
-		{"keep key", setups(key), keys("enter"), stop},
-		{"keep an empty key", setups(key, blank), keys("enter"), stop},
+		{"keep URL", setups(url, drafted), keys("enter"), func(s *chooserState) { stop(s); s.url = "https://new" }},
+		{"keep key", setups(key, drafted), keys("enter"), func(s *chooserState) { stop(s); s.key = "new" }},
+		{"keep an empty key", setups(key, blank), keys("enter"), func(s *chooserState) { stop(s); s.key = "" }},
 		{"URL required", setups(url, blank), keys("enter"), func(s *chooserState) { s.urlRejected = true }},
-		{"restore URL", setups(url), keys("esc"), func(s *chooserState) { stop(s); s.base = "https://before" }},
-		{"restore key", setups(key), keys("esc"), func(s *chooserState) { stop(s); s.vk = "before" }},
-		{"type URL", setups(url), keys("x"), func(s *chooserState) { s.base, s.cmd = s.base+"x", "other" }},
-		{"type key", setups(key), keys("u"), func(s *chooserState) { s.vk, s.cmd = "vku", "other" }},
-		{"q types in the URL", setups(url), keys("q"), func(s *chooserState) { s.base, s.cmd = s.base+"q", "other" }},
-		{"q types in the key", setups(key), keys("q"), func(s *chooserState) { s.vk, s.cmd = "vkq", "other" }},
-		{"y types in the URL", setups(url, withUpdate), keys("y"), func(s *chooserState) { s.base, s.cmd = s.base+"y", "other" }},
-		{"Y types in the key", setups(key, withUpdate), keys("Y"), func(s *chooserState) { s.vk, s.cmd = "vkY", "other" }},
-		{"q quits after saving", setups(url, ended("enter")), keys("q"), quits(func(s *chooserState) { s.quit = true })},
-		{"y updates after cancelling", setups(key, withUpdate, ended("esc")), keys("y"), quits(func(s *chooserState) { s.update = true })},
-		{"interrupt while editing", setups(url), keys("ctrl+c"), quits(func(s *chooserState) { s.quit = true })},
+		{"drop URL", setups(url, drafted), keys("esc"), stop},
+		{"drop key", setups(key, drafted), keys("esc"), stop},
+		{"type URL", setups(url), keys("x"), func(s *chooserState) { s.urlDraft, s.cmd = s.urlDraft+"x", "other" }},
+		{"type key", setups(key), keys("u"), func(s *chooserState) { s.keyDraft, s.cmd = "vku", "other" }},
+		{"q types in the key", setups(key), keys("q"), func(s *chooserState) { s.keyDraft, s.cmd = "vkq", "other" }},
+		{"y types in the key", setups(key, withUpdate), keys("y"), func(s *chooserState) { s.keyDraft, s.cmd = "vky", "other" }},
+		{"q types in the URL", setups(url), keys("q"), func(s *chooserState) { s.urlDraft, s.cmd = s.urlDraft+"q", "other" }},
+		{"interrupt while editing", setups(url), keys("ctrl+c"), leaves(ExitDiscard)},
 	})
 }
 
 func TestChooserUpdateSummaryShortcuts(t *testing.T) {
-	t.Setenv("PATH", t.TempDir())
 	at := func(index int) chooserSetup { return func(c *testChooser) { c.summaryIdx = index } }
 	moved := func(index int) func(*chooserState) { return func(s *chooserState) { s.summary = index } }
-	plain := func(c *testChooser) { c.cfg.Harnesses[1].SupportsModelOverride = false }
-	blank := func(c *testChooser) { c.baseInput.SetValue("") }
-	// Rows for codex: URL, harness, model, key, start, dashboard, docs, issues, repo, quit.
+	// Rows for codex: URL, harness, model, key, start, dashboard, docs, issues, repo, save, discard.
 	runUpdateCases(t, []updateCase{
 		{"up", setups(at(3)), keys("up", "k"), moved(2)},
-		{"up wraps", nil, keys("up", "k"), moved(9)},
+		{"up wraps", nil, keys("up", "k"), moved(10)},
 		{"down", nil, keys("down", "j"), moved(1)},
-		{"down wraps", setups(at(9)), keys("down", "j"), moved(0)},
-		{"enter runs the row", setups(at(1)), keys("enter"), func(s *chooserState) { s.phase, s.returnToSummary = phaseHarness, true }},
+		{"down wraps", setups(at(10)), keys("down", "j"), moved(0)},
+		{"enter runs the row", setups(at(1)), keys("enter"), func(s *chooserState) {
+			s.phase, s.returnTo, s.harness = phaseHarness, phaseSummary, 1
+		}},
 		{"edit URL", setups(at(3)), keys("u"), func(s *chooserState) {
-			s.summary, s.editing, s.action, s.original, s.focus = 0, true, summaryActionBaseURL, "https://gw.example", "base"
+			s.summary, s.editing, s.urlDraft, s.focus = 0, fieldBaseURL, "https://gw.example", "base"
 		}},
 		{"edit key", nil, keys("v"), func(s *chooserState) {
-			s.summary, s.editing, s.action, s.original, s.focus = 3, true, summaryActionVirtualKey, "vk", "vk"
+			s.summary, s.editing, s.keyDraft, s.focus = 3, fieldVirtualKey, "vk", "vk"
 		}},
-		{"sign in", setups(withSSO), keys("a"), quits(func(s *chooserState) { s.login = true })},
+		{"sign in", setups(withSSO), keys("a"), leaves(ExitLogin)},
 		{"no SSO", nil, keys("a"), unchanged},
-		{"worktree", setups(onClaude), keys("w"), func(s *chooserState) {
-			s.phase, s.returnToSummary, s.focus = phaseWorktree, true, "worktree"
-		}},
-		{"no worktree support", nil, keys("w"), unchanged},
-		{"harness", nil, keys("h"), func(s *chooserState) { s.phase, s.returnToSummary = phaseHarness, true }},
-		{"model", nil, keys("m"), func(s *chooserState) {
-			s.phase, s.mainModel, s.returnToSummary, s.loading = phaseModel, "gpt", true, true
-			s.models, s.fetchSeq, s.cmd = "", 1, "other"
-		}},
-		{"own model selection", setups(plain), keys("m"), func(s *chooserState) {
-			s.message = "Codex CLI manages its own model selection"
-		}},
 		{"role models", setups(onClaude), keys("c"), func(s *chooserState) { s.phase, s.summary = phaseClaudeModels, 3 }},
 		{"no role models", nil, keys("c"), unchanged},
-		{"no dashboard without URL", setups(blank), keys("d"), unchanged},
-		{"quit", nil, keys("esc"), quits(func(s *chooserState) { s.quit = true })},
+		{"open a page", nil, keys("d", "r", "i", "s"), func(s *chooserState) { s.cmd = "other" }},
 		{"unbound", nil, keys("z", "tab", "left"), unchanged},
 	})
 }
@@ -459,7 +433,7 @@ func TestChooserUpdateMessages(t *testing.T) {
 	arrived := func(models, loadErr string) func(*chooserState) {
 		return func(s *chooserState) {
 			s.loading, s.models, s.loadErr = false, models, loadErr
-			s.model, s.manual, s.filtered, s.filter, s.focus = 0, false, "", "", "filter"
+			s.modelIdx, s.manual, s.filtered, s.filter, s.focus = 0, false, "", "", "filter"
 		}
 	}
 	const none = "no models found — type a model name manually"
@@ -473,6 +447,7 @@ func TestChooserUpdateMessages(t *testing.T) {
 		{"fetch error", setups(loading), modelsMsg{seq: 2, models: []string{"x"}, err: errors.New("down")}, arrived("", "down")},
 		{"no models", setups(loading), modelsMsg{seq: 2}, arrived("", none)},
 		{"late answer", setups(loading), modelsMsg{seq: 1, models: []string{"x"}}, unchanged},
+		{"page opened", nil, openedMsg{"opened docs"}, func(s *chooserState) { s.message = "opened docs" }},
 		{"picker closed", setups(loading, inHarness), modelsMsg{seq: 2, models: []string{"x"}}, unchanged},
 		{"warm up done", setups(func(c *testChooser) { c.warming = true }), warmupDoneMsg{}, func(s *chooserState) { s.warming = false }},
 		{"resize", nil, tea.WindowSizeMsg{Width: 90, Height: 30}, func(s *chooserState) {
@@ -501,14 +476,14 @@ func TestChooserUpdateMessages(t *testing.T) {
 
 // The picker fetches with the URL and key as they are now, not as configured.
 func TestChooserPickerFetchUsesCurrentCredentials(t *testing.T) {
-	c := newTestChooser()
 	var asked []string
-	c.cfg.FetchModels = func(_ context.Context, baseURL, virtualKey string) ([]string, error) {
-		asked = append(asked, baseURL, virtualKey)
-		return []string{"p/a"}, nil
-	}
-	c.baseInput.SetValue(" https://edited.example ")
-	c.vkInput.SetValue(" edited ")
+	c := newTestChooserWith(func(cfg *ChooserConfig) {
+		cfg.FetchModels = func(_ context.Context, baseURL, virtualKey string) ([]string, error) {
+			asked = append(asked, baseURL, virtualKey)
+			return []string{"p/a"}, nil
+		}
+	})
+	c.chosen.BaseURL, c.chosen.VirtualKey = "https://edited.example", "edited"
 	_, cmd := c.Update(keyMsg("m"))
 	msg, ok := cmd().(modelsMsg)
 	if !ok || msg.seq != 1 || !slices.Equal(msg.models, []string{"p/a"}) || msg.err != nil {
@@ -520,50 +495,43 @@ func TestChooserPickerFetchUsesCurrentCredentials(t *testing.T) {
 }
 
 func TestChooserPerformSummaryAction(t *testing.T) {
-	t.Setenv("PATH", t.TempDir())
-	blank := func(c *testChooser) { c.baseInput.SetValue("") }
+	noURL := func(c *testChooser) { c.chosen.BaseURL = "" }
 	plain := func(c *testChooser) { c.cfg.Harnesses[1].SupportsModelOverride = false }
-	opusplan := func(c *testChooser) { c.harnessIdx, c.models = 0, []string{"opusplan"} }
-	starts := quits(func(s *chooserState) { s.done = true })
+	opusplan := func(c *testChooser) { c.chosen.Model = "opusplan" }
+	opens := func(s *chooserState) { s.cmd = "other" }
 	for _, test := range []struct {
 		name   string
 		setup  []chooserSetup
 		action summaryAction
 		want   func(*chooserState)
 	}{
-		{"start", nil, summaryActionLaunch, starts},
-		{"start claude", setups(onClaude), summaryActionLaunch, starts},
-		{"opusplan needs roles", setups(opusplan), summaryActionLaunch, func(s *chooserState) {
+		{"start", nil, summaryActionLaunch, leaves(ExitLaunch)},
+		{"start with edits", setups(edited), summaryActionLaunch, leaves(ExitLaunch)},
+		{"start claude", setups(onClaude), summaryActionLaunch, leaves(ExitLaunch)},
+		{"opusplan needs roles", setups(onClaude, opusplan), summaryActionLaunch, func(s *chooserState) {
 			s.phase = phaseClaudeModels
 			s.roleErr = `model "opusplan" requires real opus and sonnet models; run 'bifrost context set-model opus <model>'`
 		}},
-		{"opusplan elsewhere", setups(func(c *testChooser) { c.models = []string{"opusplan"} }), summaryActionLaunch, starts},
-		{"URL", nil, summaryActionBaseURL, func(s *chooserState) {
-			s.editing, s.action, s.original, s.focus = true, summaryActionBaseURL, "https://gw.example", "base"
-		}},
-		{"key", nil, summaryActionVirtualKey, func(s *chooserState) {
-			s.editing, s.action, s.original, s.focus = true, summaryActionVirtualKey, "vk", "vk"
-		}},
-		{"sign in", setups(withSSO), summaryActionEnterpriseSSO, quits(func(s *chooserState) { s.login = true })},
+		{"opusplan elsewhere", setups(opusplan), summaryActionLaunch, leaves(ExitLaunch)},
 		{"sign out", setups(signedInSSO), summaryActionEnterpriseSSO, func(s *chooserState) {
-			s.confirming, s.logoutChoice, s.logoutReturn = true, 1, phaseSummary
+			s.prompt, s.answer = promptSignOut, 1
 		}},
 		{"no SSO", nil, summaryActionEnterpriseSSO, unchanged},
 		{"worktree", setups(onClaude), summaryActionWorktree, func(s *chooserState) {
-			s.phase, s.returnToSummary, s.focus = phaseWorktree, true, "worktree"
+			s.phase, s.returnTo, s.focus, s.treeDraft = phaseWorktree, phaseSummary, "worktree", "wt"
 		}},
 		{"no worktree support", nil, summaryActionWorktree, unchanged},
-		{"harness", nil, summaryActionHarness, func(s *chooserState) { s.phase, s.returnToSummary = phaseHarness, true }},
 		{"model", nil, summaryActionModel, func(s *chooserState) {
-			s.phase, s.mainModel, s.returnToSummary, s.loading = phaseModel, "gpt", true, true
-			s.models, s.fetchSeq, s.cmd = "", 1, "other"
+			s.phase, s.returnTo, s.loading, s.fetchSeq, s.cmd = phaseModel, phaseSummary, true, 1, "other"
 		}},
 		{"own model selection", setups(plain), summaryActionModel, func(s *chooserState) {
 			s.message = "Codex CLI manages its own model selection"
 		}},
-		{"role models", setups(onClaude), summaryActionClaudeModels, func(s *chooserState) { s.phase = phaseClaudeModels }},
-		{"no dashboard without URL", setups(blank), summaryActionDashboard, unchanged},
-		{"quit", nil, summaryActionQuit, quits(func(s *chooserState) { s.quit = true })},
+		{"dashboard", nil, summaryActionDashboard, opens},
+		{"no dashboard without URL", setups(noURL), summaryActionDashboard, unchanged},
+		{"docs", nil, summaryActionDocs, opens},
+		{"quit and save", setups(edited), summaryActionQuitSave, leaves(ExitSave)},
+		{"quit and discard", setups(edited), summaryActionQuitDiscard, leaves(ExitDiscard)},
 		{"unknown", nil, summaryAction(99), unchanged},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -573,8 +541,8 @@ func TestChooserPerformSummaryAction(t *testing.T) {
 			}
 			want := c.state(nil)
 			test.want(&want)
-			next, cmd := c.performSummaryAction(test.action)
-			c.chooserModel = next.(chooserModel)
+			var cmd tea.Cmd
+			c.chooserModel, cmd = c.performSummaryAction(test.action)
 			if got := c.state(cmd); got != want {
 				t.Errorf("got  %+v\nwant %+v", got, want)
 			}
@@ -618,7 +586,7 @@ func TestChooserNoticeEndsWithItsScreen(t *testing.T) {
 	}
 
 	inBaseURL(c)
-	url := c.baseInput.Value()
+	const url = "https://gw.example"
 	c.baseInput.SetValue("")
 	c.chooserModel = press(c.chooserModel, "enter")
 	c.baseInput.SetValue(url)
@@ -627,9 +595,8 @@ func TestChooserNoticeEndsWithItsScreen(t *testing.T) {
 		t.Errorf("message after a valid URL = %q", c.message)
 	}
 
-	inBaseURL(c)
 	c.phase = phaseSummary
-	editing(summaryActionBaseURL, url)(c)
+	editing(fieldBaseURL)(c)
 	c.baseInput.SetValue("")
 	c.chooserModel = press(c.chooserModel, "enter")
 	c.baseInput.SetValue(url)
@@ -639,7 +606,7 @@ func TestChooserNoticeEndsWithItsScreen(t *testing.T) {
 	}
 
 	c.phase = phaseSummary
-	editing(summaryActionBaseURL, url)(c)
+	editing(fieldBaseURL)(c)
 	c.baseInput.SetValue("")
 	c.chooserModel = press(c.chooserModel, "enter")
 	c.chooserModel = press(c.chooserModel, "esc")
@@ -709,14 +676,14 @@ func TestChooserLongNoticeKeepsAlignment(t *testing.T) {
 // Editing a value on the Ready screen keeps a message about something else.
 func TestChooserEditKeepsOtherMessage(t *testing.T) {
 	const text = "exit status 3"
-	for _, action := range []summaryAction{summaryActionVirtualKey, summaryActionBaseURL} {
+	for _, field := range []textField{fieldVirtualKey, fieldBaseURL} {
 		for _, leave := range []string{"esc", "enter"} {
 			c := newTestChooser()
 			c.message = text
-			c.startSummaryEdit(action)
+			editing(field)(c)
 			c.chooserModel = press(c.chooserModel, leave)
 			if c.message != text {
-				t.Errorf("action %v, %s: message = %q", action, leave, c.message)
+				t.Errorf("field %v, %s: message = %q", field, leave, c.message)
 			}
 		}
 	}
@@ -727,7 +694,7 @@ func TestChooserTypingDropsURLRequired(t *testing.T) {
 	const required, other = "base URL is required", "exit status 3"
 	for name, set := range map[string]chooserSetup{
 		"step":         inBaseURL,
-		"ready screen": func(c *testChooser) { c.startSummaryEdit(summaryActionBaseURL) },
+		"ready screen": editing(fieldBaseURL),
 	} {
 		t.Run(name, func(t *testing.T) {
 			c := newTestChooser()
@@ -762,7 +729,7 @@ func TestChooserNoticeAndPopups(t *testing.T) {
 		if view := c.View(); strings.Index(view, text) < strings.Index(view, "╭") {
 			t.Errorf("plain %v: notice outside the popup\n%s", plain, view)
 		}
-		c.phase, c.confirmingLogout = phaseSummary, true
+		c.phase, c.prompt = phaseSummary, promptSignOut
 		if view := c.View(); strings.Contains(view, text) {
 			t.Errorf("plain %v: notice over the sign-out popup\n%s", plain, view)
 		}

@@ -79,7 +79,6 @@ func (a *App) Run(ctx context.Context) error {
 		return errors.New("failed to initialize profile")
 	}
 
-	vk := a.loadVirtualKey(activeProfile.ID)
 	selection := a.initialSelection(activeProfile.ID)
 
 	updateVersion := a.awaitUpdate(updateCh)
@@ -97,7 +96,7 @@ func (a *App) Run(ctx context.Context) error {
 	}
 
 	l := &launcher{
-		app: a, profile: activeProfile, virtualKey: vk, selection: selection,
+		app: a, profile: activeProfile, selection: selection,
 		worktree: strings.TrimSpace(a.opts.Worktree), updateVersion: updateVersion,
 		ssoAvailability: make(map[string]bool),
 	}
@@ -105,11 +104,13 @@ func (a *App) Run(ctx context.Context) error {
 }
 
 // loadVirtualKey returns the profile's virtual key from the keyring, after
-// moving one found in the config file there.
-func (a *App) loadVirtualKey(profileID string) string {
+// moving one found in the config file there. When the keyring cannot be read it
+// returns known, and writes nothing: a key may be stored.
+func (a *App) loadVirtualKey(profileID, known string) string {
 	vk, err := secrets.GetVirtualKey(profileID)
 	if err != nil {
 		fmt.Fprintf(a.errOut, "warning: %v\n", err)
+		return known
 	}
 	if vk == "" && a.cfgFile != nil && strings.TrimSpace(a.cfgFile.VirtualKey) != "" {
 		if err := secrets.SetVirtualKey(profileID, strings.TrimSpace(a.cfgFile.VirtualKey)); err == nil {

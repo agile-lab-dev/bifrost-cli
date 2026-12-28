@@ -27,7 +27,11 @@ func (m chooserModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.updateKey(msg)
 
 	case modelsMsg:
-		return m.applyModels(msg)
+		return m.applyModels(msg), nil
+
+	case openedMsg:
+		m.message = msg.notice
+		return m, nil
 	}
 
 	return m, nil
@@ -35,39 +39,60 @@ func (m chooserModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 // updateKey handles a key, and drops the message and load error of a screen the
 // key leaves.
-func (m chooserModel) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m chooserModel) updateKey(msg tea.KeyMsg) (chooserModel, tea.Cmd) {
 	next, cmd := m.dispatchKey(msg)
-	if after, ok := next.(chooserModel); ok && after.phase != m.phase {
-		after.message, after.loadErr, after.urlRejected = "", "", false
-		next = after
+	if next.phase != m.phase {
+		next.message, next.loadErr, next.urlRejected = "", "", false
 	}
 	return next, cmd
 }
 
+// phaseFields are the phases that edit one text field.
+func phaseFields() map[chooserPhase]textField {
+	return map[chooserPhase]textField{
+		phaseBaseURL: fieldBaseURL, phaseVirtualKey: fieldVirtualKey, phaseWorktree: fieldWorktree,
+	}
+}
+
+// open shows a phase with a draft of the current choice.
+func (m chooserModel) open(phase chooserPhase) chooserModel {
+	m.phase = phase
+	if field, ok := phaseFields()[phase]; ok {
+		return m.openField(field)
+	}
+	if phase == phaseHarness {
+		m.harnessIdx = m.chosenHarnessIdx()
+	}
+	return m
+}
+
+// step closes a popup, or moves to the first-run phase.
+func (m chooserModel) step(phase chooserPhase) chooserModel {
+	if m.returnTo != phaseNone {
+		m.phase, m.returnTo = m.returnTo, phaseNone
+		return m
+	}
+	return m.open(phase)
+}
+
 // dispatchKey handles the keys that several phases share and passes the others to
 // the current phase.
-func (m chooserModel) dispatchKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m chooserModel) dispatchKey(msg tea.KeyMsg) (chooserModel, tea.Cmd) {
 	if m.warming {
 		return m, nil
 	}
 	s := msg.String()
 	if s == "ctrl+c" {
-		m.quit = true
-		return m, tea.Quit
+		return m.leave(ExitDiscard)
 	}
-	if m.confirmingLogout {
-		return m.updateLogoutConfirm(s)
+	if m.prompt != promptNone {
+		return m.updatePrompt(s)
 	}
-	textPhase := m.phase == phaseBaseURL || m.phase == phaseVirtualKey || m.phase == phaseModel || m.phase == phaseWorktree || m.summaryEditing
+	_, textPhase := phaseFields()[m.phase]
+	textPhase = textPhase || m.phase == phaseModel || m.editing != fieldNone
 	canTriggerUpdate := strings.TrimSpace(m.cfg.UpdateVersion) != "" && !textPhase
 	if canTriggerUpdate && (s == "y" || s == "Y") {
-		m.updateRequested = true
-		return m, tea.Quit
-	}
-	// Only handle 'q' as quit when not in a text input phase
-	if s == "q" && !textPhase {
-		m.quit = true
-		return m, tea.Quit
+		return m.leave(ExitUpdate)
 	}
 
 	switch m.phase {
@@ -89,137 +114,77 @@ func (m chooserModel) dispatchKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// updateBaseURL handles a key in the base URL entry.
-func (m chooserModel) updateBaseURL(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	s := msg.String()
-	if s == "enter" {
-		if strings.TrimSpace(m.baseInput.Value()) == "" {
-			m.urlRejected = true
-			return m, nil
+// updateBaseURL handles a key in the first-run base URL entry.
+func (m chooserModel) updateBaseURL(msg tea.KeyMsg) (chooserModel, tea.Cmd) {
+	if msg.String() == "enter" {
+		next, ok := m.keepField(fieldBaseURL)
+		if !ok {
+			return next, nil
 		}
-		m.baseInput.Blur()
-		if m.returnToSummary {
-			m.returnToSummary = false
-			m.phase = phaseSummary
-			return m, nil
-		}
-		m.phase = phaseVirtualKey
-		m.vkInput.Focus()
-		return m, nil
+		return next.open(phaseVirtualKey), nil
 	}
-	if s == "esc" && m.returnToSummary {
-		m.returnToSummary = false
-		m.baseInput.Blur()
-		m.phase = phaseSummary
-		return m, nil
-	}
-	var cmd tea.Cmd
-	m.baseInput, cmd = m.baseInput.Update(msg)
-	return m, cmd
+	return m.typeInField(fieldBaseURL, msg)
 }
 
-// updateVirtualKey handles a key in the virtual key entry.
-func (m chooserModel) updateVirtualKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	s := msg.String()
-	if s == "f2" && m.enterpriseSSOVisible() {
-		return m.requestEnterpriseAuth()
-	}
-	if s == "enter" {
-		m.vkInput.Blur()
-		if m.returnToSummary {
-			m.returnToSummary = false
-			m.phase = phaseSummary
-			return m, nil
+// updateVirtualKey handles a key in the first-run virtual key entry.
+func (m chooserModel) updateVirtualKey(msg tea.KeyMsg) (chooserModel, tea.Cmd) {
+	switch msg.String() {
+	case "enter":
+		m, _ = m.keepField(fieldVirtualKey)
+		return m.open(phaseHarness), nil
+	case "esc":
+		return m.closeField(fieldVirtualKey).open(phaseBaseURL), nil
+	case "f1":
+		return m, m.openDashboard()
+	case "f2":
+		if m.enterpriseSSOVisible() {
+			return m.requestEnterpriseAuth()
 		}
-		m.phase = phaseHarness
-		return m, nil
 	}
-	if s == "esc" {
-		m.vkInput.Blur()
-		if m.returnToSummary {
-			m.returnToSummary = false
-			m.phase = phaseSummary
-			return m, nil
-		}
-		m.phase = phaseBaseURL
-		m.baseInput.Focus()
-		return m, nil
-	}
-	if s == "f1" {
-		m.openDashboard()
-		return m, nil
-	}
-	var cmd tea.Cmd
-	m.vkInput, cmd = m.vkInput.Update(msg)
-	return m, cmd
+	return m.typeInField(fieldVirtualKey, msg)
 }
 
 // updateHarness handles a key in the harness list.
-func (m chooserModel) updateHarness(s string) (tea.Model, tea.Cmd) {
-	if s == "up" || s == "k" {
-		if m.harnessIdx > 0 {
-			m.harnessIdx--
+func (m chooserModel) updateHarness(s string) (chooserModel, tea.Cmd) {
+	switch s {
+	case "up", "k":
+		m.harnessIdx = max(0, m.harnessIdx-1)
+	case "down", "j":
+		m.harnessIdx = max(0, min(len(m.cfg.Harnesses)-1, m.harnessIdx+1))
+	case "enter":
+		picked := m.harnessAt(m.harnessIdx)
+		m.chosen.Harness = picked.ID
+		if !picked.Installed {
+			return m.leave(ExitInstall)
 		}
-		return m, nil
-	}
-	if s == "down" || s == "j" {
-		if m.harnessIdx < len(m.cfg.Harnesses)-1 {
-			m.harnessIdx++
+		if m.returnTo != phaseNone {
+			return m.step(phaseSummary), nil
 		}
-		return m, nil
-	}
-	if s == "enter" {
-		selected := m.currentHarness()
-		if !selected.Installed {
-			m.installHarness = true
-			return m, tea.Quit
-		}
-		if m.returnToSummary {
-			m.returnToSummary = false
-			m.phase = phaseSummary
-			return m, nil
-		}
-		m.phase = phaseModel
-		m.loading = true
-		m.loadErr = ""
-		m.models = nil
-		m.filtered = nil
-		m.filterInput.SetValue("")
-		cmd := m.fetchModelsCmd()
-		return m, cmd
-	}
-	if s == "esc" {
-		if m.returnToSummary {
-			m.returnToSummary = false
-			m.phase = phaseSummary
-			return m, nil
-		}
-		m.phase = phaseVirtualKey
-		m.vkInput.Focus()
-		return m, nil
+		return m.openPicker("")
+	case "esc", "q":
+		return m.step(phaseVirtualKey), nil
 	}
 	return m, nil
 }
 
 // updateWorktree handles a key in the worktree name entry.
-func (m chooserModel) updateWorktree(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	s := msg.String()
-	if s == "enter" || s == "esc" {
-		m.worktreeInput.Blur()
-		m.returnToSummary = false
-		m.phase = phaseSummary
-		return m, nil
+func (m chooserModel) updateWorktree(msg tea.KeyMsg) (chooserModel, tea.Cmd) {
+	switch msg.String() {
+	case "enter":
+		m, _ = m.keepField(fieldWorktree)
+		return m.step(phaseSummary), nil
+	case "esc":
+		return m.closeField(fieldWorktree).step(phaseSummary), nil
 	}
-	var cmd tea.Cmd
-	m.worktreeInput, cmd = m.worktreeInput.Update(msg)
-	return m, cmd
+	return m.typeInField(fieldWorktree, msg)
 }
 
 // applyModels shows the outcome of the model picker's fetch.
-func (m chooserModel) applyModels(msg modelsMsg) (tea.Model, tea.Cmd) {
+func (m chooserModel) applyModels(msg modelsMsg) chooserModel {
 	if m.phase != phaseModel || msg.seq != m.fetchSeq {
-		return m, nil // from a picker closed before its fetch finished
+		return m // from a picker closed before its fetch finished
 	}
+	m = m.clearSearch()
 	m.loading = false
 	if msg.err != nil {
 		m.loadErr = msg.err.Error()
@@ -230,10 +195,6 @@ func (m chooserModel) applyModels(msg modelsMsg) (tea.Model, tea.Cmd) {
 			m.loadErr = "no models found \u2014 type a model name manually"
 		}
 	}
-	m.modelIdx = 0
-	m.filtered = nil
-	m.modelManualSelected = false
-	m.filterInput.SetValue("")
 	m.filterInput.Focus()
-	return m, nil
+	return m
 }

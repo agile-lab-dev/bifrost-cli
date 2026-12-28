@@ -64,7 +64,9 @@ update      -> config, envvar
 **Interactive launcher** (`app.App.Run`)
 1. Load `state.json` and `config.json`; move a `virtual_key` found in config into the keyring.
 2. Background update check; offer self-update.
-3. Loop: `tui.RunChooser` -> URL change, SSO login/logout or install -> persist state and config -> `mcp.AttachBestEffort` -> `runtime.LaunchSpec`.
+3. Loop: `tui.RunChooser` returns an `Exit` and the `Edits` -> save the edits (URL change, keyring, state, config) -> act on the exit:
+   quit, update, SSO login/logout, install, or `mcp.AttachBestEffort` -> `runtime.LaunchSpec`. The chooser stores nothing, and edits that
+   cannot be saved reopen it ([ADR-0009](documents/architecture/adr/0009-model-launcher-choices-as-data.md)).
 4. `runtime.RunInteractive`; on exit, back to the chooser.
 
 **Harness launch** (`bifrost run X` / `bifrost X`, and the launcher)

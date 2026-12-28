@@ -10,7 +10,7 @@ import (
 
 // chooserStyles are the text styles the chooser shares between phases.
 type chooserStyles struct {
-	hint, label, errorStyle, accent, brand lipgloss.Style
+	hint, label, errorStyle, warnStyle, accent, brand lipgloss.Style
 }
 
 // headingStyle is the style of popup and section titles.
@@ -24,6 +24,7 @@ func newChooserStyles() chooserStyles {
 		hint:       lipgloss.NewStyle().Foreground(lipgloss.Color("241")),
 		label:      lipgloss.NewStyle().Foreground(lipgloss.Color("241")),
 		errorStyle: lipgloss.NewStyle().Foreground(lipgloss.Color("196")),
+		warnStyle:  lipgloss.NewStyle().Foreground(lipgloss.Color("208")),
 		accent:     lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("28")),
 		brand:      lipgloss.NewStyle().Foreground(logo.BrandColor),
 	}
@@ -43,7 +44,7 @@ func (m chooserModel) View() string {
 	m.writeViewNotices(&noticeText, st, w)
 	notices := noticeText.String()
 	switch {
-	case m.confirmingLogout: // the sign-out popup shows none
+	case m.prompt != promptNone: // a prompt shows none
 		notices = ""
 	case m.popupOverSummary(): // the popup takes them in with the body
 		body.WriteString(notices)
@@ -56,8 +57,7 @@ func (m chooserModel) View() string {
 
 // popupOverSummary reports whether the phase is a popup over the Ready screen.
 func (m chooserModel) popupOverSummary() bool {
-	return m.phase == phaseClaudeModels ||
-		m.returnToSummary && (m.phase == phaseHarness || m.phase == phaseModel || m.phase == phaseWorktree)
+	return m.phase == phaseClaudeModels || m.returnTo != phaseNone
 }
 
 // renderWrapped renders text, wrapped if it is wider than width columns.

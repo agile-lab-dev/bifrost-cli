@@ -26,3 +26,16 @@ func TestDocsLauncherKeys(t *testing.T) {
 	testenv.CheckGenerated(t, "../../../website/src/content/docs/start/launcher.md", "launcher-keys",
 		testenv.MarkdownTable([]string{"Key", "Action"}, rows), *updateDocs)
 }
+
+func TestDocsLauncherExits(t *testing.T) {
+	var rows [][]string
+	for _, rule := range exitRules() {
+		changes := "Dropped"
+		if rule.saves {
+			changes = "Saved first"
+		}
+		rows = append(rows, []string{rule.how, changes})
+	}
+	testenv.CheckGenerated(t, "../../../website/src/content/docs/start/launcher.md", "launcher-exits",
+		testenv.MarkdownTable([]string{"Way out", "Changes"}, rows), *updateDocs)
+}

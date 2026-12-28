@@ -52,6 +52,33 @@ Version control: see [VERSION_CONTROL.md](VERSION_CONTROL.md).
 - Do not edit `internal/operations/catalog.gen.go` by hand. Edit
   `internal/operations/management.json` and run `scripts/build.sh`.
 
+## Design rules
+
+Each rule comes from a defect found in review.
+
+- **Behaviour matches the words.** A key, flag or label that says `cancel`, `quit` or `save` does what it says. Cancel
+  restores what it changed. Quit, cancel and error paths either save or discard unsaved input, and show which.
+- **A failed read is never a delete.** Write a secret only when the user changed it. A failed write is shown to the user,
+  not only logged.
+- **Removing a feature removes everything in one change:** code, tests, config, env vars, docs and generated files.
+  A search for its name finds nothing outside history.
+- **Every loop returns.** A loop that waits on a channel returns when the channel closes. It never spins on a closed one.
+- **Input is bounded.** Terminal, network and file input has a size cap before it is buffered.
+- **Keep the safety limits of a library you replace.** A custom redirect policy keeps the standard hop limit.
+- **Every exit path cleans up.** Temporary files, locks and child processes are released on normal exit, errors and signals.
+- **A documented key or flag is wired and tested.** The docs are generated from the code where possible.
+
+### Terminal UI (Bubble Tea)
+
+[ADR-0009](../docs/documents/architecture/adr/0009-model-launcher-choices-as-data.md) has the reasons.
+
+- Inputs and cursors are drafts. Enter copies a draft to `chosen`, and nothing else does, so Esc has nothing to restore.
+- The chooser stores nothing. It returns an `Exit` and the `Edits`, and `app` saves the edits before it acts on the exit.
+- A new choice, exit, prompt, text field or Ready row is a row in `choices`, `exitRules`, `prompts`, `fieldSpecs` or
+  `summaryRows`.
+- A model reaches the outside only through `commands`, whose functions return a `tea.Cmd`. Never keep a plain callback in a model.
+- `depguard` keeps the Charm packages inside `internal/ui`, and `os/exec` and `net/http` out of it.
+
 ## Tests
 
 - Each new feature or bugfix has tests, using the standard `testing` package.

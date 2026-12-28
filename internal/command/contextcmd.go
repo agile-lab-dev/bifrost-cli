@@ -158,14 +158,9 @@ func (r *Runner) setModel(ctx context.Context, statePath string, state *config.S
 	}
 	message := fmt.Sprintf("Set %s model for context %q.\n", role, profile.Name)
 	if model == "" {
-		delete(profile.ClaudeModels, role)
 		message = fmt.Sprintf("Unset %s model for context %q.\n", role, profile.Name)
-	} else {
-		if profile.ClaudeModels == nil {
-			profile.ClaudeModels = map[string]string{}
-		}
-		profile.ClaudeModels[role] = model
 	}
+	profile.ClaudeModels = harness.WithClaudeModel(profile.ClaudeModels, role, model)
 	if err := config.SaveState(statePath, state); err != nil {
 		return err
 	}

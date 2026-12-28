@@ -4,12 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"os"
 	"strings"
 
 	"github.com/maximhq/bifrost/cli/internal/config"
-	"github.com/maximhq/bifrost/cli/internal/secrets"
+	"github.com/maximhq/bifrost/cli/internal/harness"
 	"github.com/maximhq/bifrost/cli/internal/sessionauth"
 	"github.com/maximhq/bifrost/cli/internal/ui/logo"
 	"golang.org/x/term"
@@ -35,15 +34,20 @@ func (a *App) updateProfileBaseURL(ctx context.Context, profile *config.Profile,
 	return err
 }
 
-func (a *App) persistChooserPreferences(profile *config.Profile, selection config.Selection, virtualKey string) {
-	if err := secrets.SetVirtualKey(profile.ID, virtualKey); err != nil {
-		_, _ = fmt.Fprintf(a.errOut, "warning: %v\n", err)
-	}
+// persistChooserPreferences stores the profile, its selection and the changed
+// role models in state.json. config.json only mirrors them as defaults, so a
+// failure to write it is a warning.
+func (a *App) persistChooserPreferences(profile *config.Profile, selection config.Selection, roles map[string]string) error {
 	a.reloadClaudeModels()
+	for role, model := range roles {
+		profile.ClaudeModels = harness.WithClaudeModel(profile.ClaudeModels, role, model)
+	}
+	previous := a.state.Selections[profile.ID]
 	a.state.LastProfileID = profile.ID
 	a.state.Selections[profile.ID] = selection
 	if err := config.SaveState(a.statePath, a.state); err != nil {
-		_, _ = fmt.Fprintf(a.errOut, "warning: %v\n", err)
+		a.state.Selections[profile.ID] = previous
+		return err
 	}
 	if a.cfgFile == nil {
 		a.cfgFile = &config.FileConfig{}
@@ -56,10 +60,11 @@ func (a *App) persistChooserPreferences(profile *config.Profile, selection confi
 			_, _ = fmt.Fprintf(a.errOut, "warning: save config: %v\n", err)
 		}
 	}
+	return nil
 }
 
-// reloadClaudeModels picks up role models saved by other commands. They are
-// always written through to disk, so disk is authoritative.
+// reloadClaudeModels picks up role models saved by other commands. Edits are
+// applied on top of them, so disk is authoritative.
 func (a *App) reloadClaudeModels() {
 	saved, err := config.LoadState(a.statePath)
 	if err != nil {
@@ -70,35 +75,6 @@ func (a *App) reloadClaudeModels() {
 			a.state.Profiles[i].ClaudeModels = p.ClaudeModels
 		}
 	}
-}
-
-// saveClaudeModel sets or, for an empty model, clears a role model of profile,
-// leaving the rest of the state on disk as it is.
-func (a *App) saveClaudeModel(profile *config.Profile, role, model string) (map[string]string, error) {
-	state, err := config.LoadState(a.statePath)
-	if err != nil {
-		return nil, err
-	}
-	saved := state.ProfileByID(profile.ID)
-	if saved == nil {
-		state.Profiles = append(state.Profiles, *profile)
-		saved = &state.Profiles[len(state.Profiles)-1]
-	}
-	models := maps.Clone(saved.ClaudeModels)
-	if models == nil {
-		models = map[string]string{}
-	}
-	if model == "" {
-		delete(models, role)
-	} else {
-		models[role] = model
-	}
-	saved.ClaudeModels = models
-	if err := config.SaveState(a.statePath, state); err != nil {
-		return nil, err
-	}
-	profile.ClaudeModels = models
-	return models, nil
 }
 
 // loadStateAndConfig loads configuration from saved state from the last run

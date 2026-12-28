@@ -138,17 +138,3 @@ func (a *App) fetchModels(ctx context.Context, profileID, trustedBaseURL, baseUR
 	}
 	return response.Body, nil
 }
-
-// launchAgentToken returns the Enterprise SSO agent token to carry into a
-// LaunchSpec, or empty if the launch's base URL was edited away from the
-// profile's trusted origin. A launched coding agent sends every inference
-// request — including this bearer token — to its configured base URL for
-// the whole session, so carrying it to an edited/unvalidated URL would leak
-// a live credential (CWE-522). PrepareLaunchAuthentication then naturally
-// falls back to the virtual key alone when this returns empty.
-func launchAgentToken(agentToken, trustedBaseURL, launchBaseURL string) string {
-	if strings.TrimSpace(launchBaseURL) != strings.TrimSpace(trustedBaseURL) {
-		return ""
-	}
-	return agentToken
-}
