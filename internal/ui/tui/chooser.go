@@ -134,8 +134,9 @@ type chooserModel struct {
 	logoutConfirmIdx    int
 	logoutReturnPhase   chooserPhase
 
-	message string
-	warming bool // true while ignoring input after session ended
+	message     string
+	urlRejected bool // enter was pressed on an empty base URL
+	warming     bool // true while ignoring input after session ended
 
 	plainLayout bool // conservative layout for terminals with flaky full-screen rendering
 }

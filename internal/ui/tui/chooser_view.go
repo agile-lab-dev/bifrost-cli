@@ -38,12 +38,26 @@ func (m chooserModel) View() string {
 		w = 80
 	}
 
-	// Build the phase content as two parts: a centered title and a left-aligned body
-	var body strings.Builder
-	m.writeViewNotices(&body, st, w)
+	// Build the phase content as a centered title, the notices and a left-aligned body
+	var noticeText, body strings.Builder
+	m.writeViewNotices(&noticeText, st, w)
+	notices := noticeText.String()
+	switch {
+	case m.confirmingLogout: // the sign-out popup shows none
+		notices = ""
+	case m.popupOverSummary(): // the popup takes them in with the body
+		body.WriteString(notices)
+		notices = ""
+	}
 	title, footer := m.viewPhase(&body, st, w)
 
-	return m.layoutView(st, title, body.String(), footer, w)
+	return m.layoutView(st, title, notices, body.String(), footer, w)
+}
+
+// popupOverSummary reports whether the phase is a popup over the Ready screen.
+func (m chooserModel) popupOverSummary() bool {
+	return m.phase == phaseClaudeModels ||
+		m.returnToSummary && (m.phase == phaseHarness || m.phase == phaseModel || m.phase == phaseWorktree)
 }
 
 // renderWrapped renders text, wrapped if it is wider than width columns.
@@ -60,6 +74,10 @@ func (m chooserModel) writeViewNotices(body *strings.Builder, st chooserStyles, 
 		body.WriteString(renderWrapped(st.hint, m.message, w))
 		body.WriteString("\n\n")
 	}
+	if m.urlRejected && strings.TrimSpace(m.baseInput.Value()) == "" {
+		body.WriteString(st.hint.Render("base URL is required"))
+		body.WriteString("\n\n")
+	}
 	if updateVersion := strings.TrimSpace(m.cfg.UpdateVersion); updateVersion != "" {
 		body.WriteString(st.accent.Render("Update available: "))
 		body.WriteString(st.hint.Render("bifrost " + updateVersion + "  "))
@@ -72,17 +90,16 @@ func (m chooserModel) writeViewNotices(body *strings.Builder, st chooserStyles, 
 	}
 }
 
-// layoutView places the logo, title, body and footer on a screen w columns wide.
-func (m chooserModel) layoutView(st chooserStyles, title, bodyStr, footer string, w int) string {
+// layoutView places the logo, title, notices, body and footer on a screen w
+// columns wide.
+func (m chooserModel) layoutView(st chooserStyles, title, notices, bodyStr, footer string, w int) string {
 	h := m.height
 	if h == 0 {
 		h = 24
 	}
 
-	hideLogo := m.phase == phaseClaudeModels ||
-		m.returnToSummary && (m.phase == phaseHarness || m.phase == phaseModel || m.phase == phaseWorktree)
 	logoBlock := ""
-	if !hideLogo {
+	if !m.popupOverSummary() {
 		logoBlock = logo.Render(w, true)
 	}
 
@@ -91,12 +108,10 @@ func (m chooserModel) layoutView(st chooserStyles, title, bodyStr, footer string
 
 	// Compose: vertically center logo+content, footer at bottom
 	// Center body: per-line for input phases, block-aligned for harness/summary
-	var alignedBody string
+	align := centerBlockLeft
 	switch m.phase {
 	case phaseBaseURL, phaseVirtualKey, phaseWorktree, phaseModel:
-		alignedBody = centerBlock(bodyStr, w)
-	default:
-		alignedBody = centerBlockLeft(bodyStr, w)
+		align = centerBlock
 	}
 
 	// Combine title (if any) + body into content
@@ -105,11 +120,16 @@ func (m chooserModel) layoutView(st chooserStyles, title, bodyStr, footer string
 		content.WriteString(centerLine(title, w))
 		content.WriteString("\n\n")
 	}
-	content.WriteString(alignedBody)
+	// Notices are aligned on their own, so a wide one does not move the body.
+	if notices != "" {
+		content.WriteString(align(strings.TrimRight(notices, "\n"), w))
+		content.WriteString("\n\n")
+	}
+	content.WriteString(align(bodyStr, w))
 	contentStr := content.String()
 
 	if m.plainLayout {
-		return renderPlainChooserView(title, bodyStr, footer)
+		return renderPlainChooserView(title, notices+bodyStr, footer)
 	}
 
 	logoLines := 0

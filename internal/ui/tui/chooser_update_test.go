@@ -30,6 +30,8 @@ type chooserState struct {
 	models, filtered, roles                          string
 	message, loadErr, roleErr, pickerRole, mainModel string
 
+	urlRejected bool
+
 	action   summaryAction
 	original string
 
@@ -86,7 +88,8 @@ func (c *testChooser) state(cmd tea.Cmd) chooserState {
 		base: m.baseInput.Value(), vk: m.vkInput.Value(), worktree: m.worktreeInput.Value(), filter: m.filterInput.Value(),
 		focus:  strings.Join(focused, " "),
 		models: strings.Join(m.models, " "), roles: fmt.Sprint(m.cfg.ClaudeModels),
-		message: m.message, loadErr: m.loadErr, roleErr: m.roleErr, pickerRole: m.pickerRole, mainModel: m.mainModel,
+		urlRejected: m.urlRejected,
+		message:     m.message, loadErr: m.loadErr, roleErr: m.roleErr, pickerRole: m.pickerRole, mainModel: m.mainModel,
 		action: m.summaryEditAction, original: m.summaryEditOriginal,
 	}
 	if m.filtered != nil {
@@ -247,7 +250,7 @@ func TestChooserUpdateTextPhases(t *testing.T) {
 	blank := func(c *testChooser) { c.baseInput.SetValue("  ") }
 	toSummary := func(s *chooserState) { s.phase, s.returnToSummary, s.focus = phaseSummary, false, "" }
 	runUpdateCases(t, []updateCase{
-		{"URL required", setups(inBaseURL, blank), keys("enter"), func(s *chooserState) { s.message = "base URL is required" }},
+		{"URL required", setups(inBaseURL, blank), keys("enter"), func(s *chooserState) { s.urlRejected = true }},
 		{"URL accepted", setups(inBaseURL), keys("enter"), func(s *chooserState) { s.phase, s.focus = phaseVirtualKey, "vk" }},
 		{"URL edited from summary", setups(inBaseURL, fromSummary), keys("enter", "esc"), toSummary},
 		{"escape stays on first screen", setups(inBaseURL), keys("esc"), unchanged},
@@ -390,7 +393,7 @@ func TestChooserUpdateSummaryEditing(t *testing.T) {
 		{"keep URL", setups(url), keys("enter"), stop},
 		{"keep key", setups(key), keys("enter"), stop},
 		{"keep an empty key", setups(key, blank), keys("enter"), stop},
-		{"URL required", setups(url, blank), keys("enter"), func(s *chooserState) { s.message = "base URL is required" }},
+		{"URL required", setups(url, blank), keys("enter"), func(s *chooserState) { s.urlRejected = true }},
 		{"restore URL", setups(url), keys("esc"), func(s *chooserState) { stop(s); s.base = "https://before" }},
 		{"restore key", setups(key), keys("esc"), func(s *chooserState) { stop(s); s.vk = "before" }},
 		{"type URL", setups(url), keys("x"), func(s *chooserState) { s.base, s.cmd = s.base+"x", "other" }},
@@ -664,6 +667,104 @@ func TestChooserWrapsLongNotices(t *testing.T) {
 		c.writeViewNotices(&body, newChooserStyles(), c.width)
 		if got := body.String(); lipgloss.Width(got) > c.width || !strings.Contains(got, "refused") {
 			t.Errorf("%s: width %d, %q", name, lipgloss.Width(got), got)
+		}
+	}
+}
+
+// A long notice does not move the content under it.
+func TestChooserLongNoticeKeepsAlignment(t *testing.T) {
+	column := func(view, text string) int {
+		for _, line := range strings.Split(view, "\n") {
+			if before, _, found := strings.Cut(line, text); found {
+				return lipgloss.Width(before)
+			}
+		}
+		return -1
+	}
+	for name, long := range map[string]string{
+		"words":    strings.Repeat("dial error ", 20) + "refused",
+		"unbroken": "https://gw.example/" + strings.Repeat("a", 200),
+	} {
+		for _, screen := range []struct {
+			name, row string
+			set       chooserSetup
+		}{
+			{"ready", "Codex CLI", func(*testChooser) {}},
+			{"agents", "Gemini CLI", inHarness},
+		} {
+			t.Run(screen.name+"/"+name, func(t *testing.T) {
+				c := newTestChooser()
+				c.width, c.plainLayout = 80, false
+				screen.set(c)
+				want := column(c.View(), screen.row)
+				c.message = long
+				if got := column(c.View(), screen.row); want <= 0 || got != want {
+					t.Errorf("column of %q = %d, want %d\n%s", screen.row, got, want, c.View())
+				}
+			})
+		}
+	}
+}
+
+// Editing a value on the Ready screen keeps a message about something else.
+func TestChooserEditKeepsOtherMessage(t *testing.T) {
+	const text = "exit status 3"
+	for _, action := range []summaryAction{summaryActionVirtualKey, summaryActionBaseURL} {
+		for _, leave := range []string{"esc", "enter"} {
+			c := newTestChooser()
+			c.message = text
+			c.startSummaryEdit(action)
+			c.chooserModel = press(c.chooserModel, leave)
+			if c.message != text {
+				t.Errorf("action %v, %s: message = %q", action, leave, c.message)
+			}
+		}
+	}
+}
+
+// The missing URL complaint ends with typing and keeps the other message.
+func TestChooserTypingDropsURLRequired(t *testing.T) {
+	const required, other = "base URL is required", "exit status 3"
+	for name, set := range map[string]chooserSetup{
+		"step":         inBaseURL,
+		"ready screen": func(c *testChooser) { c.startSummaryEdit(summaryActionBaseURL) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := newTestChooser()
+			set(c)
+			c.message = other
+			c.baseInput.SetValue("")
+			for _, step := range []struct {
+				key      string
+				required bool
+			}{{"enter", true}, {" ", true}, {"h", false}} {
+				c.chooserModel = press(c.chooserModel, step.key)
+				view := c.View()
+				if strings.Contains(view, required) != step.required || !strings.Contains(view, other) {
+					t.Errorf("after %q: %s", step.key, view)
+				}
+			}
+		})
+	}
+}
+
+// A popup holds the notice, and the sign-out confirmation hides it.
+func TestChooserNoticeAndPopups(t *testing.T) {
+	const text = "exit status 3"
+	for _, plain := range []bool{false, true} {
+		c := newTestChooser()
+		c.width, c.plainLayout, c.message = 80, plain, text
+		if !strings.Contains(c.View(), text) {
+			t.Errorf("plain %v: notice missing", plain)
+		}
+		inHarness(c)
+		fromSummary(c)
+		if view := c.View(); strings.Index(view, text) < strings.Index(view, "╭") {
+			t.Errorf("plain %v: notice outside the popup\n%s", plain, view)
+		}
+		c.phase, c.confirmingLogout = phaseSummary, true
+		if view := c.View(); strings.Contains(view, text) {
+			t.Errorf("plain %v: notice over the sign-out popup\n%s", plain, view)
 		}
 	}
 }

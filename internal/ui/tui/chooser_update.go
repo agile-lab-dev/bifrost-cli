@@ -38,7 +38,7 @@ func (m chooserModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (m chooserModel) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	next, cmd := m.dispatchKey(msg)
 	if after, ok := next.(chooserModel); ok && after.phase != m.phase {
-		after.message, after.loadErr = "", ""
+		after.message, after.loadErr, after.urlRejected = "", "", false
 		next = after
 	}
 	return next, cmd
@@ -94,7 +94,7 @@ func (m chooserModel) updateBaseURL(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	s := msg.String()
 	if s == "enter" {
 		if strings.TrimSpace(m.baseInput.Value()) == "" {
-			m.message = "base URL is required"
+			m.urlRejected = true
 			return m, nil
 		}
 		m.baseInput.Blur()

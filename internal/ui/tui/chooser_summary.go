@@ -159,7 +159,7 @@ func (m *chooserModel) startSummaryEdit(action summaryAction) {
 
 // endSummaryEdit leaves the in-place edit.
 func (m *chooserModel) endSummaryEdit() {
-	m.message = "" // a rejected value is fixed or gone
+	m.urlRejected = false // the rejected value is fixed or gone
 	m.summaryEditing = false
 	m.summaryEditAction = 0
 	m.summaryEditOriginal = ""
@@ -247,7 +247,7 @@ func (m chooserModel) updateSummaryEdit(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch s {
 	case "enter":
 		if m.summaryEditAction == summaryActionBaseURL && strings.TrimSpace(m.baseInput.Value()) == "" {
-			m.message = "base URL is required"
+			m.urlRejected = true
 			return m, nil
 		}
 		m.endSummaryEdit()
