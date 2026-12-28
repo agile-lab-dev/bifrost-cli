@@ -9,7 +9,6 @@ import (
 
 	"github.com/maximhq/bifrost/cli/internal/apis"
 	"github.com/maximhq/bifrost/cli/internal/harness"
-	"github.com/maximhq/bifrost/cli/internal/runtime"
 )
 
 // ModelLookup lists the gateway's chat models from the /v1/models response that
@@ -53,13 +52,4 @@ func ModelLookup(fetch func() ([]byte, error), warn io.Writer) harness.ModelLook
 		}
 		return models
 	}
-}
-
-// noticeWriter shows each write as a tab notice.
-type noticeWriter func(runtime.TabNoticeLevel, string)
-
-// Write implements io.Writer.
-func (notify noticeWriter) Write(message []byte) (int, error) {
-	notify(runtime.TabNoticeInfo, string(message))
-	return len(message), nil
 }

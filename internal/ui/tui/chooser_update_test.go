@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 
 	"github.com/maximhq/bifrost/cli/internal/harness"
 )
@@ -19,9 +20,9 @@ import (
 type chooserState struct {
 	phase, logoutReturn chooserPhase
 
-	quit, backToTabs, done, install, update, login, logout bool
-	returnToSummary, confirming, loading, manual, warming  bool
-	editing                                                bool
+	quit, done, install, update, login, logout            bool
+	returnToSummary, confirming, loading, manual, warming bool
+	editing                                               bool
 
 	harness, model, role, summary, logoutChoice, fetchSeq, width, height int
 
@@ -29,18 +30,17 @@ type chooserState struct {
 	models, filtered, roles                          string
 	message, loadErr, roleErr, pickerRole, mainModel string
 
+	urlRejected bool
+
 	action   summaryAction
 	original string
 
-	cmd     string // "", "quit", "clear screen" or "other"
-	notices string
+	cmd string // "", "quit", "clear screen" or "other"
 }
 
-// testChooser is a chooser on the Ready screen with codex selected. notices
-// records what it reports.
+// testChooser is a chooser on the Ready screen with codex selected.
 type testChooser struct {
 	chooserModel
-	notices []string
 }
 
 func newTestChooser() *testChooser {
@@ -52,13 +52,6 @@ func newTestChooser() *testChooser {
 			{ID: "claude", Label: "Claude Code", Installed: true, SupportsModelOverride: true, SupportsWorktree: true},
 			{ID: "codex", Label: "Codex CLI", Installed: true, SupportsModelOverride: true},
 			{ID: "gemini", Label: "Gemini CLI"},
-		},
-		Notify: func(message string, isError bool) {
-			kind := "info"
-			if isError {
-				kind = "error"
-			}
-			c.notices = append(c.notices, kind+": "+message)
 		},
 		FetchModels: func(context.Context, string, string) ([]string, error) { return []string{"p/a"}, nil },
 		SaveClaudeModel: func(role, model string) (map[string]string, error) {
@@ -86,7 +79,7 @@ func (c *testChooser) state(cmd tea.Cmd) chooserState {
 	slices.Sort(focused)
 	s := chooserState{
 		phase: m.phase, logoutReturn: m.logoutReturnPhase,
-		quit: m.quit, backToTabs: m.backToTabs, done: m.done, install: m.installHarness, update: m.updateRequested,
+		quit: m.quit, done: m.done, install: m.installHarness, update: m.updateRequested,
 		login: m.loginRequested, logout: m.logoutRequested, returnToSummary: m.returnToSummary,
 		confirming: m.confirmingLogout, loading: m.loading, manual: m.modelManualSelected, warming: m.warming,
 		editing: m.summaryEditing,
@@ -95,9 +88,9 @@ func (c *testChooser) state(cmd tea.Cmd) chooserState {
 		base: m.baseInput.Value(), vk: m.vkInput.Value(), worktree: m.worktreeInput.Value(), filter: m.filterInput.Value(),
 		focus:  strings.Join(focused, " "),
 		models: strings.Join(m.models, " "), roles: fmt.Sprint(m.cfg.ClaudeModels),
-		message: m.message, loadErr: m.loadErr, roleErr: m.roleErr, pickerRole: m.pickerRole, mainModel: m.mainModel,
+		urlRejected: m.urlRejected,
+		message:     m.message, loadErr: m.loadErr, roleErr: m.roleErr, pickerRole: m.pickerRole, mainModel: m.mainModel,
 		action: m.summaryEditAction, original: m.summaryEditOriginal,
-		notices: strings.Join(c.notices, "; "),
 	}
 	if m.filtered != nil {
 		s.filtered = fmt.Sprint(m.filtered)
@@ -118,7 +111,7 @@ func keyMsg(key string) tea.KeyMsg {
 	special := map[string]tea.KeyType{
 		"enter": tea.KeyEnter, "esc": tea.KeyEsc, "up": tea.KeyUp, "down": tea.KeyDown, "left": tea.KeyLeft,
 		"right": tea.KeyRight, "tab": tea.KeyTab, "delete": tea.KeyDelete, "backspace": tea.KeyBackspace,
-		"ctrl+c": tea.KeyCtrlC, "ctrl+b": tea.KeyCtrlB, "f1": tea.KeyF1, "f2": tea.KeyF2,
+		"ctrl+c": tea.KeyCtrlC, "f1": tea.KeyF1, "f2": tea.KeyF2,
 	}
 	if kind, ok := special[key]; ok {
 		return tea.KeyMsg{Type: kind}
@@ -208,15 +201,11 @@ func keys(k ...string) []string               { return k }
 func TestChooserUpdateEverywhere(t *testing.T) {
 	t.Setenv("PATH", t.TempDir()) // never open the caller's browser
 	warming := func(c *testChooser) { c.warming = true }
-	tabs := func(c *testChooser) { c.cfg.TabBarLine = func() string { return "" } }
 	runUpdateCases(t, []updateCase{
 		{"warming ignores keys", setups(warming), keys("ctrl+c", "enter", "esc"), unchanged},
 		{"interrupt", nil, keys("ctrl+c"), quits(func(s *chooserState) { s.quit = true })},
 		{"interrupt while typing", setups(inBaseURL), keys("ctrl+c"), quits(func(s *chooserState) { s.quit = true })},
 		{"interrupt while confirming", setups(confirmingOn(1)), keys("ctrl+c"), quits(func(s *chooserState) { s.quit = true })},
-		{"back to tabs", setups(tabs, inModel), keys("ctrl+b"), quits(func(s *chooserState) { s.backToTabs = true })},
-		{"sign-out prompt holds ctrl+b", setups(tabs, confirmingOn(1)), keys("ctrl+b"), unchanged},
-		{"no tabs to return to", nil, keys("ctrl+b"), unchanged},
 		{"update", setups(withUpdate), keys("y", "Y"), quits(func(s *chooserState) { s.update = true })},
 		{"update from harness list", setups(withUpdate, inHarness), keys("y"), quits(func(s *chooserState) { s.update = true })},
 		{"update from role list", setups(withUpdate, inRoles), keys("y"), quits(func(s *chooserState) { s.update = true })},
@@ -252,7 +241,7 @@ func TestChooserUpdateSignOutPrompt(t *testing.T) {
 		{"cancel to the key entry", setups(confirmingOn(1), toVirtualKey), keys("esc"), func(s *chooserState) {
 			s.confirming, s.phase, s.focus = false, phaseVirtualKey, "vk"
 		}},
-		{"other keys wait", setups(confirmingOn(1)), keys("x", "up", "ctrl+b", "u"), unchanged},
+		{"other keys wait", setups(confirmingOn(1)), keys("x", "up", "u"), unchanged},
 	})
 }
 
@@ -261,7 +250,7 @@ func TestChooserUpdateTextPhases(t *testing.T) {
 	blank := func(c *testChooser) { c.baseInput.SetValue("  ") }
 	toSummary := func(s *chooserState) { s.phase, s.returnToSummary, s.focus = phaseSummary, false, "" }
 	runUpdateCases(t, []updateCase{
-		{"URL required", setups(inBaseURL, blank), keys("enter"), func(s *chooserState) { s.notices = "error: base URL is required" }},
+		{"URL required", setups(inBaseURL, blank), keys("enter"), func(s *chooserState) { s.urlRejected = true }},
 		{"URL accepted", setups(inBaseURL), keys("enter"), func(s *chooserState) { s.phase, s.focus = phaseVirtualKey, "vk" }},
 		{"URL edited from summary", setups(inBaseURL, fromSummary), keys("enter", "esc"), toSummary},
 		{"escape stays on first screen", setups(inBaseURL), keys("esc"), unchanged},
@@ -358,7 +347,7 @@ func TestChooserUpdateModelPicker(t *testing.T) {
 		{"choose among matches", setups(inModel, typed("c", 2)), keys("enter"), picked("p/c")},
 		{"choose the typed name", setups(inModel, typed(" mine "), manual), keys("enter"), picked("mine")},
 		{"typed name without matches", setups(inModel, typed("mine", noMatch...)), keys("enter"), picked("mine")},
-		{"nothing to choose", setups(inModel, empty), keys("enter"), func(s *chooserState) { s.notices = "error: select a model" }},
+		{"nothing to choose", setups(inModel, empty), keys("enter"), func(s *chooserState) { s.message = "select a model" }},
 		{"choose a role model", setups(inModel, fromSummary, role, at(1)), keys("enter"), func(s *chooserState) {
 			picked("main")(s)
 			s.phase, s.pickerRole, s.roles = phaseClaudeModels, "", "map[opus:p/b]"
@@ -404,7 +393,7 @@ func TestChooserUpdateSummaryEditing(t *testing.T) {
 		{"keep URL", setups(url), keys("enter"), stop},
 		{"keep key", setups(key), keys("enter"), stop},
 		{"keep an empty key", setups(key, blank), keys("enter"), stop},
-		{"URL required", setups(url, blank), keys("enter"), func(s *chooserState) { s.notices = "error: base URL is required" }},
+		{"URL required", setups(url, blank), keys("enter"), func(s *chooserState) { s.urlRejected = true }},
 		{"restore URL", setups(url), keys("esc"), func(s *chooserState) { stop(s); s.base = "https://before" }},
 		{"restore key", setups(key), keys("esc"), func(s *chooserState) { stop(s); s.vk = "before" }},
 		{"type URL", setups(url), keys("x"), func(s *chooserState) { s.base, s.cmd = s.base+"x", "other" }},
@@ -450,7 +439,7 @@ func TestChooserUpdateSummaryShortcuts(t *testing.T) {
 			s.models, s.fetchSeq, s.cmd = "", 1, "other"
 		}},
 		{"own model selection", setups(plain), keys("m"), func(s *chooserState) {
-			s.notices = "error: Codex CLI manages its own model selection"
+			s.message = "Codex CLI manages its own model selection"
 		}},
 		{"role models", setups(onClaude), keys("c"), func(s *chooserState) { s.phase, s.summary = phaseClaudeModels, 3 }},
 		{"no role models", nil, keys("c"), unchanged},
@@ -467,9 +456,9 @@ func TestChooserUpdateMessages(t *testing.T) {
 		c.filterInput.Blur()
 		c.filterInput.SetValue("old")
 	}
-	arrived := func(models, loadErr, notices string) func(*chooserState) {
+	arrived := func(models, loadErr string) func(*chooserState) {
 		return func(s *chooserState) {
-			s.loading, s.models, s.loadErr, s.notices = false, models, loadErr, notices
+			s.loading, s.models, s.loadErr = false, models, loadErr
 			s.model, s.manual, s.filtered, s.filter, s.focus = 0, false, "", "", "filter"
 		}
 	}
@@ -480,14 +469,14 @@ func TestChooserUpdateMessages(t *testing.T) {
 		msg   tea.Msg
 		want  func(*chooserState)
 	}{
-		{"models", setups(loading), modelsMsg{seq: 2, models: []string{"x", "y"}}, arrived("x y", "", "")},
-		{"fetch error", setups(loading), modelsMsg{seq: 2, models: []string{"x"}, err: errors.New("down")}, arrived("", "down", "error: down")},
-		{"no models", setups(loading), modelsMsg{seq: 2}, arrived("", none, "info: "+none)},
+		{"models", setups(loading), modelsMsg{seq: 2, models: []string{"x", "y"}}, arrived("x y", "")},
+		{"fetch error", setups(loading), modelsMsg{seq: 2, models: []string{"x"}, err: errors.New("down")}, arrived("", "down")},
+		{"no models", setups(loading), modelsMsg{seq: 2}, arrived("", none)},
 		{"late answer", setups(loading), modelsMsg{seq: 1, models: []string{"x"}}, unchanged},
 		{"picker closed", setups(loading, inHarness), modelsMsg{seq: 2, models: []string{"x"}}, unchanged},
 		{"warm up done", setups(func(c *testChooser) { c.warming = true }), warmupDoneMsg{}, func(s *chooserState) { s.warming = false }},
-		{"resize", setups(func(c *testChooser) { c.cfg.ReservedRows = 1 }), tea.WindowSizeMsg{Width: 90, Height: 30}, func(s *chooserState) {
-			s.width, s.height, s.cmd = 90, 29, "clear screen"
+		{"resize", nil, tea.WindowSizeMsg{Width: 90, Height: 30}, func(s *chooserState) {
+			s.width, s.height, s.cmd = 90, 30, "clear screen"
 		}},
 		{"resize keeps a minimum height", nil, tea.WindowSizeMsg{Width: 5, Height: 3}, func(s *chooserState) {
 			s.width, s.height, s.cmd = 5, 10, "clear screen"
@@ -570,7 +559,7 @@ func TestChooserPerformSummaryAction(t *testing.T) {
 			s.models, s.fetchSeq, s.cmd = "", 1, "other"
 		}},
 		{"own model selection", setups(plain), summaryActionModel, func(s *chooserState) {
-			s.notices = "error: Codex CLI manages its own model selection"
+			s.message = "Codex CLI manages its own model selection"
 		}},
 		{"role models", setups(onClaude), summaryActionClaudeModels, func(s *chooserState) { s.phase = phaseClaudeModels }},
 		{"no dashboard without URL", setups(blank), summaryActionDashboard, unchanged},
@@ -593,13 +582,189 @@ func TestChooserPerformSummaryAction(t *testing.T) {
 	}
 }
 
-// Without a notifier, notices stay on the chooser itself.
-func TestChooserNoticeWithoutNotifier(t *testing.T) {
+// A message or load error is on the screen once.
+func TestChooserShowsNoticesOnce(t *testing.T) {
+	const text = "exit status 3"
+	for name, set := range map[string]chooserSetup{
+		"message":    func(c *testChooser) { c.message = text },
+		"load error": func(c *testChooser) { inModel(c); c.applyFetchError(text) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := newTestChooser()
+			set(c)
+			if got := strings.Count(c.View(), text); got != 1 {
+				t.Errorf("shown %d times", got)
+			}
+		})
+	}
+}
+
+// What one screen said is not carried to the next, so esc closes the picker.
+func TestChooserNoticeEndsWithItsScreen(t *testing.T) {
 	c := newTestChooser()
-	c.cfg.Notify = nil
-	c.cfg.Harnesses[1].SupportsModelOverride = false
-	next, _ := c.Update(keyMsg("m"))
-	if got := next.(chooserModel).message; got != "Codex CLI manages its own model selection" {
-		t.Errorf("message = %q", got)
+	c.message = "Signed in with Enterprise SSO"
+	c.chooserModel = press(c.chooserModel, "m")
+	c.chooserModel = press(c.chooserModel, "esc")
+	if c.phase != phaseSummary || c.message != "" {
+		t.Errorf("phase = %v, message = %q", c.phase, c.message)
+	}
+
+	inHarness(c)
+	c.chooserModel = press(c.chooserModel, "enter")
+	c.applyFetchError("down")
+	c.chooserModel = press(c.chooserModel, "esc")
+	if c.phase != phaseHarness || c.loadErr != "" {
+		t.Errorf("phase = %v, load error = %q", c.phase, c.loadErr)
+	}
+
+	inBaseURL(c)
+	url := c.baseInput.Value()
+	c.baseInput.SetValue("")
+	c.chooserModel = press(c.chooserModel, "enter")
+	c.baseInput.SetValue(url)
+	c.chooserModel = press(c.chooserModel, "enter")
+	if c.message != "" {
+		t.Errorf("message after a valid URL = %q", c.message)
+	}
+
+	inBaseURL(c)
+	c.phase = phaseSummary
+	editing(summaryActionBaseURL, url)(c)
+	c.baseInput.SetValue("")
+	c.chooserModel = press(c.chooserModel, "enter")
+	c.baseInput.SetValue(url)
+	c.chooserModel = press(c.chooserModel, "enter")
+	if c.message != "" {
+		t.Errorf("message after a valid edit = %q", c.message)
+	}
+
+	c.phase = phaseSummary
+	editing(summaryActionBaseURL, url)(c)
+	c.baseInput.SetValue("")
+	c.chooserModel = press(c.chooserModel, "enter")
+	c.chooserModel = press(c.chooserModel, "esc")
+	if c.message != "" {
+		t.Errorf("message after a cancelled edit = %q", c.message)
+	}
+}
+
+// applyFetchError answers the latest model fetch with an error.
+func (c *testChooser) applyFetchError(text string) {
+	next, _ := c.Update(modelsMsg{seq: c.fetchSeq, err: errors.New(text)})
+	c.chooserModel = next.(chooserModel)
+}
+
+func TestChooserWrapsLongNotices(t *testing.T) {
+	long := strings.Repeat("dial error ", 20) + "refused"
+	for name, set := range map[string]func(*testChooser){
+		"message":    func(c *testChooser) { c.message = long },
+		"load error": func(c *testChooser) { c.loadErr = long },
+	} {
+		c := newTestChooser()
+		c.width = 60
+		set(c)
+		var body strings.Builder
+		c.writeViewNotices(&body, newChooserStyles(), c.width)
+		if got := body.String(); lipgloss.Width(got) > c.width || !strings.Contains(got, "refused") {
+			t.Errorf("%s: width %d, %q", name, lipgloss.Width(got), got)
+		}
+	}
+}
+
+// A long notice does not move the content under it.
+func TestChooserLongNoticeKeepsAlignment(t *testing.T) {
+	column := func(view, text string) int {
+		for _, line := range strings.Split(view, "\n") {
+			if before, _, found := strings.Cut(line, text); found {
+				return lipgloss.Width(before)
+			}
+		}
+		return -1
+	}
+	for name, long := range map[string]string{
+		"words":    strings.Repeat("dial error ", 20) + "refused",
+		"unbroken": "https://gw.example/" + strings.Repeat("a", 200),
+	} {
+		for _, screen := range []struct {
+			name, row string
+			set       chooserSetup
+		}{
+			{"ready", "Codex CLI", func(*testChooser) {}},
+			{"agents", "Gemini CLI", inHarness},
+		} {
+			t.Run(screen.name+"/"+name, func(t *testing.T) {
+				c := newTestChooser()
+				c.width, c.plainLayout = 80, false
+				screen.set(c)
+				want := column(c.View(), screen.row)
+				c.message = long
+				if got := column(c.View(), screen.row); want <= 0 || got != want {
+					t.Errorf("column of %q = %d, want %d\n%s", screen.row, got, want, c.View())
+				}
+			})
+		}
+	}
+}
+
+// Editing a value on the Ready screen keeps a message about something else.
+func TestChooserEditKeepsOtherMessage(t *testing.T) {
+	const text = "exit status 3"
+	for _, action := range []summaryAction{summaryActionVirtualKey, summaryActionBaseURL} {
+		for _, leave := range []string{"esc", "enter"} {
+			c := newTestChooser()
+			c.message = text
+			c.startSummaryEdit(action)
+			c.chooserModel = press(c.chooserModel, leave)
+			if c.message != text {
+				t.Errorf("action %v, %s: message = %q", action, leave, c.message)
+			}
+		}
+	}
+}
+
+// The missing URL complaint ends with typing and keeps the other message.
+func TestChooserTypingDropsURLRequired(t *testing.T) {
+	const required, other = "base URL is required", "exit status 3"
+	for name, set := range map[string]chooserSetup{
+		"step":         inBaseURL,
+		"ready screen": func(c *testChooser) { c.startSummaryEdit(summaryActionBaseURL) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := newTestChooser()
+			set(c)
+			c.message = other
+			c.baseInput.SetValue("")
+			for _, step := range []struct {
+				key      string
+				required bool
+			}{{"enter", true}, {" ", true}, {"h", false}} {
+				c.chooserModel = press(c.chooserModel, step.key)
+				view := c.View()
+				if strings.Contains(view, required) != step.required || !strings.Contains(view, other) {
+					t.Errorf("after %q: %s", step.key, view)
+				}
+			}
+		})
+	}
+}
+
+// A popup holds the notice, and the sign-out confirmation hides it.
+func TestChooserNoticeAndPopups(t *testing.T) {
+	const text = "exit status 3"
+	for _, plain := range []bool{false, true} {
+		c := newTestChooser()
+		c.width, c.plainLayout, c.message = 80, plain, text
+		if !strings.Contains(c.View(), text) {
+			t.Errorf("plain %v: notice missing", plain)
+		}
+		inHarness(c)
+		fromSummary(c)
+		if view := c.View(); strings.Index(view, text) < strings.Index(view, "╭") {
+			t.Errorf("plain %v: notice outside the popup\n%s", plain, view)
+		}
+		c.phase, c.confirmingLogout = phaseSummary, true
+		if view := c.View(); strings.Contains(view, text) {
+			t.Errorf("plain %v: notice over the sign-out popup\n%s", plain, view)
+		}
 	}
 }

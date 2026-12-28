@@ -10,7 +10,7 @@ Bifrost CLI (`github.com/maximhq/bifrost/cli`, binary `bifrost`): an interactive
 | `main.go` | Build `command.Runner`, run it, map the error to an exit code |
 | `command` | Command tree, global flags, context and credential resolution, resources, `api`, `auth`, `configure` and receipts |
 | `app` | Interactive launcher loop around chooser, install, MCP attach and launch |
-| `runtime` | Child env and argv, PTY passthrough, tab multiplexer (`--tabs`) |
+| `runtime` | Child env and argv, PTY passthrough |
 | `harness` | Harness registry, temporary and persistent native config, Claude role models, project headers |
 | `client` | Gateway HTTP transport: auth modes, refresh-and-retry, streaming, URL safety |
 | `browserauth` | Browser PKCE sign-in, token refresh and logout calls |
@@ -65,7 +65,7 @@ update      -> config, envvar
 1. Load `state.json` and `config.json`; move a `virtual_key` found in config into the keyring.
 2. Background update check; offer self-update.
 3. Loop: `tui.RunChooser` -> URL change, SSO login/logout or install -> persist state and config -> `mcp.AttachBestEffort` -> `runtime.LaunchSpec`.
-4. `runtime.RunInteractive` (default) or `RunTabbed`; on exit, back to the chooser.
+4. `runtime.RunInteractive`; on exit, back to the chooser.
 
 **Harness launch** (`bifrost run X` / `bifrost X`, and the launcher)
 1. Direct only: unless `--skip-verify`, check the binary and `GET /v1/models`.
@@ -73,7 +73,7 @@ update      -> config, envvar
 3. `PrepareCommand`: `BuildEnv` -> `Harness.PreLaunch` -> Claude role env -> project headers -> temporary Claude `--settings`.
    Pi, OpenCode and Copilot writers ask `LaunchSpec.Models` for the gateway's chat models, which fetches `/v1/models` on first
    use (`app.ModelLookup`).
-4. Run in a PTY (Windows: piped stdio, no tabs); run cleanups.
+4. Run in a PTY (Windows: piped stdio); run cleanups.
 
 **Persistent configure** (`command/agentconfig.go`; virtual key required, or an SSO session for Claude)
 1. Snapshot native files (`NativeConfigPaths`) into `receipts/<context>-<agent>.json`, `pending: true`.
@@ -133,7 +133,7 @@ update      -> config, envvar
 <!-- /generated -->
 - **Env read**: the [environment table](../website/src/content/docs/guides/contexts.md), plus the internal ones below.
 <!-- generated:internal-env -->
-- **Internal env**: `BIFROST_SESSION`, `BIFROST_STATE_PATH`, `BIFROST_CLAUDE_ROLE_ENV`, `BIFROST_CLAUDE_CURSOR_TRACE`.
+- **Internal env**: `BIFROST_SESSION`, `BIFROST_STATE_PATH`, `BIFROST_CLAUDE_ROLE_ENV`.
 <!-- /generated -->
 - **Env set for harnesses**: `BIFROST_SESSION`, `BIFROST_BASE_URL`, `BIFROST_CONTEXT`, `BIFROST_STATE_PATH`,
   `BIFROST_MODEL`, `BIFROST_CLAUDE_ROLE_ENV`, plus per-harness URL, key and model variables.
@@ -178,12 +178,10 @@ For that version only, after the install check, the workflow deploys `website/` 
 - `auto_install_harness` and `auto_attach_mcp` are unused; MCP attach always runs in the launcher, never on direct launch.
 - The launch banner says "Enterprise SSO" whenever a token exists, even if the harness uses the virtual key.
 - Catalog tests and generation need the downloaded spec, pinned to an upstream commit in `scripts/fetch-openapi.sh`.
-- Tab mode does not survive some malformed escape sequences from a harness, and loses a character split across two reads.
-  Four of the seven fuzz targets find such inputs, so the weekly fuzz run fails until they are fixed.
 
 ## Checks
 
 [Development](../website/src/content/docs/reference/development.md) describes the check scripts and CI
 ([ADR-0002](documents/architecture/adr/0002-enforce-quality-gates-in-ci.md)).
-Weekly, `fuzz.yml` fuzzes the terminal stream, endpoint and redirect code, and `upstream-drift.yml`
+Weekly, `fuzz.yml` fuzzes the endpoint and redirect code, and `upstream-drift.yml`
 compares the operation catalog with upstream `dev`.

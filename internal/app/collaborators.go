@@ -19,7 +19,6 @@ type collaborators struct {
 	confirmInstall func(header, harnessLabel, command string) (bool, error)
 	confirmUpdate  func(header, version string, in io.Reader, out io.Writer) (bool, error)
 	runInteractive interactiveSessionRunner
-	runTabbed      func(ctx context.Context, stdout, stderr io.Writer, version, updateVersion string, newTabFn runtime.NewTabFunc) error
 	attachMCP      func(ctx context.Context, stdout, stderr io.Writer, h harness.Harness, baseURL, vk string)
 	ensureNPM      func() error
 	runInstall     func(ctx context.Context, stdout, stderr io.Writer, h harness.Harness) error
@@ -34,7 +33,6 @@ func realCollaborators() collaborators {
 		confirmInstall: tui.RunConfirmInstall,
 		confirmUpdate:  tui.RunConfirmUpdateIO,
 		runInteractive: runtime.RunInteractive,
-		runTabbed:      runtime.RunTabbed,
 		attachMCP:      mcp.AttachBestEffort,
 		ensureNPM:      installer.EnsureNPM,
 		runInstall:     installer.RunInstall,

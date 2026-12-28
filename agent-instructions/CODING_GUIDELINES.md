@@ -62,9 +62,8 @@ Version control: see [VERSION_CONTROL.md](VERSION_CONTROL.md).
 - Tests do not assign package-level variables; inject the dependency instead (`isolation_test.go`).
 - Golden files in `internal/command/testdata` hold help, completion and usage errors. After an intended change,
   run `go test ./internal/command -run Golden -update`.
-  `internal/runtime/testdata` holds tab frames and popups: `go test ./internal/runtime -run Render -update`.
-- Fuzz targets check properties of the code that reads terminal output, URLs and paths. Their seeds run with
-  `go test`. Run one with `go test -run '^$' -fuzz '^FuzzNormalize$' -fuzztime 60s ./internal/runtime`.
+- Fuzz targets check properties of the code that reads URLs and paths. Their seeds run with
+  `go test`. Run one with `go test -run '^$' -fuzz '^FuzzBuildEndpoint$' -fuzztime 60s ./internal/client`.
   List a new target in `fuzz.yml`, and commit a failing input from `testdata/fuzz` together with its fix.
 - Process-level behaviour (configure, launch, exit codes) is covered by
   [scripts/testconfigure.py](../scripts/testconfigure.py).

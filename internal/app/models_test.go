@@ -2,7 +2,6 @@ package app
 
 import (
 	"bytes"
-	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -11,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/maximhq/bifrost/cli/internal/harness"
-	"github.com/maximhq/bifrost/cli/internal/runtime"
 	"github.com/maximhq/bifrost/cli/internal/ui/tui"
 )
 
@@ -90,28 +88,5 @@ func TestRunLaunchSpecPricesModels(t *testing.T) {
 
 	if got := priced(f.specs[0].Models("p/m"), "p/m"); got == nil || got.Output != 2 {
 		t.Errorf("price = %+v; stderr %q", got, f.errOut.String())
-	}
-}
-
-// TestRunTabbedReportsPriceWarningsAsNotices keeps warnings visible in tab mode,
-// where the next frame paints over stderr.
-func TestRunTabbedReportsPriceWarningsAsNotices(t *testing.T) {
-	f := newRunFixture(t, Options{Tabs: true})
-	f.writeConfig(`{"base_url":"https://gw.example"}`)
-	f.choosers = []chooserStep{pick(tui.ChooserResult{Harness: "pi", Model: "p/m", VirtualKey: "sk-bf-vk"})}
-	var notices []string
-	f.app.runTabbed = func(ctx context.Context, _, _ io.Writer, _, _ string, newTab runtime.NewTabFunc) error {
-		spec, err := newTab(ctx, func(_ runtime.TabNoticeLevel, message string) { notices = append(notices, message) }, nil, nil, nil)
-		if err != nil {
-			return err
-		}
-		spec.Models("p/m")
-		return runtime.ErrQuit
-	}
-
-	f.run()
-
-	if len(notices) != 1 || !strings.Contains(notices[0], `no price for model "p/m"`) || strings.Contains(f.errOut.String(), "price") {
-		t.Errorf("notices = %q, stderr = %q", notices, f.errOut.String())
 	}
 }

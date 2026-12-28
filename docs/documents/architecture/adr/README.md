@@ -9,3 +9,4 @@
 | [0005](0005-publish-a-starlight-documentation-site-on-release.md) | Publish a Starlight documentation site on release | accepted | 2026-12-26 |
 | [0006](0006-restore-copilot-cli-configuration-per-entry.md) | Restore Copilot CLI configuration per entry | accepted | 2026-12-27 |
 | [0007](0007-configure-claude-code-with-a-token-helper.md) | Configure Claude Code with a token helper | accepted | 2026-12-27 |
+| [0008](0008-remove-tab-mode.md) | Remove tab mode | accepted | 2026-12-28 |

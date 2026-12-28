@@ -105,8 +105,6 @@ Usage of bifrost launch:
     	path to config.json
   -no-resume
     	skip resume flow and open setup
-  -tabs
-    	run harnesses in the Bifrost terminal multiplexer
   -worktree string
     	create a git worktree for the session
 $ bifrost claude --help

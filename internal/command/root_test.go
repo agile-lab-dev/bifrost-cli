@@ -901,17 +901,24 @@ func TestContextAddPreservesLocalBaseURLFlag(t *testing.T) {
 	}
 }
 
-func TestLauncherHelpDocumentsOptionalTabbedMode(t *testing.T) {
+func TestTabsFlagIsUnknown(t *testing.T) {
+	for _, args := range [][]string{{"--tabs"}, {"launch", "--tabs"}} {
+		runner := &Runner{Out: &bytes.Buffer{}, ErrOut: &bytes.Buffer{}, checkOnly: true}
+		err := runner.Run(context.Background(), args)
+		if err == nil || !strings.Contains(err.Error(), "flag") || !strings.Contains(err.Error(), "tabs") {
+			t.Errorf("Run(%q) = %v, want an unknown-flag error", args, err)
+		}
+	}
+}
+
+func TestLauncherHelpOmitsTabs(t *testing.T) {
 	errOut := &bytes.Buffer{}
 	runner := &Runner{Out: &bytes.Buffer{}, ErrOut: errOut}
 	if err := runner.runLauncher(context.Background(), []string{"--help"}); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(errOut.String(), "-tabs") {
-		t.Fatalf("launcher help = %q, want tabs option", errOut.String())
-	}
-	if !isLegacyLauncherInvocation([]string{"--tabs"}) {
-		t.Fatal("bare --tabs invocation was not routed to the launcher")
+	if strings.Contains(errOut.String(), "-tabs") {
+		t.Fatalf("launcher help = %q, want no tabs option", errOut.String())
 	}
 }
 

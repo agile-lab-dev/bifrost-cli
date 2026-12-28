@@ -1,4 +1,4 @@
-// Package runtime prepares a coding agent's environment and arguments and runs it, natively or in tabs.
+// Package runtime prepares a coding agent's environment and arguments and runs it.
 package runtime
 
 import (

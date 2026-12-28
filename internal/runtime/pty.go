@@ -144,3 +144,9 @@ func relayTerminalInput(destination io.Writer, source *os.File, stop <-chan stru
 		return
 	}
 }
+
+func hostCursorResetSequence() string {
+	// Restore a visible default cursor in case the child CLI hid it or left a
+	// custom DECSCUSR shape behind.
+	return "\x1b[0 q\x1b[?25h"
+}

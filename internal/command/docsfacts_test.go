@@ -14,14 +14,12 @@ import (
 	"github.com/maximhq/bifrost/cli/internal/browserauth"
 	"github.com/maximhq/bifrost/cli/internal/envvar"
 	"github.com/maximhq/bifrost/cli/internal/output"
-	"github.com/maximhq/bifrost/cli/internal/runtime"
 	"github.com/maximhq/bifrost/cli/internal/secrets"
 	"github.com/maximhq/bifrost/cli/internal/update"
 )
 
 // TestDocsFacts checks hand-written text that repeats a Go constant.
 func TestDocsFacts(t *testing.T) {
-	ctrl := func(key int) string { return "`Ctrl+" + string(rune('A'+key-1)) + "`" }
 	numbers := strings.Fields("zero one two three four five six seven eight nine ten")
 	installer := update.ReleasesURL + "/latest/download/install."
 	for page, facts := range map[string][]string{
@@ -31,9 +29,6 @@ func TestDocsFacts(t *testing.T) {
 		docsRoot + "reference/cli.md": {
 			fmt.Sprintf(`"Unavailable" (`+"`%d`"+`)`, ExitUnavailable),
 			fmt.Sprintf("`status` and `auth status` exit `%d` when a check fails; `doctor` exits `%d`", ExitSuccess, ExitGeneral),
-		},
-		docsRoot + "start/launcher.md": {
-			ctrl(runtime.PrefixKey) + ", or " + ctrl(runtime.TmuxPrefixKey) + " inside tmux",
 		},
 		docsRoot + "guides/management.md": {"limited to " + strconv.Itoa(maxInputBytes>>20) + " MiB"},
 		docsRoot + "guides/enterprise-sso.md": {

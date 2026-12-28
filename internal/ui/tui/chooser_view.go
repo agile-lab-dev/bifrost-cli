@@ -38,18 +38,44 @@ func (m chooserModel) View() string {
 		w = 80
 	}
 
-	// Build the phase content as two parts: a centered title and a left-aligned body
-	var body strings.Builder
-	m.writeViewNotices(&body, st)
+	// Build the phase content as a centered title, the notices and a left-aligned body
+	var noticeText, body strings.Builder
+	m.writeViewNotices(&noticeText, st, w)
+	notices := noticeText.String()
+	switch {
+	case m.confirmingLogout: // the sign-out popup shows none
+		notices = ""
+	case m.popupOverSummary(): // the popup takes them in with the body
+		body.WriteString(notices)
+		notices = ""
+	}
 	title, footer := m.viewPhase(&body, st, w)
 
-	return m.layoutView(st, title, body.String(), footer, w)
+	return m.layoutView(st, title, notices, body.String(), footer, w)
+}
+
+// popupOverSummary reports whether the phase is a popup over the Ready screen.
+func (m chooserModel) popupOverSummary() bool {
+	return m.phase == phaseClaudeModels ||
+		m.returnToSummary && (m.phase == phaseHarness || m.phase == phaseModel || m.phase == phaseWorktree)
+}
+
+// renderWrapped renders text, wrapped if it is wider than width columns.
+func renderWrapped(style lipgloss.Style, text string, width int) string {
+	if lipgloss.Width(text) > width {
+		style = style.Width(width) // the renderer cuts longer lines
+	}
+	return style.Render(text)
 }
 
 // writeViewNotices writes what goes above the content of every phase.
-func (m chooserModel) writeViewNotices(body *strings.Builder, st chooserStyles) {
-	if m.message != "" && m.cfg.Notify == nil {
-		body.WriteString(st.hint.Render(m.message))
+func (m chooserModel) writeViewNotices(body *strings.Builder, st chooserStyles, w int) {
+	if m.message != "" {
+		body.WriteString(renderWrapped(st.hint, m.message, w))
+		body.WriteString("\n\n")
+	}
+	if m.urlRejected && strings.TrimSpace(m.baseInput.Value()) == "" {
+		body.WriteString(st.hint.Render("base URL is required"))
 		body.WriteString("\n\n")
 	}
 	if updateVersion := strings.TrimSpace(m.cfg.UpdateVersion); updateVersion != "" {
@@ -58,24 +84,22 @@ func (m chooserModel) writeViewNotices(body *strings.Builder, st chooserStyles) 
 		body.WriteString(st.accent.Render("press y to update now"))
 		body.WriteString("\n\n")
 	}
-	// Notifications are not visible behind a popup, so popups show load errors.
-	if m.loadErr != "" && (m.cfg.Notify == nil || m.returnToSummary) {
-		body.WriteString(st.errorStyle.Render(m.loadErr))
+	if m.loadErr != "" {
+		body.WriteString(renderWrapped(st.errorStyle, m.loadErr, w))
 		body.WriteString("\n\n")
 	}
 }
 
-// layoutView places the logo, title, body and footer on a screen w columns wide.
-func (m chooserModel) layoutView(st chooserStyles, title, bodyStr, footer string, w int) string {
+// layoutView places the logo, title, notices, body and footer on a screen w
+// columns wide.
+func (m chooserModel) layoutView(st chooserStyles, title, notices, bodyStr, footer string, w int) string {
 	h := m.height
 	if h == 0 {
 		h = 24
 	}
 
-	hideLogo := m.phase == phaseClaudeModels ||
-		m.returnToSummary && (m.phase == phaseHarness || m.phase == phaseModel || m.phase == phaseWorktree)
 	logoBlock := ""
-	if !hideLogo {
+	if !m.popupOverSummary() {
 		logoBlock = logo.Render(w, true)
 	}
 
@@ -84,12 +108,10 @@ func (m chooserModel) layoutView(st chooserStyles, title, bodyStr, footer string
 
 	// Compose: vertically center logo+content, footer at bottom
 	// Center body: per-line for input phases, block-aligned for harness/summary
-	var alignedBody string
+	align := centerBlockLeft
 	switch m.phase {
 	case phaseBaseURL, phaseVirtualKey, phaseWorktree, phaseModel:
-		alignedBody = centerBlock(bodyStr, w)
-	default:
-		alignedBody = centerBlockLeft(bodyStr, w)
+		align = centerBlock
 	}
 
 	// Combine title (if any) + body into content
@@ -98,11 +120,16 @@ func (m chooserModel) layoutView(st chooserStyles, title, bodyStr, footer string
 		content.WriteString(centerLine(title, w))
 		content.WriteString("\n\n")
 	}
-	content.WriteString(alignedBody)
+	// Notices are aligned on their own, so a wide one does not move the body.
+	if notices != "" {
+		content.WriteString(align(strings.TrimRight(notices, "\n"), w))
+		content.WriteString("\n\n")
+	}
+	content.WriteString(align(bodyStr, w))
 	contentStr := content.String()
 
 	if m.plainLayout {
-		return renderPlainChooserView(title, bodyStr, footer)
+		return renderPlainChooserView(title, notices+bodyStr, footer)
 	}
 
 	logoLines := 0
@@ -151,13 +178,6 @@ func (m chooserModel) layoutView(st chooserStyles, title, bodyStr, footer string
 		out.WriteString(wrapFooter(footer, w))
 	} else {
 		out.WriteString(centerLine(footer, w))
-	}
-
-	// Append the tab bar so it is part of Bubble Tea's render and survives
-	// screen clears on resize.
-	if m.cfg.TabBarLine != nil {
-		out.WriteString("\n\n")
-		out.WriteString(m.cfg.TabBarLine())
 	}
 
 	return out.String()

@@ -39,7 +39,6 @@ func claudeChooser(id, model string, roles map[string]string) chooserModel {
 		Model:        model,
 		Harnesses:    []HarnessOption{{ID: id, Label: id, Installed: true, SupportsModelOverride: true}},
 		ClaudeModels: roles,
-		Notify:       func(string, bool) {},
 		FetchModels: func(context.Context, string, string) ([]string, error) {
 			return []string{"p/a", "p/b"}, nil
 		},

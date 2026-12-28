@@ -34,7 +34,7 @@ func TestRunQuitFromFirstChooser(t *testing.T) {
 		t.Errorf("output = %q, %q", f.out.String(), f.errOut.String())
 	}
 	got := f.configs[0]
-	if got.Notify == nil || got.FetchModels == nil || got.SaveClaudeModel == nil || got.TabBarLine != nil || got.Input != nil {
+	if got.FetchModels == nil || got.SaveClaudeModel == nil {
 		t.Error("chooser callbacks differ")
 	}
 	var ids []string
@@ -52,7 +52,7 @@ func TestRunQuitFromFirstChooser(t *testing.T) {
 	if !slices.Equal(ids, harness.IDs()) {
 		t.Errorf("harnesses = %v", ids)
 	}
-	got.Harnesses, got.Notify, got.FetchModels, got.SaveClaudeModel = nil, nil, nil, nil
+	got.Harnesses, got.FetchModels, got.SaveClaudeModel = nil, nil, nil
 	want := tui.ChooserConfig{
 		Version: "v1.0.0", Commit: "abc123", ConfigSrc: f.configPath(),
 		BaseURL: testGateway, Harness: "codex", Model: "p/m", Worktree: "wt",
@@ -312,7 +312,6 @@ func TestRunChooserCallbacks(t *testing.T) {
 	f := newRunFixture(t, Options{})
 	f.writeConfig(`{"base_url":"https://gw.example"}`)
 	f.choosers = []chooserStep{func(cfg tui.ChooserConfig) (tui.ChooserResult, error) {
-		cfg.Notify("ignored outside tabs", true)
 		models, err := cfg.FetchModels(context.Background(), testGateway, "sk-bf-vk")
 		if err != nil || !slices.Equal(models, []string{"p/m"}) {
 			t.Errorf("models = %v, %v", models, err)
@@ -344,8 +343,7 @@ func TestRunReturnsChooserErrors(t *testing.T) {
 		err    error
 		want   error
 	}{
-		"failure":      {err: broken, want: broken},
-		"back to tabs": {result: tui.ChooserResult{BackToTabs: true}, want: cliruntime.ErrBackToTabs},
+		"failure": {err: broken, want: broken},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newRunFixture(t, Options{})
@@ -503,6 +501,11 @@ func TestRunKeepsChoicesAcrossInstallRequest(t *testing.T) {
 	if got := chooserValues(f.configs[1]); !slices.Equal(got, want) {
 		t.Errorf("next chooser = %q, want %q", got, want)
 	}
+}
+
+// chooserValues are the choices a chooser opens with.
+func chooserValues(c tui.ChooserConfig) []string {
+	return []string{c.BaseURL, c.VirtualKey, c.Harness, c.Model, c.Worktree}
 }
 
 // signedIn stores an SSO session for the default profile at testGateway.

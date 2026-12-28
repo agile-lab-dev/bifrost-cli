@@ -516,26 +516,6 @@ func TestChooserAuthSummaryReflectsEditedBaseURL(t *testing.T) {
 	}
 }
 
-// TestChooserReservesCtrlBForTabbedMode verifies native launcher sessions do
-// not exit the chooser for a tab-manager shortcut that is unavailable there.
-func TestChooserReservesCtrlBForTabbedMode(t *testing.T) {
-	t.Run("native", func(t *testing.T) {
-		model := newChooserModel(ChooserConfig{})
-		updated, _ := model.Update(tea.KeyMsg{Type: tea.KeyCtrlB})
-		if updated.(chooserModel).backToTabs {
-			t.Fatal("native chooser treated ctrl+b as a tab-manager shortcut")
-		}
-	})
-
-	t.Run("tabbed", func(t *testing.T) {
-		model := newChooserModel(ChooserConfig{TabBarLine: func() string { return "tabs" }})
-		updated, _ := model.Update(tea.KeyMsg{Type: tea.KeyCtrlB})
-		if !updated.(chooserModel).backToTabs {
-			t.Fatal("tabbed chooser did not retain ctrl+b shortcut")
-		}
-	})
-}
-
 func TestChooserSummaryVirtualKeyVisibleWhileEditing(t *testing.T) {
 	m := newChooserModel(ChooserConfig{
 		BaseURL:    "http://localhost:8080",

@@ -73,8 +73,6 @@ func TestTTYPathSkipsDevTTY(t *testing.T) { runTTYChild(t, "lookup", "") }
 
 func TestSessionIdlesAndRelaysKeys(t *testing.T) { runTTYChild(t, "session", "hello\r") }
 
-func TestTabbedSessionIdles(t *testing.T) { runTTYChild(t, "tabbed", "") }
-
 func runTTYChild(t *testing.T, name, keys string) {
 	t.Helper()
 	cmd := exec.Command(os.Args[0], "-test.run=^TestTTYChild$", "-test.v")
@@ -112,14 +110,6 @@ func TestTTYChild(t *testing.T) {
 		cmd := exec.Command("sh", "-c", "read -r line; echo got:$line; sleep 1")
 		if err := runWithPTY(context.Background(), os.Stdout, cmd); err != nil {
 			t.Fatal(err)
-		}
-	case "tabbed":
-		spec := stubAgent(t)
-		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-		defer cancel()
-		defer assertIdle(t, cpuTime(t))
-		if err := RunTabbed(ctx, os.Stdout, os.Stderr, "1.2.3", "", answer(&spec, nil)); ctx.Err() == nil {
-			t.Fatalf("RunTabbed() = %v before the timeout", err)
 		}
 	default:
 		t.Skip("run by the tests above")
