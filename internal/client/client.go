@@ -134,8 +134,11 @@ func New(baseURL string, credentials Credentials, timeout time.Duration) *Client
 // errRedirectRefused marks a redirect rejectInsecureRedirect would not follow.
 var errRedirectRefused = errors.New("refusing to follow")
 
+// maxRedirects is the hop limit of Go's default redirect policy.
+const maxRedirects = 10
+
 // rejectInsecureRedirect blocks a redirect that changes scheme, host or
-// effective port.
+// effective port, and stops a chain after maxRedirects requests.
 // Go's default client only strips the Authorization and Cookie-family
 // headers, and only when a redirect changes host — a custom header this
 // client sends, such as x-bf-vk (the virtual key), is always forwarded
@@ -149,6 +152,9 @@ var errRedirectRefused = errors.New("refusing to follow")
 func rejectInsecureRedirect(req *http.Request, via []*http.Request) error {
 	if len(via) == 0 {
 		return nil
+	}
+	if len(via) >= maxRedirects {
+		return fmt.Errorf("%w redirect after %d requests", errRedirectRefused, maxRedirects)
 	}
 	previous := via[len(via)-1].URL
 	target := &url.URL{Scheme: req.URL.Scheme, Host: req.URL.Host, Path: req.URL.Path, RawPath: req.URL.RawPath}

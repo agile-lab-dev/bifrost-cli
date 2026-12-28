@@ -68,3 +68,31 @@ func TestClientRejectsRedirectToAnotherPort(t *testing.T) {
 		t.Fatal("redirect target received a request")
 	}
 }
+
+// TestClientStopsRedirectLoop verifies a gateway that redirects to itself gets
+// the standard ten requests, not one per round trip until a timeout.
+func TestClientStopsRedirectLoop(t *testing.T) {
+	var requests atomic.Int64
+	gateway := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		http.Redirect(w, r, r.URL.Path, http.StatusTemporaryRedirect)
+	}))
+	defer gateway.Close()
+
+	api := New(gateway.URL, Credentials{}, time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	want := "request gateway: refusing to follow redirect after 10 requests"
+	for path, do := range map[string]func() error{
+		"buffered": func() error { _, err := api.Do(ctx, Request{Path: "/x"}); return err },
+		"stream":   func() error { return api.Stream(ctx, Request{Path: "/x"}, io.Discard) },
+	} {
+		requests.Store(0)
+		if err := do(); err == nil || err.Error() != want {
+			t.Errorf("%s: error = %v, want %q", path, err, want)
+		}
+		if got := requests.Load(); got != 10 {
+			t.Errorf("%s: requests = %d, want 10", path, got)
+		}
+	}
+}

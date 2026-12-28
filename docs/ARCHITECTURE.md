@@ -154,7 +154,7 @@ update      -> config, envvar
 - A Claude launch passes a temporary `--settings` file that overrides the saved gateway, credential and models, and
   carries over the user's other settings, except the keys that the project's settings set.
 - `client` and `browserauth` enforce the [HTTPS rule](../website/src/content/docs/guides/contexts.md); `client`
-  redirects may not change host or effective port.
+  redirects may not change host or effective port, and stop after 10 requests.
 - Gateway errors redact the credential headers and base-URL credentials sent, and the secrets the CLI put in the body;
   a user's `--body`/`--file` is not inspected. URLs in request and invalid-URL errors, `--debug` and `--dry-run` carry no user info.
 - The launcher sends the SSO token only to the context's saved URL.
