@@ -15,6 +15,8 @@ type commands struct {
 	fetchModels func(seq int, baseURL, virtualKey string) tea.Cmd
 	// openURL answers with an openedMsg; name is what the user reads.
 	openURL func(url, name string) tea.Cmd
+	// checkGateway answers with a gatewayMsg that carries seq; nil when there is no check.
+	checkGateway func(seq int, baseURL, virtualKey string) tea.Cmd
 }
 
 type modelsMsg struct {
@@ -30,7 +32,16 @@ type warmupDoneMsg struct{}
 // newCommands wraps the callbacks of cfg.
 func newCommands(cfg ChooserConfig) commands {
 	fetch, open := cfg.FetchModels, cfg.OpenBrowser // not the whole config
+	var check func(int, string, string) tea.Cmd
+	if ask := cfg.CheckGateway; ask != nil {
+		check = func(seq int, baseURL, virtualKey string) tea.Cmd {
+			return func() tea.Msg {
+				return gatewayMsg{seq: seq, gateway: ask(context.Background(), baseURL, virtualKey)}
+			}
+		}
+	}
 	return commands{
+		checkGateway: check,
 		fetchModels: func(seq int, baseURL, virtualKey string) tea.Cmd {
 			return func() tea.Msg {
 				if fetch == nil {

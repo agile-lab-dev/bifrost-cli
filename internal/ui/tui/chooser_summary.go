@@ -34,6 +34,7 @@ type summaryRow struct {
 	shown func(chooserModel) bool
 	// inert reports a row that is shown but cannot be highlighted.
 	inert func(chooserModel) bool
+	gated bool // cannot be used until the gateway accepts us
 	value func(chooserModel, chooserStyles) string
 	// note is written under the row.
 	note     func(chooserModel, chooserStyles) string
@@ -46,13 +47,13 @@ type summaryRow struct {
 func summaryRows() []summaryRow {
 	return []summaryRow{
 		{action: summaryActionBaseURL, label: "Base URL", value: chooserModel.baseURLSummary, run: editRow(fieldBaseURL)},
-		{action: summaryActionHarness, label: "Harness", value: chooserModel.harnessSummary, run: chooserModel.changeHarness},
+		{action: summaryActionHarness, label: "Harness", gated: true, value: chooserModel.harnessSummary, run: chooserModel.changeHarness},
 		{
-			action: summaryActionModel, label: "Model", value: chooserModel.modelSummary, note: chooserModel.modelWarning,
+			action: summaryActionModel, label: "Model", gated: true, value: chooserModel.modelSummary, note: chooserModel.modelWarning,
 			accented: true, inert: chooserModel.modelManaged, run: chooserModel.changeModel,
 		},
 		{
-			action: summaryActionClaudeModels, label: "Claude models", shown: chooserModel.isClaude,
+			action: summaryActionClaudeModels, label: "Claude models", gated: true, shown: chooserModel.isClaude,
 			value: chooserModel.claudeRolesSummary, run: chooserModel.showClaudeModels,
 		},
 		{
@@ -61,10 +62,10 @@ func summaryRows() []summaryRow {
 		},
 		{action: summaryActionVirtualKey, label: "Virtual key", value: chooserModel.virtualKeySummary, run: editRow(fieldVirtualKey)},
 		{
-			action: summaryActionWorktree, label: "Worktree", shown: chooserModel.supportsWorktree,
+			action: summaryActionWorktree, label: "Worktree", gated: true, shown: chooserModel.supportsWorktree,
 			value: chooserModel.worktreeSummary, run: chooserModel.changeWorktree,
 		},
-		{action: summaryActionLaunch, label: "Start", gap: true, value: chooserModel.startSummary, run: chooserModel.launch},
+		{action: summaryActionLaunch, label: "Start", gated: true, gap: true, value: chooserModel.startSummary, run: chooserModel.launch},
 		{
 			action: summaryActionDashboard, label: "Dashboard", value: chooserModel.dashboardSummary,
 			run: func(m chooserModel) (chooserModel, tea.Cmd) { return m, m.openDashboard() },
@@ -112,7 +113,7 @@ func (m chooserModel) visibleRows() []summaryRow {
 func (m chooserModel) summaryActions() []summaryAction {
 	var actions []summaryAction
 	for _, row := range m.visibleRows() {
-		if row.inert == nil || !row.inert(m) {
+		if (row.inert == nil || !row.inert(m)) && !m.disabled(row) {
 			actions = append(actions, row.action)
 		}
 	}
@@ -133,7 +134,7 @@ func (m chooserModel) summaryIndexForAction(action summaryAction) int {
 // performSummaryAction runs the row of action.
 func (m chooserModel) performSummaryAction(action summaryAction) (chooserModel, tea.Cmd) {
 	for _, row := range summaryRows() {
-		if row.action == action {
+		if row.action == action && !m.disabled(row) {
 			return row.run(m)
 		}
 	}
@@ -258,8 +259,8 @@ func (m chooserModel) enterpriseSignedIn() bool {
 // not advertise support for it. A stored session remains visible even when
 // capability discovery later fails so the user can still sign out locally.
 func (m chooserModel) enterpriseSSOVisible() bool {
-	return m.chosen.BaseURL == m.saved.BaseURL &&
-		(m.cfg.AgentSignedIn || m.cfg.EnterpriseSSOAvailable)
+	saved := m.chosen.BaseURL == m.saved.BaseURL
+	return m.gateway.SSO || saved && (m.cfg.AgentSignedIn || m.cfg.EnterpriseSSOAvailable)
 }
 
 // requestEnterpriseAuth starts login outside Bubble Tea or opens the in-place

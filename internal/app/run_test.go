@@ -35,7 +35,7 @@ func TestRunQuitFromFirstChooser(t *testing.T) {
 		t.Errorf("output = %q, %q", f.out.String(), f.errOut.String())
 	}
 	got := f.configs[0]
-	if got.FetchModels == nil || got.OpenBrowser == nil {
+	if got.FetchModels == nil || got.OpenBrowser == nil || got.CheckGateway == nil {
 		t.Error("chooser callbacks differ")
 	}
 	var ids []string
@@ -53,7 +53,7 @@ func TestRunQuitFromFirstChooser(t *testing.T) {
 	if !slices.Equal(ids, harness.IDs()) {
 		t.Errorf("harnesses = %v", ids)
 	}
-	got.Harnesses, got.FetchModels, got.OpenBrowser = nil, nil, nil
+	got.Harnesses, got.FetchModels, got.OpenBrowser, got.CheckGateway = nil, nil, nil, nil
 	want := tui.ChooserConfig{
 		Version: "v1.0.0", Commit: "abc123", ConfigSrc: f.configPath(),
 		Saved: tui.Selection{BaseURL: testGateway, Harness: "codex", Model: "p/m", Worktree: "wt"},

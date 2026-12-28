@@ -191,6 +191,9 @@ func (r *Runner) executeAndPrint(ctx context.Context, env *environment, request 
 	return output.Print(r.Out, response.Body, env.Output)
 }
 
+// signInHint names both ways to authenticate inference.
+const signInHint = "sign in with 'bifrost auth login' or set a virtual key with 'bifrost auth set-virtual-key --stdin'"
+
 // authErrorHint explains the separation between administrator, virtual-key,
 // and Enterprise SSO credentials after an authorization failure.
 func authErrorHint(env *environment, request client.Request, err error) error {
@@ -213,7 +216,7 @@ func authErrorHint(env *environment, request client.Request, err error) error {
 		}
 	case client.AuthInference:
 		if strings.TrimSpace(credentials.VirtualKey) == "" && strings.TrimSpace(credentials.AgentToken) == "" {
-			return fmt.Errorf("%w; sign in with 'bifrost auth login' or configure a virtual key", err)
+			return fmt.Errorf("%w; %s", err, signInHint)
 		}
 	case client.AuthAgent:
 		if strings.TrimSpace(credentials.AgentToken) == "" {

@@ -30,6 +30,9 @@ func (m chooserModel) writeSummaryRows(body *strings.Builder, st chooserStyles) 
 				value = st.accent.Render(value)
 			}
 		}
+		if m.disabled(row) {
+			valueStyle = st.hint
+		}
 		if row.gap {
 			body.WriteString("\n")
 		}
@@ -37,6 +40,9 @@ func (m chooserModel) writeSummaryRows(body *strings.Builder, st chooserStyles) 
 		if row.note != nil {
 			body.WriteString(row.note(m, st))
 		}
+	}
+	if notice := m.gatewayNotice(st); notice != "" {
+		body.WriteString("\n" + notice + "\n")
 	}
 	m.writeUnsaved(body, st)
 }

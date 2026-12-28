@@ -27,6 +27,13 @@ Run `bifrost` without a command. The launcher asks for the gateway URL, a creden
 | `q`, `Esc` | Highlight Quit & Discard |
 <!-- /generated -->
 
+## Gateway check
+
+The launcher lists the gateway's models with your credential, or without one, when it opens and when you change the URL or
+virtual key. When the gateway rejects that (HTTP 401 or 403, or a refused SSO refresh), you cannot choose an agent or model
+or start one until you add a virtual key (`v`) or sign in (`a`). A gateway that needs no credential works without one.
+When the check fails for another reason, the launcher warns and stays usable.
+
 ## Saving changes
 
 `Enter` confirms a choice and `Esc` cancels it. Confirmed choices are saved when you leave the launcher:

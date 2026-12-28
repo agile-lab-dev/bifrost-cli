@@ -97,7 +97,6 @@ func (a *App) Run(ctx context.Context) error {
 	l := &launcher{
 		app: a, profile: activeProfile, selection: selection,
 		worktree: strings.TrimSpace(a.opts.Worktree), updateVersion: updateVersion,
-		ssoAvailability: make(map[string]bool),
 	}
 	return l.loop(ctx)
 }
