@@ -10,7 +10,7 @@ import (
 
 func TestPrepareCommandAppliesClaudeModels(t *testing.T) {
 	roles := map[string]string{"haiku": "p/haiku", "subagent": "p/sub"}
-	for _, agent := range []string{"claude", "gemini"} {
+	for _, agent := range []string{"claude", "codex"} {
 		h, _ := harness.Get(agent)
 		prepared, err := PrepareCommand(context.Background(), LaunchSpec{Harness: h, BaseURL: "https://gateway.example", Model: "p/main", ClaudeModels: roles})
 		if err != nil {

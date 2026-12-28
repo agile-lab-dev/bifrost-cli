@@ -853,11 +853,13 @@ func TestRecordedAntigravityPathsRejectUnexpectedFiles(t *testing.T) {
 	}
 }
 
-func TestConfigureGeminiRollsBackWhenEnvWriteFails(t *testing.T) {
+func TestConfigureAntigravityRollsBackWhenProfileWriteFails(t *testing.T) {
 	home := t.TempDir()
 	testenv.SetHome(t, home)
 	t.Setenv("BIFROST_VIRTUAL_KEY", "sk-bf-rollback")
-	paths, err := nativeConfigPaths("gemini")
+	t.Setenv("SHELL", "/bin/bash")
+	t.Setenv("ZDOTDIR", "")
+	paths, err := nativeConfigPaths("antigravity")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -878,19 +880,19 @@ func TestConfigureGeminiRollsBackWhenEnvWriteFails(t *testing.T) {
 		h, ok := harness.Get(id)
 		write := h.WriteNativeConfig
 		h.WriteNativeConfig = func(baseURL, apiKey, model string, prices harness.ModelLookup) error {
-			// settings.json and .env are both written before the injected .env failure.
+			// settings.json and the shell profile are written before the injected failure.
 			if err := write(baseURL, apiKey, model, prices); err != nil {
 				return err
 			}
 			if body, _ := os.ReadFile(paths[0]); string(body) == string(originals[0]) {
 				t.Fatal("settings.json was not written before the injected failure")
 			}
-			return errors.New("injected .env write failure")
+			return errors.New("injected profile write failure")
 		}
 		return h, ok
 	}
-	err = runner.Run(context.Background(), []string{"configure", "gemini", "--model", "gemini/test"})
-	if err == nil || !strings.Contains(err.Error(), "injected .env write failure") {
+	err = runner.Run(context.Background(), []string{"configure", "antigravity", "--model", "gemini/test"})
+	if err == nil || !strings.Contains(err.Error(), "injected profile write failure") {
 		t.Fatalf("expected injected failure, got %v", err)
 	}
 	for i, path := range paths {
@@ -917,12 +919,14 @@ func TestLegacyCodexReceiptRetainsRestoreManifest(t *testing.T) {
 }
 
 func TestConfigureExistingJSONAgentsRestoresOriginalBytes(t *testing.T) {
-	for _, agent := range []string{"opencode", "gemini"} {
+	for _, agent := range []string{"opencode", "antigravity"} {
 		t.Run(agent, func(t *testing.T) {
 			testenv.SetHome(t, t.TempDir())
 			t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 			t.Setenv("OPENCODE_CONFIG", "")
 			t.Setenv("BIFROST_VIRTUAL_KEY", "selected-virtual-key")
+			t.Setenv("SHELL", "/bin/bash")
+			t.Setenv("ZDOTDIR", "")
 			paths, err := nativeConfigPaths(agent)
 			if err != nil {
 				t.Fatal(err)
@@ -1016,10 +1020,8 @@ func TestUnsupportedProjectConfigureDoesNotWrite(t *testing.T) {
 	testenv.SetHome(t, home)
 	t.Setenv("BIFROST_VIRTUAL_KEY", "sk-bf-test")
 	runner, _, _ := newTestRunner(t, nil)
-	for _, agent := range []string{"gemini", "antigravity"} {
-		if err := runner.Run(context.Background(), []string{"configure", agent, "--project-id", "p"}); err == nil {
-			t.Fatalf("accepted %s", agent)
-		}
+	if err := runner.Run(context.Background(), []string{"configure", "antigravity", "--project-id", "p"}); err == nil {
+		t.Fatal("accepted antigravity")
 	}
 	entries, err := os.ReadDir(home)
 	if err != nil {

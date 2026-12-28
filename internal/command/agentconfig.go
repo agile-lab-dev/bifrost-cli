@@ -133,7 +133,7 @@ func (r *Runner) parseConfigureFlags(env *environment, agentID string, args []st
 	if err := options.project.ValidateFlags(fs); err != nil {
 		return options, err
 	}
-	return options, harness.ValidateProject(agentID, options.project, true)
+	return options, harness.ValidateProject(agentID, options.project)
 }
 
 // prepareConfigReceipt checks an existing receipt against this attempt or,

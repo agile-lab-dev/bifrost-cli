@@ -31,8 +31,6 @@ func applyProjectEnvironment(spec LaunchSpec, env []string) ([]string, error) {
 			return nil, err
 		}
 		return setEnv(env, "ANTHROPIC_CUSTOM_HEADERS", headers), nil
-	case "gemini":
-		return setEnv(env, "GEMINI_CLI_CUSTOM_HEADERS", spec.Project.MergeHeaders(value("GEMINI_CLI_CUSTOM_HEADERS"), ",")), nil
 	case "copilot":
 		paths = []string{value("COPILOT_PROVIDERS_CONFIG")}
 	case "codex":

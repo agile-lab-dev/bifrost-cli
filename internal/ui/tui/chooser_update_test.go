@@ -49,7 +49,7 @@ func newTestChooserWith(change func(*ChooserConfig)) *testChooser {
 		Harnesses: []HarnessOption{
 			{ID: "claude", Label: "Claude Code", Installed: true, SupportsModelOverride: true, SupportsWorktree: true},
 			{ID: "codex", Label: "Codex CLI", Installed: true, SupportsModelOverride: true},
-			{ID: "gemini", Label: "Gemini CLI"},
+			{ID: "opencode", Label: "Opencode"},
 		},
 		FetchModels: func(context.Context, string, string) ([]string, error) { return []string{"p/a"}, nil },
 	}
@@ -267,7 +267,7 @@ func TestChooserUpdateHarnessList(t *testing.T) {
 		c.loadErr, c.models, c.filtered = "old", []string{"old"}, []int{0}
 		c.filterInput.SetValue("old")
 	}
-	installs := func(s *chooserState) { leaves(ExitInstall)(s); s.agent = "gemini" }
+	installs := func(s *chooserState) { leaves(ExitInstall)(s); s.agent = "opencode" }
 	back := func(s *chooserState) { s.phase, s.returnTo = phaseSummary, phaseNone }
 	runUpdateCases(t, []updateCase{
 		{"up", setups(inHarness), keys("up", "k"), moved(0)},
@@ -657,7 +657,7 @@ func TestChooserLongNoticeKeepsAlignment(t *testing.T) {
 			set       chooserSetup
 		}{
 			{"ready", "Codex CLI", func(*testChooser) {}},
-			{"agents", "Gemini CLI", inHarness},
+			{"agents", "Opencode", inHarness},
 		} {
 			t.Run(screen.name+"/"+name, func(t *testing.T) {
 				c := newTestChooser()

@@ -13,15 +13,14 @@ bifrost auth print-token --format claude-desktop --project-id PROJECT_ID
 ```
 
 <!-- generated:agent-projects -->
-| Agent | Project launch | Project `configure` |
-|---|---|---|
-| Antigravity CLI | No | No |
-| Claude Code | Yes | Yes |
-| Codex CLI | Yes | Yes |
-| GitHub Copilot CLI | Yes | Yes |
-| Gemini CLI | Yes | No |
-| Opencode | Yes | Yes |
-| Pi | Yes | Yes |
+| Agent | Project selection |
+|---|---|
+| Antigravity CLI | No |
+| Claude Code | Yes |
+| Codex CLI | Yes |
+| GitHub Copilot CLI | Yes |
+| Opencode | Yes |
+| Pi | Yes |
 <!-- /generated -->
 
 Unsupported combinations return an error. The interactive chooser has no project selector. Native arguments belong after `--`; managed native settings can override generated settings. Desktop helper JSON contains a token and must not be logged or committed.

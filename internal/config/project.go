@@ -89,19 +89,3 @@ func (p Project) Apply(headers http.Header) http.Header {
 func IsProjectHeader(name string) bool {
 	return strings.EqualFold(strings.TrimSpace(name), ProjectIDHeader) || strings.EqualFold(strings.TrimSpace(name), ProjectNameHeader)
 }
-
-// MergeHeaders replaces project selectors in a harness's delimited header string.
-func (p Project) MergeHeaders(value, separator string) string {
-	name, selected := p.Header()
-	if name == "" {
-		return value
-	}
-	kept := []string{}
-	for _, line := range strings.Split(value, separator) {
-		key, _, _ := strings.Cut(line, ":")
-		if strings.TrimSpace(line) != "" && !IsProjectHeader(key) {
-			kept = append(kept, line)
-		}
-	}
-	return strings.Join(append(kept, name+": "+selected), separator)
-}

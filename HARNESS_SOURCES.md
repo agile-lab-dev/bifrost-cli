@@ -141,7 +141,6 @@ Checked November 6, 2026:
 - Codex provider `http_headers`: https://developers.openai.com/codex/config-reference
 - OpenCode provider `options.headers`: https://opencode.ai/docs/providers#custom-provider
 - Pi provider headers: https://github.com/earendil-works/pi/tree/main/packages/coding-agent/docs
-- Gemini custom-header parser: https://github.com/google-gemini/gemini-cli/blob/main/packages/core/src/utils/customHeaderUtils.ts
 
 These are client configuration contracts, not proof of live Desktop acceptance.
 Desktop helper output is cached and supplies no documented Claude Project identifier;

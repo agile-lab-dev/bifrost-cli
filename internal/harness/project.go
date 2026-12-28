@@ -10,7 +10,7 @@ import (
 )
 
 // ValidateProject refuses unsupported integrations rather than launching unscoped inference.
-func ValidateProject(agent string, project config.Project, persistent bool) error {
+func ValidateProject(agent string, project config.Project) error {
 	if err := project.Validate(); err != nil {
 		return err
 	}
@@ -32,25 +32,8 @@ func ValidateProject(agent string, project config.Project, persistent bool) erro
 		return nil
 	case "claude", "codex", "copilot":
 		return nil
-	case "gemini":
-		if !persistent {
-			if _, value := project.Header(); containsComma(value) {
-				return fmt.Errorf("project selectors for Gemini cannot contain commas; use --project-id")
-			}
-			return nil
-		}
 	}
-	return fmt.Errorf("project selection is not supported for %s in this mode; use a supported harness instead", agent)
-}
-
-// containsComma guards Gemini's comma-delimited header transport.
-func containsComma(value string) bool {
-	for _, c := range value {
-		if c == ',' {
-			return true
-		}
-	}
-	return false
+	return fmt.Errorf("project selection is not supported for %s; use a supported harness instead", agent)
 }
 
 // ClaudeProjectHeaders preserves configured custom headers while replacing the project selection.
@@ -90,7 +73,7 @@ func ClaudeProjectHeaders(project config.Project) (string, error) {
 			}
 		}
 	}
-	return project.MergeHeaders(headers, "\n"), nil
+	return mergeClaudeHeaders(project, headers), nil
 }
 
 // WriteProjectConfig modifies only the files already covered by the native configuration receipt.
@@ -143,11 +126,27 @@ func WriteProjectConfig(agent string, paths []string, project config.Project) er
 	}
 	if agent == "claude" {
 		existing, _ := target["ANTHROPIC_CUSTOM_HEADERS"].(string)
-		target["ANTHROPIC_CUSTOM_HEADERS"] = project.MergeHeaders(existing, "\n")
+		target["ANTHROPIC_CUSTOM_HEADERS"] = mergeClaudeHeaders(project, existing)
 	} else {
 		replaceProjectHeader(target, name, value)
 	}
 	return writeNativeJSON(paths[0], settings)
+}
+
+// mergeClaudeHeaders replaces project selectors in Claude's newline-delimited header string.
+func mergeClaudeHeaders(p config.Project, value string) string {
+	name, selected := p.Header()
+	if name == "" {
+		return value
+	}
+	kept := []string{}
+	for _, line := range strings.Split(value, "\n") {
+		key, _, _ := strings.Cut(line, ":")
+		if strings.TrimSpace(line) != "" && !config.IsProjectHeader(key) {
+			kept = append(kept, line)
+		}
+	}
+	return strings.Join(append(kept, name+": "+selected), "\n")
 }
 
 // replaceProjectHeader drops every project selector in headers and sets name.

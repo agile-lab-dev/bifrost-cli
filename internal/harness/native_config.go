@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 
 	"github.com/bytedance/sonic"
@@ -267,8 +266,6 @@ func NativeConfigPaths(agent string) ([]string, error) {
 			return nil, err
 		}
 		return []string{filepath.Join(dir, "config.toml")}, nil
-	case "gemini":
-		return []string{filepath.Join(home, ".gemini", "settings.json"), filepath.Join(home, ".gemini", ".env")}, nil
 	case "opencode":
 		if path := strings.TrimSpace(os.Getenv("OPENCODE_CONFIG")); path != "" {
 			absolute, err := filepath.Abs(path)
@@ -341,71 +338,6 @@ func writeNativeJSON(path string, value map[string]any) error {
 		return err
 	}
 	return config.WriteAtomic(path, append(body, '\n'), 0o600)
-}
-
-func geminiWriteNativeConfig(baseURL, apiKey, model string, _ ModelLookup) error {
-	paths, err := NativeConfigPaths("gemini")
-	if err != nil {
-		return err
-	}
-	settings, err := readNativeJSON(paths[0])
-	if err != nil {
-		return err
-	}
-	security, err := nativeObject(settings, "security")
-	if err != nil {
-		return err
-	}
-	auth, err := nativeObject(security, "auth")
-	if err != nil {
-		return err
-	}
-	auth["selectedType"] = "gemini-api-key"
-	auth["useExternal"] = false
-	if model = strings.TrimSpace(model); model != "" {
-		modelSettings, err := nativeObject(settings, "model")
-		if err != nil {
-			return err
-		}
-		modelSettings["name"] = model
-	}
-	values := map[string]string{"GEMINI_API_KEY": apiKey, "GOOGLE_GEMINI_BASE_URL": baseURL}
-	if model != "" {
-		values["GEMINI_MODEL"] = model
-	}
-	var existing []byte
-	if body, err := os.ReadFile(paths[1]); err == nil {
-		existing = body
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return err
-	}
-	lines := strings.Split(strings.TrimSuffix(string(existing), "\n"), "\n")
-	kept := make([]string, 0, len(lines)+len(values))
-	for _, line := range lines {
-		key, _, _ := strings.Cut(strings.TrimPrefix(strings.TrimSpace(line), "export "), "=")
-		if _, replace := values[strings.TrimSpace(key)]; !replace {
-			kept = append(kept, line)
-		}
-	}
-	keys := make([]string, 0, len(values))
-	for key, value := range values {
-		if strings.ContainsAny(value, "\r\n\x00") {
-			return fmt.Errorf("%s must not contain newlines or NUL", key)
-		}
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		// Single quotes keep dollar signs and backslashes literal in dotenv.
-		if strings.Contains(values[key], "'") {
-			return fmt.Errorf("%s must not contain a single quote", key)
-		}
-		kept = append(kept, key+"='"+values[key]+"'")
-	}
-	if err := writeNativeJSON(paths[0], settings); err != nil {
-		return err
-	}
-	return config.WriteAtomic(paths[1], []byte(strings.Join(kept, "\n")+"\n"), 0o600)
 }
 
 // openAIBaseURL includes the API version exactly once for OpenAI-compatible SDKs.

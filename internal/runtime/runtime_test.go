@@ -172,7 +172,7 @@ func TestProjectLaunchNativeFiles(t *testing.T) {
 	t.Setenv("CODEX_HOME", filepath.Join(home, "codex"))
 	t.Setenv("PI_CODING_AGENT_DIR", filepath.Join(home, "pi"))
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "xdg"))
-	for _, id := range []string{"codex", "opencode", "pi", "gemini"} {
+	for _, id := range []string{"codex", "opencode", "pi"} {
 		t.Run(id, func(t *testing.T) {
 			agent, _ := harness.Get(id)
 			prepared, err := PrepareCommand(context.Background(), LaunchSpec{Harness: agent, BaseURL: "https://gateway.example", VirtualKey: "sk-bf-test", Model: "test/model", Project: config.Project{ID: "project-one"}})
@@ -188,11 +188,6 @@ func TestProjectLaunchNativeFiles(t *testing.T) {
 				path = environmentValue(prepared.Cmd.Env, "OPENCODE_CONFIG")
 			case "pi":
 				path = filepath.Join(environmentValue(prepared.Cmd.Env, "PI_CODING_AGENT_DIR"), "models.json")
-			case "gemini":
-				if environmentValue(prepared.Cmd.Env, "GEMINI_CLI_CUSTOM_HEADERS") != "x-bf-project-id: project-one" {
-					t.Fatal("missing Gemini header")
-				}
-				return
 			}
 			body, err := os.ReadFile(path)
 			if err != nil {

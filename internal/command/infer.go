@@ -290,7 +290,7 @@ func (r *Runner) runHarness(ctx context.Context, env *environment, args []string
 	if err := project.ValidateFlags(fs); err != nil {
 		return err
 	}
-	if err := harness.ValidateProject(agent.ID, project, false); err != nil {
+	if err := harness.ValidateProject(agent.ID, project); err != nil {
 		return err
 	}
 	var models []byte // the preflight response, reused for prices

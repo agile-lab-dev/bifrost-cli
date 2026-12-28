@@ -708,51 +708,38 @@ func TestCodexConfigureReplacesNestedAuthentication(t *testing.T) {
 }
 
 func TestNativeJSONConfigPreservesUserSettings(t *testing.T) {
-	for _, agentID := range []string{"opencode", "gemini"} {
-		t.Run(agentID, func(t *testing.T) {
-			testenv.SetHome(t, t.TempDir())
-			t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-			t.Setenv("OPENCODE_CONFIG", "")
-			paths, err := NativeConfigPaths(agentID)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := os.MkdirAll(filepath.Dir(paths[0]), 0o700); err != nil {
-				t.Fatal(err)
-			}
-			if err := os.WriteFile(paths[0], []byte(`{"theme":"keep-me", "provider":{"other":{"name":"Other"}},}`), 0o600); err != nil {
-				t.Fatal(err)
-			}
-			agent, _ := Get(agentID)
-			if err := agent.WriteNativeConfig("https://gateway/openai", "sk-bf-literal", "provider/model", nil); err != nil {
-				t.Fatal(err)
-			}
-			body, err := os.ReadFile(paths[0])
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !strings.Contains(string(body), "keep-me") || !strings.Contains(string(body), "Other") {
-				t.Fatalf("lost user config: %s", body)
-			}
-			if agentID == "opencode" && (!strings.Contains(string(body), "sk-bf-literal") || !strings.Contains(string(body), "/openai/v1")) {
-				t.Fatalf("missing gateway credential or URL: %s", body)
-			}
-			if agentID == "gemini" {
-				env, err := os.ReadFile(paths[1])
-				if err != nil {
-					t.Fatal(err)
-				}
-				if !strings.Contains(string(env), "GEMINI_API_KEY='sk-bf-literal'") || !strings.Contains(string(body), "gemini-api-key") {
-					t.Fatalf("missing Gemini API key authentication")
-				}
-			}
-			if err := os.WriteFile(paths[0], []byte("invalid"), 0o600); err != nil {
-				t.Fatal(err)
-			}
-			if err := agent.WriteNativeConfig("https://gateway", "key", "model", nil); err == nil {
-				t.Fatal("malformed user config was overwritten")
-			}
-		})
+	testenv.SetHome(t, t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("OPENCODE_CONFIG", "")
+	paths, err := NativeConfigPaths("opencode")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(paths[0]), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(paths[0], []byte(`{"theme":"keep-me", "provider":{"other":{"name":"Other"}},}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	agent, _ := Get("opencode")
+	if err := agent.WriteNativeConfig("https://gateway/openai", "sk-bf-literal", "provider/model", nil); err != nil {
+		t.Fatal(err)
+	}
+	body, err := os.ReadFile(paths[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(body), "keep-me") || !strings.Contains(string(body), "Other") {
+		t.Fatalf("lost user config: %s", body)
+	}
+	if !strings.Contains(string(body), "sk-bf-literal") || !strings.Contains(string(body), "/openai/v1") {
+		t.Fatalf("missing gateway credential or URL: %s", body)
+	}
+	if err := os.WriteFile(paths[0], []byte("invalid"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := agent.WriteNativeConfig("https://gateway", "key", "model", nil); err == nil {
+		t.Fatal("malformed user config was overwritten")
 	}
 }
 
@@ -831,8 +818,8 @@ func TestReadNativeJSONTreatsEmptyFilesAsEmptySettings(t *testing.T) {
 
 // TestProjectRejectsNativeExpressions prevents harness interpolation from changing attribution.
 func TestProjectRejectsNativeExpressions(t *testing.T) {
-	for _, tc := range []struct{ agent, value string }{{"pi", "!command"}, {"pi", "customer-$USER"}, {"opencode", "{env:PROJECT}"}, {"opencode", "{file:project.txt}"}, {"gemini", "one,two"}} {
-		if err := ValidateProject(tc.agent, config.Project{Name: tc.value}, false); err == nil {
+	for _, tc := range []struct{ agent, value string }{{"pi", "!command"}, {"pi", "customer-$USER"}, {"opencode", "{env:PROJECT}"}, {"opencode", "{file:project.txt}"}} {
+		if err := ValidateProject(tc.agent, config.Project{Name: tc.value}); err == nil {
 			t.Fatalf("accepted %s expression %q", tc.agent, tc.value)
 		}
 	}

@@ -19,7 +19,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 CLI_ROOT = Path(__file__).resolve().parents[1]
-AGENTS = ("claude", "codex", "opencode", "gemini", "pi", "antigravity", "copilot")
+AGENTS = ("claude", "codex", "opencode", "pi", "antigravity", "copilot")
 KEY = "sk-bf-subprocess-integration"
 
 
@@ -46,7 +46,6 @@ def config_paths(home, agent, existing=False):
         "codex": [home / "codex-home/config.toml"],
         "opencode": [home / ("xdg/opencode/opencode.jsonc" if existing
                              else "xdg/opencode/opencode.json")],
-        "gemini": [home / ".gemini/settings.json", home / ".gemini/.env"],
         "pi": [home / ".pi/agent/models.json", home / ".pi/agent/settings.json", home / ".pi/agent/auth.json"],
         "antigravity": [home / ".gemini/antigravity-cli/settings.json", home / ".bashrc"],
         "copilot": [home / ".copilot/providers.json", home / ".copilot/settings.json"],
@@ -121,10 +120,6 @@ class CLIProcessTests(unittest.TestCase):
                 self.assertEqual(cfg["customModelsConfig"]["customModels"][model]["modelName"], "gemini-api://" + model)
                 self.assertIn("GEMINI_API_KEY='" + KEY + "'", paths[1].read_text())
                 self.assertEqual(paths[1].read_text().count("# >>> bifrost antigravity >>>"), 1)
-            else:
-                self.assertEqual(cfg["security"]["auth"]["selectedType"], "gemini-api-key")
-                self.assertIn(f"GEMINI_API_KEY='{KEY}'", paths[1].read_text())
-                self.assertIn("GOOGLE_GEMINI_BASE_URL='http://127.0.0.1:1/genai'", paths[1].read_text())
         receipts = list((home / "bifrost/receipts").glob("*.json"))
         self.assertEqual(len(receipts), 1)
         self.assertFalse(json.loads(receipts[0].read_text())["pending"])
@@ -171,7 +166,7 @@ class CLIProcessTests(unittest.TestCase):
                                 original = b'{\n // original comment\n "theme": "preserved",\n}\n'
                             if agent == "codex":
                                 original = b'model = "old"\n[model_providers.bifrost.auth]\ncommand = "stale-helper"\n'
-                            if index == 1 and agent in ("gemini", "antigravity"):
+                            if index == 1 and agent == "antigravity":
                                 original = b"# original env\nKEEP='preserved'\nGEMINI_API_KEY='old-key'\n"
                             path.parent.mkdir(parents=True, exist_ok=True)
                             path.write_bytes(original)
@@ -237,7 +232,7 @@ class CLIProcessTests(unittest.TestCase):
             self.assertEqual(path.read_bytes(), original)
 
     def test_malformed_settings_roll_back_without_losing_original(self):
-        for agent in ("claude", "opencode", "gemini", "pi", "antigravity"):
+        for agent in ("claude", "opencode", "pi", "antigravity"):
             with self.subTest(agent=agent), tempfile.TemporaryDirectory() as directory:
                 home = Path(directory)
                 env = isolated_env(home)

@@ -129,8 +129,7 @@ func TestDocsAgents(t *testing.T) {
 		})
 		projects = append(projects, []string{
 			agent.Label,
-			mark(harness.ValidateProject(id, project, false) == nil),
-			mark(harness.ValidateProject(id, project, true) == nil),
+			mark(harness.ValidateProject(id, project) == nil),
 		})
 	}
 	checkGeneratedBlock(t, "guides/coding-agents.md", "agents", testenv.MarkdownTable([]string{"Agent", "Commands"}, commands))
@@ -138,7 +137,7 @@ func TestDocsAgents(t *testing.T) {
 	checkGeneratedBlock(t, "guides/coding-agents.md", "agent-compatibility", testenv.MarkdownTable(
 		[]string{"Agent", "One-off + SSO", "One-off + virtual key", "`configure` + SSO", "`configure` + virtual key"}, compatibility))
 	checkGeneratedBlock(t, "guides/projects.md", "agent-projects",
-		testenv.MarkdownTable([]string{"Agent", "Project launch", "Project `configure`"}, projects))
+		testenv.MarkdownTable([]string{"Agent", "Project selection"}, projects))
 }
 
 // vscodeCompatibility is the row of VS Code, which is not a harness: it cannot
