@@ -2,7 +2,6 @@ package app
 
 import (
 	"errors"
-	"os"
 	"strings"
 	"testing"
 
@@ -59,9 +58,8 @@ func TestRunClearsVirtualKeyOnEdit(t *testing.T) {
 	if err := secrets.SetVirtualKey("default", "sk-old"); err != nil {
 		t.Fatal(err)
 	}
-	empty := ""
 	f.choosers = []chooserStep{func(tui.ChooserConfig) (tui.ChooserResult, error) {
-		return tui.ChooserResult{Exit: tui.ExitSave, Edits: tui.Edits{VirtualKey: &empty}}, nil
+		return tui.ChooserResult{Exit: tui.ExitSave, Edits: tui.Edits{VirtualKey: new("")}}, nil
 	}}
 
 	f.run()
@@ -127,10 +125,7 @@ func TestRunReopensWhenEditsCannotBeSaved(t *testing.T) {
 			f := newRunFixture(t, Options{})
 			f.writeConfig(`{"base_url":"https://gw.example"}`)
 			f.choosers = []chooserStep{func(cfg tui.ChooserConfig) (tui.ChooserResult, error) {
-				// A directory in its place makes the write fail on every OS.
-				if err := os.Mkdir(f.statePath(), 0o700); err != nil {
-					t.Fatal(err)
-				}
+				f.blockState()
 				return pick(choice{exit: exit, baseURL: "https://new.example", harness: "codex", claudeModels: map[string]string{"opus": "p/o"}})(cfg)
 			}}
 
@@ -150,9 +145,7 @@ func TestRunLaunchesUneditedDespiteSaveFailure(t *testing.T) {
 	f := newRunFixture(t, Options{})
 	f.writeConfig(`{"base_url":"https://gw.example","default_harness":"codex","default_model":"p/m"}`)
 	f.choosers = []chooserStep{func(cfg tui.ChooserConfig) (tui.ChooserResult, error) {
-		if err := os.Mkdir(f.statePath(), 0o700); err != nil {
-			t.Fatal(err)
-		}
+		f.blockState()
 		return pick(choice{})(cfg)
 	}}
 

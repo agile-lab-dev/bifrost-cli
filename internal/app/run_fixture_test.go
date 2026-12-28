@@ -199,6 +199,15 @@ func (f *runFixture) install(binary string) {
 func (f *runFixture) statePath() string  { return filepath.Join(f.home, ".bifrost", "state.json") }
 func (f *runFixture) configPath() string { return filepath.Join(f.home, ".bifrost", "config.json") }
 
+// blockState makes every write of state.json fail, on every OS, by putting a
+// directory in its place.
+func (f *runFixture) blockState() {
+	f.t.Helper()
+	if err := os.Mkdir(f.statePath(), 0o700); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
 func (f *runFixture) writeConfig(cfg string) {
 	f.t.Helper()
 	f.writeFile(f.configPath(), cfg)

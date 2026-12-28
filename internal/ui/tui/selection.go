@@ -1,8 +1,9 @@
 package tui
 
 import (
-	"maps"
 	"strings"
+
+	"github.com/maximhq/bifrost/cli/internal/harness"
 )
 
 // selection is every choice the chooser holds.
@@ -61,13 +62,8 @@ func (s selection) editsTo(target selection) Edits {
 		}
 	}
 	roles := map[string]string{}
-	for role, model := range s.claudeModels {
-		if model != "" && target.claudeModels[role] == "" {
-			roles[role] = ""
-		}
-	}
-	for role, model := range target.claudeModels {
-		if model != s.claudeModels[role] {
+	for _, role := range harness.ClaudeRoles() {
+		if model := target.claudeModels[role]; model != s.claudeModels[role] {
 			roles[role] = model
 		}
 	}
@@ -92,15 +88,6 @@ func (s selection) with(edits Edits) selection {
 
 // withClaudeModel returns s with the model of role set, or cleared when empty.
 func (s selection) withClaudeModel(role, model string) selection {
-	roles := maps.Clone(s.claudeModels)
-	if roles == nil {
-		roles = map[string]string{}
-	}
-	if model == "" {
-		delete(roles, role)
-	} else {
-		roles[role] = model
-	}
-	s.claudeModels = roles
+	s.claudeModels = harness.WithClaudeModel(s.claudeModels, role, model)
 	return s
 }

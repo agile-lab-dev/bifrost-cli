@@ -4,11 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"os"
 	"strings"
 
 	"github.com/maximhq/bifrost/cli/internal/config"
+	"github.com/maximhq/bifrost/cli/internal/harness"
 	"github.com/maximhq/bifrost/cli/internal/sessionauth"
 	"github.com/maximhq/bifrost/cli/internal/ui/logo"
 	"golang.org/x/term"
@@ -39,19 +39,8 @@ func (a *App) updateProfileBaseURL(ctx context.Context, profile *config.Profile,
 // failure to write it is a warning.
 func (a *App) persistChooserPreferences(profile *config.Profile, selection config.Selection, roles map[string]string) error {
 	a.reloadClaudeModels()
-	if len(roles) > 0 {
-		models := maps.Clone(profile.ClaudeModels)
-		if models == nil {
-			models = map[string]string{}
-		}
-		for role, model := range roles {
-			if model == "" {
-				delete(models, role)
-			} else {
-				models[role] = model
-			}
-		}
-		profile.ClaudeModels = models
+	for role, model := range roles {
+		profile.ClaudeModels = harness.WithClaudeModel(profile.ClaudeModels, role, model)
 	}
 	previous := a.state.Selections[profile.ID]
 	a.state.LastProfileID = profile.ID

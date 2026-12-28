@@ -56,9 +56,6 @@ func (m chooserModel) View() string {
 
 // popupOverSummary reports whether the phase is a popup over the Ready screen.
 func (m chooserModel) popupOverSummary() bool {
-	if m.prompt != promptNone {
-		return false
-	}
 	return m.phase == phaseClaudeModels || m.pickerRole != "" ||
 		m.returnToSummary && (m.phase == phaseHarness || m.phase == phaseModel || m.phase == phaseWorktree)
 }

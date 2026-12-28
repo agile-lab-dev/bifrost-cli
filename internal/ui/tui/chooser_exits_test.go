@@ -10,8 +10,6 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-func ptr(value string) *string { return &value }
-
 // Esc says cancel, so what was typed or highlighted is not applied.
 func TestChooserCancelKeepsEveryChoice(t *testing.T) {
 	for name, sent := range map[string][]string{
@@ -41,11 +39,11 @@ func TestChooserEditsHoldWhatChanged(t *testing.T) {
 	}{
 		"nothing":       {want: Edits{}},
 		"same value":    {sent: []string{"u", "enter", "v", "enter"}, want: Edits{}},
-		"gateway URL":   {sent: []string{"u", "x", "enter"}, want: Edits{BaseURL: ptr("https://gw.examplex")}},
-		"cleared key":   {sent: []string{"v", "backspace", "backspace", "enter"}, want: Edits{VirtualKey: ptr("")}},
-		"agent":         {sent: []string{"h", "down", "enter"}, want: Edits{Harness: ptr("codex")}},
-		"model":         {sent: []string{"m", "enter"}, want: Edits{Model: ptr("p/a")}},
-		"worktree":      {sent: []string{"w", "x", "enter"}, want: Edits{Worktree: ptr("wtx")}},
+		"gateway URL":   {sent: []string{"u", "x", "enter"}, want: Edits{BaseURL: new("https://gw.examplex")}},
+		"cleared key":   {sent: []string{"v", "backspace", "backspace", "enter"}, want: Edits{VirtualKey: new("")}},
+		"agent":         {sent: []string{"h", "down", "enter"}, want: Edits{Harness: new("codex")}},
+		"model":         {sent: []string{"m", "enter"}, want: Edits{Model: new("p/a")}},
+		"worktree":      {sent: []string{"w", "x", "enter"}, want: Edits{Worktree: new("wtx")}},
 		"role set":      {sent: []string{"c", "enter", "enter"}, want: Edits{ClaudeModels: map[string]string{"opus": "p/a"}}},
 		"role cleared":  {sent: []string{"c", "down", "x"}, want: Edits{ClaudeModels: map[string]string{"sonnet": ""}}},
 		"change undone": {sent: []string{"u", "x", "enter", "u", "backspace", "enter"}, want: Edits{}},
@@ -70,7 +68,7 @@ func TestChooserResultFollowsExitRules(t *testing.T) {
 		next, _ := c.leave(rule.exit)
 		want := ChooserResult{Exit: rule.exit}
 		if rule.saves {
-			want.Edits = Edits{Model: ptr("edited")}
+			want.Edits = Edits{Model: new("edited")}
 		}
 		if got := next.result(); !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: result = %+v, want %+v", rule.how, got, want)
@@ -85,7 +83,7 @@ func TestChooserResultFollowsExitRules(t *testing.T) {
 
 // Edits that could not be saved come back as edits, not as saved values.
 func TestChooserReopensWithUnsavedEdits(t *testing.T) {
-	edits := Edits{BaseURL: ptr("https://new"), Model: ptr("p/new"), ClaudeModels: map[string]string{"opus": "p/o"}}
+	edits := Edits{BaseURL: new("https://new"), Model: new("p/new"), ClaudeModels: map[string]string{"opus": "p/o"}}
 	c := newTestChooserWith(func(cfg *ChooserConfig) { cfg.Edits = edits })
 	if got := c.edits(); !reflect.DeepEqual(got, edits) || c.phase != phaseSummary {
 		t.Errorf("phase = %v, edits = %+v, want %+v", c.phase, got, edits)

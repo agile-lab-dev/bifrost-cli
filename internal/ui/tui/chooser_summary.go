@@ -84,15 +84,6 @@ func (m chooserModel) summaryIndexForAction(action summaryAction) int {
 	return 0
 }
 
-// links are the web pages the Ready screen opens.
-func links() map[summaryAction]struct{ url, name string } {
-	return map[summaryAction]struct{ url, name string }{
-		summaryActionDocs:   {docsURL, "docs"},
-		summaryActionIssues: {issuesURL, "GitHub issues"},
-		summaryActionRepo:   {repoURL, "GitHub repo"},
-	}
-}
-
 // performSummaryAction executes the highlighted Ready-screen action.
 func (m chooserModel) performSummaryAction(action summaryAction) (chooserModel, tea.Cmd) {
 	switch action {
@@ -132,13 +123,16 @@ func (m chooserModel) performSummaryAction(action summaryAction) (chooserModel, 
 		return m, nil
 	case summaryActionDashboard:
 		return m, m.openDashboard()
+	case summaryActionDocs:
+		return m, m.commands.openURL(docsURL, "docs")
+	case summaryActionIssues:
+		return m, m.commands.openURL(issuesURL, "GitHub issues")
+	case summaryActionRepo:
+		return m, m.commands.openURL(repoURL, "GitHub repo")
 	case summaryActionQuitSave:
 		return m.leave(ExitSave)
 	case summaryActionQuitDiscard:
 		return m.leave(ExitDiscard)
-	}
-	if link, ok := links()[action]; ok {
-		return m, m.commands.openURL(link.url, link.name)
 	}
 	return m, nil
 }
@@ -212,8 +206,8 @@ func (m chooserModel) enterpriseSignedIn() bool {
 // not advertise support for it. A stored session remains visible even when
 // capability discovery later fails so the user can still sign out locally.
 func (m chooserModel) enterpriseSSOVisible() bool {
-	return m.enterpriseSignedIn() ||
-		(m.cfg.EnterpriseSSOAvailable && m.chosen.baseURL == m.saved.baseURL)
+	return m.chosen.baseURL == m.saved.baseURL &&
+		(m.cfg.AgentSignedIn || m.cfg.EnterpriseSSOAvailable)
 }
 
 // requestEnterpriseAuth starts login outside Bubble Tea or opens the in-place

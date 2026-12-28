@@ -30,6 +30,21 @@ func ClaudeRoles() []string {
 	return names
 }
 
+// WithClaudeModel returns a copy of roles with role set to model, or cleared
+// when model is empty.
+func WithClaudeModel(roles map[string]string, role, model string) map[string]string {
+	roles = maps.Clone(roles)
+	if roles == nil {
+		roles = map[string]string{}
+	}
+	if model == "" {
+		delete(roles, role)
+	} else {
+		roles[role] = model
+	}
+	return roles
+}
+
 // claudeAlias returns the Claude Code alias named by model, or "" for a real model.
 func claudeAlias(model string) string {
 	name := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(model)), "[1m]")
