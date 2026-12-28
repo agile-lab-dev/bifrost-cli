@@ -8,22 +8,23 @@ import (
 	"testing"
 
 	"github.com/maximhq/bifrost/cli/internal/config"
+	"github.com/maximhq/bifrost/cli/internal/ui/tui"
 )
 
 func TestCheckGateway(t *testing.T) {
 	tests := []struct {
-		name           string
-		models         int
-		refresh        int // when set, a session is stored and its refresh answers this
-		url            string
-		rejected, warn bool
+		name    string
+		models  int
+		refresh int // when set, a session is stored and its refresh answers this
+		url     string
+		want    tui.GatewayStatus
 	}{
-		{name: "accepted", models: http.StatusOK},
-		{name: "unauthorized", models: http.StatusUnauthorized, rejected: true},
-		{name: "forbidden", models: http.StatusForbidden, rejected: true},
-		{name: "expired session", models: http.StatusUnauthorized, refresh: http.StatusBadRequest, rejected: true},
-		{name: "server error", models: http.StatusInternalServerError, warn: true},
-		{name: "unsaved URL", models: http.StatusUnauthorized, refresh: http.StatusOK, url: "https://other.example", rejected: true},
+		{name: "accepted", models: http.StatusOK, want: tui.GatewayAccepted},
+		{name: "unauthorized", models: http.StatusUnauthorized, want: tui.GatewayRejected},
+		{name: "forbidden", models: http.StatusForbidden, want: tui.GatewayRejected},
+		{name: "expired session", models: http.StatusUnauthorized, refresh: http.StatusBadRequest, want: tui.GatewayRejected},
+		{name: "server error", models: http.StatusInternalServerError, want: tui.GatewayUnreachable},
+		{name: "unsaved URL", models: http.StatusUnauthorized, refresh: http.StatusOK, url: "https://other.example", want: tui.GatewayRejected},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -57,8 +58,8 @@ func TestCheckGateway(t *testing.T) {
 
 			got := l.checkGateway(context.Background(), url, "")
 
-			if got.Rejected != test.rejected || (got.Err != nil) != test.warn || !got.SSO {
-				t.Fatalf("checkGateway() = %+v, want rejected %t, warning %t, SSO", got, test.rejected, test.warn)
+			if got.Status != test.want || (got.Err != nil) != (test.want == tui.GatewayUnreachable) || !got.SSO {
+				t.Fatalf("checkGateway() = %+v, want status %d, SSO", got, test.want)
 			}
 		})
 	}

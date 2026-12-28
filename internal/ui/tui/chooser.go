@@ -88,7 +88,6 @@ type chooserModel struct {
 	returnTo  chooserPhase // where a popup goes back to; phaseNone in the first run
 
 	gateway  Gateway // answer about the chosen URL and virtual key
-	checking bool
 	checkSeq int
 
 	width  int

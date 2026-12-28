@@ -34,8 +34,9 @@ type summaryRow struct {
 	shown func(chooserModel) bool
 	// inert reports a row that is shown but cannot be highlighted.
 	inert func(chooserModel) bool
-	gated bool // cannot be used until the gateway accepts us
-	value func(chooserModel, chooserStyles) string
+	// requires lists what must be met before the row can be used.
+	requires []prerequisite
+	value    func(chooserModel, chooserStyles) string
 	// note is written under the row.
 	note     func(chooserModel, chooserStyles) string
 	accented bool // the highlighted value takes the accent colour
@@ -45,15 +46,16 @@ type summaryRow struct {
 
 // summaryRows lists the Ready screen's rows from top to bottom.
 func summaryRows() []summaryRow {
+	gateway := []prerequisite{gatewayAccess()}
 	return []summaryRow{
 		{action: summaryActionBaseURL, label: "Base URL", value: chooserModel.baseURLSummary, run: editRow(fieldBaseURL)},
-		{action: summaryActionHarness, label: "Harness", gated: true, value: chooserModel.harnessSummary, run: chooserModel.changeHarness},
+		{action: summaryActionHarness, label: "Harness", requires: gateway, value: chooserModel.harnessSummary, run: chooserModel.changeHarness},
 		{
-			action: summaryActionModel, label: "Model", gated: true, value: chooserModel.modelSummary, note: chooserModel.modelWarning,
+			action: summaryActionModel, label: "Model", requires: gateway, value: chooserModel.modelSummary, note: chooserModel.modelWarning,
 			accented: true, inert: chooserModel.modelManaged, run: chooserModel.changeModel,
 		},
 		{
-			action: summaryActionClaudeModels, label: "Claude models", gated: true, shown: chooserModel.isClaude,
+			action: summaryActionClaudeModels, label: "Claude models", requires: gateway, shown: chooserModel.isClaude,
 			value: chooserModel.claudeRolesSummary, run: chooserModel.showClaudeModels,
 		},
 		{
@@ -62,10 +64,10 @@ func summaryRows() []summaryRow {
 		},
 		{action: summaryActionVirtualKey, label: "Virtual key", value: chooserModel.virtualKeySummary, run: editRow(fieldVirtualKey)},
 		{
-			action: summaryActionWorktree, label: "Worktree", gated: true, shown: chooserModel.supportsWorktree,
+			action: summaryActionWorktree, label: "Worktree", requires: gateway, shown: chooserModel.supportsWorktree,
 			value: chooserModel.worktreeSummary, run: chooserModel.changeWorktree,
 		},
-		{action: summaryActionLaunch, label: "Start", gated: true, gap: true, value: chooserModel.startSummary, run: chooserModel.launch},
+		{action: summaryActionLaunch, label: "Start", requires: gateway, gap: true, value: chooserModel.startSummary, run: chooserModel.launch},
 		{
 			action: summaryActionDashboard, label: "Dashboard", value: chooserModel.dashboardSummary,
 			run: func(m chooserModel) (chooserModel, tea.Cmd) { return m, m.openDashboard() },

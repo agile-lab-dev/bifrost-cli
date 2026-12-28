@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/maximhq/bifrost/cli/internal/harness"
 )
 
@@ -21,11 +22,7 @@ func (m chooserModel) writeSummaryRows(body *strings.Builder, st chooserStyles) 
 	current := m.currentSummaryAction()
 	for _, row := range m.visibleRows() {
 		cursor, nameStyle, valueStyle := "  ", st.label, lipgloss.NewStyle()
-		rowStyles, disabled := st, m.disabled(row)
-		if disabled {
-			rowStyles.hint = lipgloss.NewStyle() // a nested style would end the strikethrough
-		}
-		value := row.value(m, rowStyles)
+		value, disabled := row.value(m, st), m.disabled(row)
 		if row.action == current {
 			cursor = st.accent.Render("> ")
 			nameStyle = lipgloss.NewStyle().Bold(true)
@@ -36,6 +33,7 @@ func (m chooserModel) writeSummaryRows(body *strings.Builder, st chooserStyles) 
 		}
 		if disabled {
 			cursor, nameStyle, valueStyle = st.errorStyle.Render("✗ "), st.blocked, st.blocked
+			value = ansi.Strip(value) // a nested style would end the strikethrough
 		}
 		if row.gap {
 			body.WriteString("\n")
@@ -45,7 +43,7 @@ func (m chooserModel) writeSummaryRows(body *strings.Builder, st chooserStyles) 
 			body.WriteString(row.note(m, st))
 		}
 	}
-	if notice := m.gatewayNotice(st); notice != "" {
+	for _, notice := range m.notices(st) {
 		body.WriteString("\n" + notice + "\n")
 	}
 	m.writeUnsaved(body, st)

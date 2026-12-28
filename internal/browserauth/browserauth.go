@@ -234,7 +234,7 @@ func (c *Client) Refresh(ctx context.Context, refreshToken string) (TokenRespons
 	if strings.TrimSpace(refreshToken) == "" {
 		return response, errors.New("no Enterprise SSO refresh token is stored")
 	}
-	if err := c.doJSON(ctx, http.MethodPost, "/api/agent/auth/refresh", map[string]string{"refresh_token": refreshToken}, &response, refreshToken); err != nil {
+	if err := c.doJSON(ctx, http.MethodPost, client.RefreshPath, map[string]string{"refresh_token": refreshToken}, &response, refreshToken); err != nil {
 		return response, err
 	}
 	if strings.TrimSpace(response.AccessToken) == "" || strings.TrimSpace(response.RefreshToken) == "" {

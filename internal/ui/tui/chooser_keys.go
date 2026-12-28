@@ -26,10 +26,10 @@ func readyKeys() []readyKey {
 		{[]string{"u"}, "Edit the gateway URL", selectRow(summaryActionBaseURL), always},
 		{[]string{"v"}, "Edit the virtual key", selectRow(summaryActionVirtualKey), always},
 		{[]string{"a"}, "Enterprise SSO sign-in or sign-out, when the gateway offers it", perform(summaryActionEnterpriseSSO), chooserModel.enterpriseSSOVisible},
-		{[]string{"h"}, "Change the coding agent", perform(summaryActionHarness), when(always)},
-		{[]string{"m"}, "Change the model", perform(summaryActionModel), when(always)},
-		{[]string{"c"}, "Claude Code models per role", selectRow(summaryActionClaudeModels), when(chooserModel.isClaude)},
-		{[]string{"w"}, "Set a worktree, when the agent supports it", perform(summaryActionWorktree), when(chooserModel.supportsWorktree)},
+		{[]string{"h"}, "Change the coding agent", perform(summaryActionHarness), whenEnabled(summaryActionHarness)},
+		{[]string{"m"}, "Change the model", perform(summaryActionModel), whenEnabled(summaryActionModel)},
+		{[]string{"c"}, "Claude Code models per role", selectRow(summaryActionClaudeModels), whenEnabled(summaryActionClaudeModels)},
+		{[]string{"w"}, "Set a worktree, when the agent supports it", perform(summaryActionWorktree), whenEnabled(summaryActionWorktree)},
 		{[]string{"d"}, "Open the gateway dashboard", perform(summaryActionDashboard), always},
 		{[]string{"r"}, "Open these docs", perform(summaryActionDocs), always},
 		{[]string{"i"}, "Report an issue", perform(summaryActionIssues), always},
@@ -40,9 +40,9 @@ func readyKeys() []readyKey {
 	}
 }
 
-// when hints a key that applies, unless agents are blocked.
-func when(applies func(chooserModel) bool) func(chooserModel) bool {
-	return func(m chooserModel) bool { return !m.blocked() && applies(m) }
+// whenEnabled hints a key while the screen shows the row of action, enabled.
+func whenEnabled(action summaryAction) func(chooserModel) bool {
+	return func(m chooserModel) bool { return m.enabled(action) }
 }
 
 // perform runs action wherever the highlight is.

@@ -181,9 +181,7 @@ func (l *launcher) chooserConfig(ctx context.Context, request chooserRequest) tu
 		FetchModels: func(fetchCtx context.Context, requestedBaseURL, requestedVirtualKey string) ([]string, error) {
 			return a.listModels(fetchCtx, l.profile.ID, l.profile.BaseURL, requestedBaseURL, requestedVirtualKey)
 		},
-		CheckGateway: func(checkCtx context.Context, requestedBaseURL, requestedVirtualKey string) tui.Gateway {
-			return l.checkGateway(checkCtx, requestedBaseURL, requestedVirtualKey)
-		},
+		CheckGateway: l.checkGateway,
 	}
 }
 
@@ -191,7 +189,7 @@ func (l *launcher) chooserConfig(ctx context.Context, request chooserRequest) tu
 func (l *launcher) discoverSSO(ctx context.Context, baseURL string) bool {
 	baseURL = strings.TrimSpace(baseURL)
 	if available, checked := l.ssoAvailability.Load(baseURL); checked {
-		return available == true
+		return available.(bool)
 	}
 	available := l.app.enterpriseSSOAvailable(ctx, baseURL)
 	l.ssoAvailability.Store(baseURL, available)

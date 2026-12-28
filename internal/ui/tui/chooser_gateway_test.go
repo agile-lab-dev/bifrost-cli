@@ -20,7 +20,7 @@ func gatewayChooser(saved Selection, reply Gateway) ChooserConfig {
 		}},
 		CheckGateway: func(_ context.Context, _, virtualKey string) Gateway {
 			if virtualKey == "good" {
-				return Gateway{SSO: reply.SSO}
+				return Gateway{Status: GatewayAccepted, SSO: reply.SSO}
 			}
 			return reply
 		},
@@ -82,7 +82,7 @@ func wantGated(t *testing.T, m chooserModel, gated bool) {
 }
 
 func TestChooserRejectedGatewayDisablesAgentRows(t *testing.T) {
-	m := start(gatewayChooser(ready(), Gateway{Rejected: true}))
+	m := start(gatewayChooser(ready(), Gateway{Status: GatewayRejected}))
 
 	wantGated(t, m, true)
 	for _, key := range []string{"h", "m", "c", "w"} {
@@ -97,7 +97,7 @@ func TestChooserRejectedGatewayDisablesAgentRows(t *testing.T) {
 }
 
 func TestChooserRejectedGatewayOffersSSO(t *testing.T) {
-	m := start(gatewayChooser(ready(), Gateway{Rejected: true, SSO: true}))
+	m := start(gatewayChooser(ready(), Gateway{Status: GatewayRejected, SSO: true}))
 
 	if view := m.View(); !strings.Contains(view, "sign in (a)") {
 		t.Errorf("view = %q, want the SSO hint", view)
@@ -105,17 +105,17 @@ func TestChooserRejectedGatewayOffersSSO(t *testing.T) {
 }
 
 func TestChooserAcceptedGatewayEnablesEverything(t *testing.T) {
-	wantGated(t, start(gatewayChooser(ready(), Gateway{})), false)
+	wantGated(t, start(gatewayChooser(ready(), Gateway{Status: GatewayAccepted})), false)
 }
 
 func TestChooserDisablesAgentRowsWhileChecking(t *testing.T) {
-	m := newChooserModel(gatewayChooser(ready(), Gateway{}))
+	m := newChooserModel(gatewayChooser(ready(), Gateway{Status: GatewayAccepted}))
 
 	wantGated(t, m, true)
 }
 
 func TestChooserUncheckedGatewayStaysEnabledAndWarns(t *testing.T) {
-	m := start(gatewayChooser(ready(), Gateway{Err: errors.New("HTTP 500")}))
+	m := start(gatewayChooser(ready(), Gateway{Status: GatewayUnreachable, Err: errors.New("HTTP 500")}))
 
 	wantGated(t, m, false)
 	if view := m.View(); !strings.Contains(view, "HTTP 500") {
@@ -124,7 +124,7 @@ func TestChooserUncheckedGatewayStaysEnabledAndWarns(t *testing.T) {
 }
 
 func TestChooserValidKeyEnablesRowsWithoutRestart(t *testing.T) {
-	m := start(gatewayChooser(ready(), Gateway{Rejected: true}))
+	m := start(gatewayChooser(ready(), Gateway{Status: GatewayRejected}))
 
 	m = pressKeys(m, "v", "good", "enter")
 
@@ -132,7 +132,7 @@ func TestChooserValidKeyEnablesRowsWithoutRestart(t *testing.T) {
 }
 
 func TestChooserFirstRunRejectionShowsReady(t *testing.T) {
-	m := start(gatewayChooser(Selection{}, Gateway{Rejected: true}))
+	m := start(gatewayChooser(Selection{}, Gateway{Status: GatewayRejected}))
 
 	m = pressKeys(m, "https://gw.example", "enter", "enter")
 
@@ -146,7 +146,7 @@ func TestChooserFirstRunRejectionShowsReady(t *testing.T) {
 }
 
 func TestChooserUnsavedURLOffersSSOSignIn(t *testing.T) {
-	m := start(gatewayChooser(Selection{}, Gateway{Rejected: true, SSO: true}))
+	m := start(gatewayChooser(Selection{}, Gateway{Status: GatewayRejected, SSO: true}))
 
 	m = pressKeys(m, "https://gw.example", "enter", "enter", "a")
 
@@ -156,7 +156,7 @@ func TestChooserUnsavedURLOffersSSOSignIn(t *testing.T) {
 }
 
 func TestChooserRejectedGatewayCrossesOutAgentRows(t *testing.T) {
-	view := start(gatewayChooser(ready(), Gateway{Rejected: true})).View()
+	view := start(gatewayChooser(ready(), Gateway{Status: GatewayRejected})).View()
 
 	if got := strings.Count(view, "✗ "); got != len(gatedActions()) {
 		t.Errorf("crossed rows = %d, want %d in %q", got, len(gatedActions()), view)
