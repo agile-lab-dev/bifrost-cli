@@ -18,10 +18,17 @@ type prerequisite struct {
 	notice func(chooserModel, chooserStyles) string
 }
 
-// disabled reports a row with a prerequisite that is not met.
-func (m chooserModel) disabled(row summaryRow) bool {
-	return slices.ContainsFunc(row.requires, func(p prerequisite) bool { return p.check(m) != met })
+// readiness is where the least ready prerequisite of row stands.
+func (m chooserModel) readiness(row summaryRow) readiness {
+	worst := met
+	for _, p := range row.requires {
+		worst = max(worst, p.check(m))
+	}
+	return worst
 }
+
+// disabled reports a row with a prerequisite that is not met.
+func (m chooserModel) disabled(row summaryRow) bool { return m.readiness(row) != met }
 
 // enabled reports whether the screen shows the row of action and it can be used.
 func (m chooserModel) enabled(action summaryAction) bool {

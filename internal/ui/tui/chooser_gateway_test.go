@@ -162,3 +162,11 @@ func TestChooserRejectedGatewayCrossesOutAgentRows(t *testing.T) {
 		t.Errorf("crossed rows = %d, want %d in %q", got, len(gatedActions()), view)
 	}
 }
+
+func TestChooserCheckingGatewayDoesNotCrossOutRows(t *testing.T) {
+	view := newChooserModel(gatewayChooser(ready(), Gateway{Status: GatewayAccepted})).View()
+
+	if strings.Contains(view, "✗") {
+		t.Errorf("view = %q, want no crossed rows while checking", view)
+	}
+}

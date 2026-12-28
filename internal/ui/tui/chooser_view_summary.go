@@ -22,7 +22,7 @@ func (m chooserModel) writeSummaryRows(body *strings.Builder, st chooserStyles) 
 	current := m.currentSummaryAction()
 	for _, row := range m.visibleRows() {
 		cursor, nameStyle, valueStyle := "  ", st.label, lipgloss.NewStyle()
-		value, disabled := row.value(m, st), m.disabled(row)
+		value, state := row.value(m, st), m.readiness(row)
 		if row.action == current {
 			cursor = st.accent.Render("> ")
 			nameStyle = lipgloss.NewStyle().Bold(true)
@@ -31,9 +31,14 @@ func (m chooserModel) writeSummaryRows(body *strings.Builder, st chooserStyles) 
 				value = st.accent.Render(value)
 			}
 		}
-		if disabled {
+		if state != met {
+			value = ansi.Strip(value) // a nested style would end the row's style
+		}
+		switch state {
+		case pending: // dimmed only: it is usually over within a few frames
+			nameStyle, valueStyle = st.hint, st.hint
+		case unmet:
 			cursor, nameStyle, valueStyle = st.errorStyle.Render("✗ "), st.blocked, st.blocked
-			value = ansi.Strip(value) // a nested style would end the strikethrough
 		}
 		if row.gap {
 			body.WriteString("\n")
