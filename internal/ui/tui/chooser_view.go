@@ -40,16 +40,24 @@ func (m chooserModel) View() string {
 
 	// Build the phase content as two parts: a centered title and a left-aligned body
 	var body strings.Builder
-	m.writeViewNotices(&body, st)
+	m.writeViewNotices(&body, st, w)
 	title, footer := m.viewPhase(&body, st, w)
 
 	return m.layoutView(st, title, body.String(), footer, w)
 }
 
+// renderWrapped renders text, wrapped if it is wider than width columns.
+func renderWrapped(style lipgloss.Style, text string, width int) string {
+	if lipgloss.Width(text) > width {
+		style = style.Width(width) // the renderer cuts longer lines
+	}
+	return style.Render(text)
+}
+
 // writeViewNotices writes what goes above the content of every phase.
-func (m chooserModel) writeViewNotices(body *strings.Builder, st chooserStyles) {
-	if m.message != "" && m.cfg.Notify == nil {
-		body.WriteString(st.hint.Render(m.message))
+func (m chooserModel) writeViewNotices(body *strings.Builder, st chooserStyles, w int) {
+	if m.message != "" {
+		body.WriteString(renderWrapped(st.hint, m.message, w))
 		body.WriteString("\n\n")
 	}
 	if updateVersion := strings.TrimSpace(m.cfg.UpdateVersion); updateVersion != "" {
@@ -58,9 +66,8 @@ func (m chooserModel) writeViewNotices(body *strings.Builder, st chooserStyles) 
 		body.WriteString(st.accent.Render("press y to update now"))
 		body.WriteString("\n\n")
 	}
-	// Notifications are not visible behind a popup, so popups show load errors.
-	if m.loadErr != "" && (m.cfg.Notify == nil || m.returnToSummary) {
-		body.WriteString(st.errorStyle.Render(m.loadErr))
+	if m.loadErr != "" {
+		body.WriteString(renderWrapped(st.errorStyle, m.loadErr, w))
 		body.WriteString("\n\n")
 	}
 }
@@ -151,13 +158,6 @@ func (m chooserModel) layoutView(st chooserStyles, title, bodyStr, footer string
 		out.WriteString(wrapFooter(footer, w))
 	} else {
 		out.WriteString(centerLine(footer, w))
-	}
-
-	// Append the tab bar so it is part of Bubble Tea's render and survives
-	// screen clears on resize.
-	if m.cfg.TabBarLine != nil {
-		out.WriteString("\n\n")
-		out.WriteString(m.cfg.TabBarLine())
 	}
 
 	return out.String()

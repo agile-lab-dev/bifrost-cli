@@ -23,12 +23,7 @@ jobs:
         include:
           - { package: internal/client, target: FuzzBuildEndpoint }
           - { package: internal/client, target: FuzzRejectInsecureRedirect }
-          - { package: internal/runtime, target: FuzzNormalize }
-          - { package: internal/runtime, target: FuzzRewriteSGRParams }
-          - { package: internal/runtime, target: FuzzCursorScanners }
-          - { package: internal/runtime, target: FuzzPipeline }
-          - { package: internal/runtime, target: FuzzComposeScrollbackView }
-    runs-on: ubuntu-latest # some targets do not build on Windows
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0

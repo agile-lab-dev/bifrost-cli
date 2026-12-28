@@ -77,10 +77,6 @@ func newRunFixture(t *testing.T, opts Options) *runFixture {
 			return false, nil
 		},
 		runInteractive: f.runSession,
-		runTabbed: func(context.Context, io.Writer, io.Writer, string, string, cliruntime.NewTabFunc) error {
-			t.Error("unexpected tabbed run")
-			return cliruntime.ErrQuit
-		},
 		attachMCP: func(_ context.Context, out, errOut io.Writer, h harness.Harness, baseURL, vk string) {
 			f.writers(out, errOut)
 			f.call("attachMCP %s %s %q", h.ID, baseURL, vk)

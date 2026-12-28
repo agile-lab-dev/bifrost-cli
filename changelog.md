@@ -1,3 +1,5 @@
+[feat]: the `--tabs` terminal multiplexer is removed (breaking change): `--tabs` is now an unknown flag, and agents always run with native terminal passthrough
+[fix]: the chooser shows its messages, such as session errors and SSO sign-in and install results, which were silently dropped without `--tabs`
 [fix]: on macOS, bifrost no longer uses a full CPU core while an agent is open and idle
 [fix]: `--help` and `-h` after `update`, `completion` and the `auth`, `config` and `context` actions print usage instead of running the command, so `auth logout --help` no longer logs you out
 [fix]: Pi keeps its configured Bifrost models when the gateway's model list is unavailable, and the warning says that configured models are kept

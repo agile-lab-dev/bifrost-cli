@@ -9,8 +9,6 @@ import (
 	"testing"
 
 	"github.com/maximhq/bifrost/cli/internal/config"
-	"github.com/maximhq/bifrost/cli/internal/harness"
-	"github.com/maximhq/bifrost/cli/internal/runtime"
 	"github.com/maximhq/bifrost/cli/internal/secrets"
 )
 
@@ -108,52 +106,6 @@ func TestListModelsUsesEnterpriseAgentSession(t *testing.T) {
 	}
 }
 
-func TestRunNativeSessionUsesInteractivePassthrough(t *testing.T) {
-	want := runtime.LaunchSpec{Harness: harness.Harness{ID: "opencode"}, BaseURL: "https://gateway.example"}
-	out := &strings.Builder{}
-	errOut := &strings.Builder{}
-
-	launched, err := runNativeSession(context.Background(), out, errOut,
-		func(_ context.Context, notify func(runtime.TabNoticeLevel, string), tabBarLine func() string, input io.Reader, seed *runtime.LaunchSpec) (*runtime.LaunchSpec, error) {
-			if notify != nil || tabBarLine != nil || input != nil || seed != nil {
-				t.Fatal("native chooser received tab-manager state")
-			}
-			return &want, nil
-		},
-		func(_ context.Context, gotOut, gotErrOut io.Writer, got runtime.LaunchSpec) error {
-			if gotOut != out || gotErrOut != errOut {
-				t.Fatal("interactive runner did not receive application writers")
-			}
-			if got.Harness.ID != want.Harness.ID || got.BaseURL != want.BaseURL {
-				t.Fatalf("launch spec = %#v, want %#v", got, want)
-			}
-			return nil
-		})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !launched {
-		t.Fatal("expected native session to launch")
-	}
-}
-
-func TestRunNativeSessionTreatsCancelledChooserAsQuit(t *testing.T) {
-	launched, err := runNativeSession(context.Background(), io.Discard, io.Discard,
-		func(context.Context, func(runtime.TabNoticeLevel, string), func() string, io.Reader, *runtime.LaunchSpec) (*runtime.LaunchSpec, error) {
-			return nil, nil
-		},
-		func(context.Context, io.Writer, io.Writer, runtime.LaunchSpec) error {
-			t.Fatal("interactive runner called after chooser quit")
-			return nil
-		})
-	if launched {
-		t.Fatal("chooser quit reported a launched session")
-	}
-	if !errors.Is(err, runtime.ErrQuit) {
-		t.Fatalf("error = %v, want ErrQuit", err)
-	}
-}
-
 // TestLaunchAgentTokenWithheldFromEditedBaseURL verifies the Enterprise SSO
 // agent token is not carried into a LaunchSpec whose base URL was edited
 // away from the profile's trusted origin in the chooser, since a coding
@@ -170,25 +122,6 @@ func TestLaunchAgentTokenWithheldFromEditedBaseURL(t *testing.T) {
 func TestLaunchAgentTokenKeptForTrustedBaseURL(t *testing.T) {
 	if got := launchAgentToken("ck-bf-agent-test", "https://gateway.example", "https://gateway.example"); got != "ck-bf-agent-test" {
 		t.Fatalf("launchAgentToken() = %q, want the token preserved for the trusted base URL", got)
-	}
-}
-
-// TestLaunchAgentTokenUsesFinalChoiceURL verifies a stale tab seed cannot
-// suppress a valid token after the user restores the chooser to the active
-// profile URL. The launch decision must use the final choice, not the seed.
-func TestLaunchAgentTokenUsesFinalChoiceURL(t *testing.T) {
-	const (
-		token          = "ck-bf-agent-test"
-		seededBaseURL  = "https://stale-tab.example"
-		profileBaseURL = "https://gateway.example"
-		choiceBaseURL  = "https://gateway.example"
-	)
-
-	if got := launchAgentToken(token, profileBaseURL, choiceBaseURL); got != token {
-		t.Fatalf("launchAgentToken() = %q, want token for final trusted choice", got)
-	}
-	if got := launchAgentToken(token, seededBaseURL, choiceBaseURL); got != "" {
-		t.Fatalf("stale seed unexpectedly authorized token %q", got)
 	}
 }
 

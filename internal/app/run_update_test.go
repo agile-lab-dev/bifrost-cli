@@ -6,10 +6,8 @@ import (
 	"io"
 	"os"
 	"slices"
-	"strings"
 	"testing"
 
-	cliruntime "github.com/maximhq/bifrost/cli/internal/runtime"
 	"github.com/maximhq/bifrost/cli/internal/ui/tui"
 	"github.com/maximhq/bifrost/cli/internal/update"
 )
@@ -167,191 +165,42 @@ func TestRunUpdateRequestedFromChooserRestarts(t *testing.T) {
 	f.wantCalls(checked, "chooser", "selfUpdate v1.0.0", "reexec")
 }
 
-type tabRun func(cliruntime.NewTabFunc) error
-
-// tabs answers the tabbed runs in order.
-func (f *runFixture) tabs(runs ...tabRun) {
-	f.app.runTabbed = func(_ context.Context, out, errOut io.Writer, version, updateVersion string, newTab cliruntime.NewTabFunc) error {
-		f.writers(out, errOut)
-		f.call("runTabbed %s %q", version, updateVersion)
-		if len(runs) == 0 {
-			return cliruntime.ErrQuit
-		}
-		run := runs[0]
-		runs = runs[1:]
-		return run(newTab)
-	}
-}
-
-func TestRunTabbedReturnsToTabsUntilQuit(t *testing.T) {
-	f := newRunFixture(t, Options{Tabs: true})
-	f.updateResult = available()
-	f.answerUpdate(false, nil)
-	open := func(newTab cliruntime.NewTabFunc) error {
-		_, err := newTab(context.Background(), nil, nil, nil, nil)
-		return err
-	}
-	f.tabs(open, open, open)
-
-	f.run()
-
-	// A nil result runs the tabs again; the chooser then quits each time.
-	f.wantCalls(checked, "confirmUpdate v2.0.0",
-		`runTabbed v1.0.0 ""`, "chooser", `runTabbed v1.0.0 ""`, "chooser",
-		`runTabbed v1.0.0 ""`, "chooser", `runTabbed v1.0.0 ""`)
-	for index, got := range f.configs {
-		if got.AfterSession != (index > 0) || got.Message != "" {
-			t.Errorf("chooser %d: after session = %t, message = %q", index, got.AfterSession, got.Message)
-		}
-	}
-}
-
-func TestRunTabbedResults(t *testing.T) {
-	broken, restarted := errors.New("tabs broke"), errors.New("restarted")
-	for name, test := range map[string]struct {
-		result error
-		want   error
-		calls  []string
-	}{
-		"failure": {result: broken, want: broken},
-		"update":  {result: cliruntime.ErrUpdateRequested, want: restarted, calls: []string{"selfUpdate v1.0.0", "reexec"}},
-	} {
-		t.Run(name, func(t *testing.T) {
-			f := newRunFixture(t, Options{Tabs: true})
-			f.expectReexec(restarted)
-			f.tabs(func(cliruntime.NewTabFunc) error { return test.result })
-			if err := f.app.Run(context.Background()); !errors.Is(err, test.want) {
-				t.Fatalf("Run() = %v, want %v", err, test.want)
-			}
-			f.wantCalls(append([]string{checked, `runTabbed v1.0.0 ""`}, test.calls...)...)
-		})
-	}
-}
-
-// chooserValues are the choices a chooser opens with.
-func chooserValues(c tui.ChooserConfig) []string {
-	return []string{c.BaseURL, c.VirtualKey, c.Harness, c.Model, c.Worktree}
-}
-
-// A seed fills the chooser it opens, each time, and is not remembered.
-func TestRunTabbedSeedAppliesToItsChooserOnly(t *testing.T) {
-	f := newRunFixture(t, Options{Tabs: true, Worktree: "wt"})
-	f.writeConfig(`{"base_url":"https://gw.example","virtual_key":"sk-bf-vk","default_harness":"codex","default_model":"p/m"}`)
-	seed := &cliruntime.LaunchSpec{
-		BaseURL: "https://seed.example", VirtualKey: "sk-bf-seed", Model: "p/seed", Worktree: "seed",
-	}
-	seed.Harness.ID = "pi"
-	f.tabs(func(newTab cliruntime.NewTabFunc) error {
-		for _, from := range []*cliruntime.LaunchSpec{seed, seed, nil} {
-			if spec, err := newTab(context.Background(), nil, nil, nil, from); spec != nil || err != nil {
-				t.Errorf("newTab() = %v, %v", spec, err)
-			}
-		}
-		return cliruntime.ErrQuit
-	})
-
-	f.run()
-
-	seeded := []string{"https://seed.example", "sk-bf-seed", "pi", "p/seed", "seed"}
-	remembered := []string{testGateway, "sk-bf-vk", "codex", "p/m", "wt"}
-	for index, want := range [][]string{seeded, seeded, remembered} {
-		if got := chooserValues(f.configs[index]); !slices.Equal(got, want) {
-			t.Errorf("chooser %d = %q, want %q", index, got, want)
-		}
-	}
-}
-
-// A tab's chooser starts from the tab being edited, then from the user's edits.
-func TestRunTabbedChooser(t *testing.T) {
-	f := newRunFixture(t, Options{Tabs: true})
-	signedIn(t, f)
+// A session error belongs to the chooser right after the session, not to later ones.
+func TestRunDeclinedUpdateDropsSessionError(t *testing.T) {
+	f := newRunFixture(t, Options{})
+	f.app.selfUpdate = func(io.Writer, string) (bool, error) { return false, nil }
+	f.sessions = []error{errors.New("exit status 1")}
 	f.choosers = []chooserStep{
-		pick(tui.ChooserResult{Harness: "nope", Model: "p/edited", VirtualKey: "sk-bf-edited", Worktree: "edited"}),
-		func(cfg tui.ChooserConfig) (tui.ChooserResult, error) {
-			cfg.Notify("careful", true)
-			cfg.Notify("done", false)
-			return pick(tui.ChooserResult{Harness: "codex", Model: "p/edited"})(cfg)
-		},
+		pick(tui.ChooserResult{Harness: "claude", Model: "m"}),
+		pick(tui.ChooserResult{UpdateRequested: true}),
+		pick(tui.ChooserResult{Quit: true}),
 	}
-	seed := &cliruntime.LaunchSpec{
-		BaseURL: "https://seed.example", VirtualKey: "sk-bf-seed", Model: "p/seed", Worktree: "seed",
-	}
-	seed.Harness.ID = "pi"
-	input := strings.NewReader("")
-	var notices []string
-	var spec *cliruntime.LaunchSpec
-	f.tabs(func(newTab cliruntime.NewTabFunc) error {
-		var err error
-		spec, err = newTab(context.Background(),
-			func(level cliruntime.TabNoticeLevel, message string) {
-				kind := "info"
-				if level == cliruntime.TabNoticeError {
-					kind = "error"
-				}
-				notices = append(notices, kind+": "+message)
-			},
-			func() string { return "tab bar" }, input, seed)
-		if err != nil {
-			t.Errorf("newTab() = %v", err)
-		}
-		return cliruntime.ErrQuit
-	})
 
 	f.run()
 
-	f.wantCalls(checked, `runTabbed v1.0.0 ""`, "chooser", "chooser", `attachMCP codex https://gw.example ""`)
-	for _, got := range f.configs {
-		if got.ReservedRows != 1 || got.Input != io.Reader(input) || got.TabBarLine == nil || got.TabBarLine() != "tab bar" {
-			t.Errorf("chooser lost the tab bar or input: %+v", got)
-		}
+	var messages []string
+	for _, cfg := range f.configs {
+		messages = append(messages, cfg.Message)
 	}
-	first, second := f.configs[0], f.configs[1]
-	if want := []string{"https://seed.example", "sk-bf-seed", "pi", "p/seed", "seed"}; !slices.Equal(chooserValues(first), want) {
-		t.Errorf("seeded chooser = %v", chooserValues(first))
-	}
-	if !slices.Contains(f.requests, "GET https://seed.example/api/agent/auth/status ") {
-		t.Errorf("SSO not discovered on the seeded URL: %q", f.requests)
-	}
-	// The session belongs to the profile's gateway, not to the seeded one.
-	if first.AgentSignedIn || !second.AgentSignedIn {
-		t.Errorf("signed in = %t, %t", first.AgentSignedIn, second.AgentSignedIn)
-	}
-	if want := []string{testGateway, "sk-bf-edited", "nope", "p/edited", "edited"}; !slices.Equal(chooserValues(second), want) {
-		t.Errorf("second chooser = %v, want the seed applied only once", chooserValues(second))
-	}
-	if want := []string{"error: careful", "info: done"}; !slices.Equal(notices, want) {
-		t.Errorf("notices = %v", notices)
-	}
-	if spec == nil || spec.Harness.ID != "codex" || spec.Model != "p/edited" || spec.AgentToken != "ck-bf-agent-old" {
-		t.Errorf("launch spec = %+v", spec)
-	}
-	if len(f.specs) != 0 {
-		t.Error("tabbed mode launched natively")
+	if want := []string{"", "exit status 1", ""}; !slices.Equal(messages, want) {
+		t.Errorf("messages = %q, want %q", messages, want)
 	}
 }
 
-func TestRunTabbedChooserDismissals(t *testing.T) {
-	for name, test := range map[string]struct {
-		result tui.ChooserResult
-		want   error
-	}{
-		"back to tabs": {result: tui.ChooserResult{BackToTabs: true}, want: cliruntime.ErrBackToTabs},
-		"update":       {result: tui.ChooserResult{UpdateRequested: true}, want: cliruntime.ErrUpdateRequested},
-		"quit":         {result: tui.ChooserResult{Quit: true}},
+// Leaving the chooser carries no base URL: that is not an edit that ends the session.
+func TestRunChooserDismissalKeepsSSOSession(t *testing.T) {
+	for name, result := range map[string]tui.ChooserResult{
+		"update": {UpdateRequested: true},
+		"quit":   {Quit: true},
 	} {
 		t.Run(name, func(t *testing.T) {
-			f := newRunFixture(t, Options{Tabs: true})
+			f := newRunFixture(t, Options{})
 			signedIn(t, f)
-			f.choosers = []chooserStep{func(tui.ChooserConfig) (tui.ChooserResult, error) { return test.result, nil }}
-			f.tabs(func(newTab cliruntime.NewTabFunc) error {
-				spec, err := newTab(context.Background(), nil, nil, nil, nil)
-				if spec != nil || !errors.Is(err, test.want) {
-					t.Errorf("newTab() = %v, %v, want %v", spec, err, test.want)
-				}
-				return cliruntime.ErrQuit
-			})
+			f.app.selfUpdate = func(io.Writer, string) (bool, error) { return false, nil }
+			f.choosers = []chooserStep{func(tui.ChooserConfig) (tui.ChooserResult, error) { return result, nil }}
+
 			f.run()
-			// Their empty base URL is not an edit that ends the session.
+
 			if len(f.store) != 3 {
 				t.Errorf("store = %v", f.store)
 			}

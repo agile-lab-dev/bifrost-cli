@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -19,19 +20,7 @@ import (
 
 type interactiveSessionRunner func(context.Context, io.Writer, io.Writer, runtime.LaunchSpec) error
 
-// runNativeSession opens one chooser and gives the selected harness direct PTY
-// passthrough. The bool reports whether a harness was launched, allowing the
-// caller to return session failures to the chooser instead of exiting Bifrost.
-func runNativeSession(ctx context.Context, out, errOut io.Writer, choose runtime.NewTabFunc, run interactiveSessionRunner) (bool, error) {
-	spec, err := choose(ctx, nil, nil, nil, nil)
-	if err != nil {
-		return false, err
-	}
-	if spec == nil {
-		return false, runtime.ErrQuit
-	}
-	return true, run(ctx, out, errOut, *spec)
-}
+var errUpdateRequested = errors.New("update requested")
 
 func (a *App) agentSessionStore() sessionauth.SessionStore {
 	if a.sessionStore != nil {

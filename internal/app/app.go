@@ -26,7 +26,6 @@ type Options struct {
 	Version  string
 	Commit   string
 	NoResume bool
-	Tabs     bool
 	Config   string
 	Worktree string
 }
@@ -67,8 +66,7 @@ func New(in io.Reader, out, errOut io.Writer, opts Options) *App {
 
 // Run starts the interactive TUI loop. It loads config and state, then presents
 // the chooser, launches the selected harness with native terminal passthrough
-// by default, and returns to the chooser when the harness exits. Tabs remains
-// available as an opt-in compatibility mode.
+// and returns to the chooser when the harness exits.
 func (a *App) Run(ctx context.Context) error {
 	if err := a.loadStateAndConfig(); err != nil {
 		return err

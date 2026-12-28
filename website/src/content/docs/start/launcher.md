@@ -33,10 +33,5 @@ Run `bifrost` without a command. The launcher asks for the gateway URL, a creden
 |---|---|
 | `--config PATH` | Path to config.json |
 | `--no-resume` | Skip resume flow and open setup |
-| `--tabs` | Run harnesses in the Bifrost terminal multiplexer |
 | `--worktree NAME` | Create a git worktree for the session |
 <!-- /generated -->
-
-## Tabs
-
-`bifrost launch` uses native terminal passthrough by default. With `--tabs`, the multiplexer's virtual terminal can render some agent UI features differently. `Ctrl+B`, or `Ctrl+G` inside tmux, opens tab commands.

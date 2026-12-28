@@ -173,7 +173,7 @@ func (m *chooserModel) pickModel() {
 		model = m.manualModelName()
 	}
 	if model == "" {
-		m.notify("select a model", true)
+		m.message = "select a model"
 		return
 	}
 	if m.pickerRole != "" {

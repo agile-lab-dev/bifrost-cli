@@ -114,7 +114,7 @@ func (m chooserModel) performSummaryAction(action summaryAction) (tea.Model, tea
 		return m, nil
 	case summaryActionModel:
 		if !m.currentHarness().SupportsModelOverride {
-			m.notify(m.currentHarness().Label+" manages its own model selection", true)
+			m.message = m.currentHarness().Label + " manages its own model selection"
 			return m, nil
 		}
 		return m.openPicker("")
@@ -126,15 +126,15 @@ func (m chooserModel) performSummaryAction(action summaryAction) (tea.Model, tea
 		return m, nil
 	case summaryActionDocs:
 		openBrowser(docsURL)
-		m.notify("opened docs", false)
+		m.message = "opened docs"
 		return m, nil
 	case summaryActionIssues:
 		openBrowser(issuesURL)
-		m.notify("opened GitHub issues", false)
+		m.message = "opened GitHub issues"
 		return m, nil
 	case summaryActionRepo:
 		openBrowser(repoURL)
-		m.notify("opened GitHub repo", false)
+		m.message = "opened GitHub repo"
 		return m, nil
 	case summaryActionQuit:
 		m.quit = true
@@ -159,6 +159,7 @@ func (m *chooserModel) startSummaryEdit(action summaryAction) {
 
 // endSummaryEdit leaves the in-place edit.
 func (m *chooserModel) endSummaryEdit() {
+	m.message = "" // a rejected value is fixed or gone
 	m.summaryEditing = false
 	m.summaryEditAction = 0
 	m.summaryEditOriginal = ""
@@ -171,7 +172,7 @@ func (m *chooserModel) openDashboard() {
 	baseURL := strings.TrimSpace(m.baseInput.Value())
 	if baseURL != "" {
 		openBrowser(baseURL)
-		m.notify("opened bifrost dashboard", false)
+		m.message = "opened bifrost dashboard"
 	}
 }
 
@@ -246,7 +247,7 @@ func (m chooserModel) updateSummaryEdit(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch s {
 	case "enter":
 		if m.summaryEditAction == summaryActionBaseURL && strings.TrimSpace(m.baseInput.Value()) == "" {
-			m.notify("base URL is required", true)
+			m.message = "base URL is required"
 			return m, nil
 		}
 		m.endSummaryEdit()

@@ -4,7 +4,6 @@ package tui
 import (
 	"context"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"runtime"
@@ -50,12 +49,8 @@ type ChooserConfig struct {
 	Model                  string
 	Worktree               string
 	Harnesses              []HarnessOption
-	AfterSession           bool          // true when returning from a harness session; blocks input until ready
-	ReservedRows           int           // rows reserved by the tab bar; subtracted from the available height
-	TabBarLine             func() string // returns the current tab bar content; rendered as the last line
+	AfterSession           bool // true when returning from a harness session; blocks input until ready
 	FetchModels            func(ctx context.Context, baseURL, virtualKey string) ([]string, error)
-	Notify                 func(message string, isError bool)
-	Input                  io.Reader // optional stdin override; when nil, os.Stdin is used
 	// ClaudeModels holds the per-role Claude Code models.
 	ClaudeModels map[string]string
 	// SaveClaudeModel persists a role model ("" clears it) and returns all roles.
@@ -65,7 +60,6 @@ type ChooserConfig struct {
 // ChooserResult holds the user's selections after the chooser TUI completes.
 type ChooserResult struct {
 	Quit            bool
-	BackToTabs      bool // true when the user pressed Ctrl+B to return to tab command mode
 	UpdateRequested bool
 	InstallHarness  bool // true when user selected a harness that needs installation
 	LoginRequested  bool // true when the user selected Enterprise SSO sign in
@@ -102,7 +96,6 @@ type chooserModel struct {
 
 	phase           chooserPhase
 	quit            bool
-	backToTabs      bool
 	done            bool
 	installHarness  bool
 	updateRequested bool
@@ -152,13 +145,9 @@ type chooserModel struct {
 // the collected selections. Returns ChooserResult with Quit=true if the user aborts.
 func RunChooser(cfg ChooserConfig) (ChooserResult, error) {
 	m := newChooserModel(cfg)
-	input := cfg.Input
-	if input == nil {
-		input = os.Stdin
-	}
 	p := tea.NewProgram(
 		m,
-		tea.WithInput(input),
+		tea.WithInput(os.Stdin),
 		tea.WithOutput(os.Stdout),
 	)
 	final, err := p.Run()
@@ -168,9 +157,6 @@ func RunChooser(cfg ChooserConfig) (ChooserResult, error) {
 	fm, ok := final.(chooserModel)
 	if !ok {
 		return ChooserResult{}, fmt.Errorf("unexpected model type from TUI")
-	}
-	if fm.backToTabs {
-		return ChooserResult{BackToTabs: true}, nil
 	}
 	if fm.updateRequested {
 		return ChooserResult{UpdateRequested: true}, nil
@@ -260,31 +246,12 @@ func newChooserModel(cfg ChooserConfig) chooserModel {
 
 // Init implements tea.Model.
 func (m chooserModel) Init() tea.Cmd {
-	var cmds []tea.Cmd
-	if msg := strings.TrimSpace(m.message); msg != "" && m.cfg.Notify != nil {
-		cmds = append(cmds, func() tea.Msg {
-			m.cfg.Notify(msg, false)
-			return nil
-		})
+	if !m.warming {
+		return nil
 	}
-	if m.warming {
-		cmds = append(cmds, tea.Tick(10*time.Millisecond, func(time.Time) tea.Msg {
-			return warmupDoneMsg{}
-		}))
-	}
-	return tea.Batch(cmds...)
-}
-
-func (m *chooserModel) notify(message string, isError bool) {
-	message = strings.TrimSpace(message)
-	if message == "" {
-		return
-	}
-	if m.cfg.Notify != nil {
-		m.cfg.Notify(message, isError)
-		return
-	}
-	m.message = message
+	return tea.Tick(10*time.Millisecond, func(time.Time) tea.Msg {
+		return warmupDoneMsg{}
+	})
 }
 
 // currentHarness returns the currently selected harness option.

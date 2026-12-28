@@ -69,15 +69,15 @@ func TestChooserOpensBrowser(t *testing.T) {
 		url    string
 		notice string
 	}{
-		{name: "dashboard key", key: "d", url: "https://gw.example", notice: "info: opened bifrost dashboard"},
-		{name: "docs key", key: "r", url: docsURL, notice: "info: opened docs"},
-		{name: "issues key", key: "i", url: issuesURL, notice: "info: opened GitHub issues"},
-		{name: "repo key", key: "s", url: repoURL, notice: "info: opened GitHub repo"},
-		{name: "f1 on the key entry", setup: inVirtualKey, key: "f1", url: "https://gw.example", notice: "info: opened bifrost dashboard"},
-		{name: "dashboard row", action: summaryActionDashboard, url: "https://gw.example", notice: "info: opened bifrost dashboard"},
-		{name: "docs row", action: summaryActionDocs, url: docsURL, notice: "info: opened docs"},
-		{name: "issues row", action: summaryActionIssues, url: issuesURL, notice: "info: opened GitHub issues"},
-		{name: "repo row", action: summaryActionRepo, url: repoURL, notice: "info: opened GitHub repo"},
+		{name: "dashboard key", key: "d", url: "https://gw.example", notice: "opened bifrost dashboard"},
+		{name: "docs key", key: "r", url: docsURL, notice: "opened docs"},
+		{name: "issues key", key: "i", url: issuesURL, notice: "opened GitHub issues"},
+		{name: "repo key", key: "s", url: repoURL, notice: "opened GitHub repo"},
+		{name: "f1 on the key entry", setup: inVirtualKey, key: "f1", url: "https://gw.example", notice: "opened bifrost dashboard"},
+		{name: "dashboard row", action: summaryActionDashboard, url: "https://gw.example", notice: "opened bifrost dashboard"},
+		{name: "docs row", action: summaryActionDocs, url: docsURL, notice: "opened docs"},
+		{name: "issues row", action: summaryActionIssues, url: issuesURL, notice: "opened GitHub issues"},
+		{name: "repo row", action: summaryActionRepo, url: repoURL, notice: "opened GitHub repo"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			c := newTestChooser()
@@ -87,7 +87,7 @@ func TestChooserOpensBrowser(t *testing.T) {
 			// The URL is the one in the field, without surrounding space.
 			c.baseInput.SetValue(" https://gw.example ")
 			want := c.state(nil)
-			want.notices = test.notice
+			want.message = test.notice
 			var next tea.Model
 			var cmd tea.Cmd
 			if test.key != "" {

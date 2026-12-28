@@ -197,6 +197,14 @@ func (r *Runner) Run(ctx context.Context, args []string) error {
 		}
 		return ignoreFlagHelp(r.runResource(ctx, env, name, commandArgs))
 	}
+	return unknownName(name)
+}
+
+// unknownName rejects a first argument that is neither a command nor a flag.
+func unknownName(name string) error {
+	if strings.HasPrefix(name, "-") {
+		return fmt.Errorf("unknown flag %q; run 'bifrost help'", name)
+	}
 	return fmt.Errorf("unknown command %q; run 'bifrost help'", name)
 }
 
@@ -205,7 +213,6 @@ func launcherFlags(options *app.Options) *flag.FlagSet {
 	fs := flag.NewFlagSet("bifrost launch", flag.ContinueOnError)
 	fs.StringVar(&options.Config, "config", "", "path to config.json")
 	fs.BoolVar(&options.NoResume, "no-resume", false, "skip resume flow and open setup")
-	fs.BoolVar(&options.Tabs, "tabs", false, "run harnesses in the Bifrost terminal multiplexer")
 	fs.StringVar(&options.Worktree, "worktree", "", "create a git worktree for the session")
 	return fs
 }

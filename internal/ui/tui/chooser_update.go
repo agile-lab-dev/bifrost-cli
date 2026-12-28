@@ -17,7 +17,7 @@ func (m chooserModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
-		m.height = msg.Height - m.cfg.ReservedRows
+		m.height = msg.Height
 		if m.height < 10 {
 			m.height = 10
 		}
@@ -33,9 +33,20 @@ func (m chooserModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// updateKey handles the keys that several phases share and passes the others to
-// the current phase.
+// updateKey handles a key, and drops the message and load error of a screen the
+// key leaves.
 func (m chooserModel) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	next, cmd := m.dispatchKey(msg)
+	if after, ok := next.(chooserModel); ok && after.phase != m.phase {
+		after.message, after.loadErr = "", ""
+		next = after
+	}
+	return next, cmd
+}
+
+// dispatchKey handles the keys that several phases share and passes the others to
+// the current phase.
+func (m chooserModel) dispatchKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if m.warming {
 		return m, nil
 	}
@@ -46,10 +57,6 @@ func (m chooserModel) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	}
 	if m.confirmingLogout {
 		return m.updateLogoutConfirm(s)
-	}
-	if s == "ctrl+b" && m.cfg.TabBarLine != nil {
-		m.backToTabs = true
-		return m, tea.Quit
 	}
 	textPhase := m.phase == phaseBaseURL || m.phase == phaseVirtualKey || m.phase == phaseModel || m.phase == phaseWorktree || m.summaryEditing
 	canTriggerUpdate := strings.TrimSpace(m.cfg.UpdateVersion) != "" && !textPhase
@@ -87,7 +94,7 @@ func (m chooserModel) updateBaseURL(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	s := msg.String()
 	if s == "enter" {
 		if strings.TrimSpace(m.baseInput.Value()) == "" {
-			m.notify("base URL is required", true)
+			m.message = "base URL is required"
 			return m, nil
 		}
 		m.baseInput.Blur()
@@ -216,13 +223,11 @@ func (m chooserModel) applyModels(msg modelsMsg) (tea.Model, tea.Cmd) {
 	m.loading = false
 	if msg.err != nil {
 		m.loadErr = msg.err.Error()
-		m.notify(m.loadErr, true)
 		m.models = nil
 	} else {
 		m.models = msg.models
 		if len(m.models) == 0 {
 			m.loadErr = "no models found \u2014 type a model name manually"
-			m.notify(m.loadErr, false)
 		}
 	}
 	m.modelIdx = 0
