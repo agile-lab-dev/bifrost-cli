@@ -21,6 +21,14 @@ use another commit, tag or branch; this rewrites
 
 The version comes from `git describe`: the `vX.Y.Z` tag, or `dev` without one.
 
+To use your checkout as the installed `bifrost`, replacing the release in `~/.bifrost/bin` (macOS and Linux):
+
+```bash
+scripts/install-local.sh
+```
+
+Run `scripts/install.sh` to go back to the latest release.
+
 ## Test
 
 Fast gates (module tidiness, 500-line limit on non-test Go files, lint with
