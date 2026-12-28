@@ -52,6 +52,32 @@ Version control: see [VERSION_CONTROL.md](VERSION_CONTROL.md).
 - Do not edit `internal/operations/catalog.gen.go` by hand. Edit
   `internal/operations/management.json` and run `scripts/build.sh`.
 
+## Design rules
+
+Each rule comes from a defect found in review. Rules marked *enforced* are checked by a gate, so a violation fails it.
+
+- **Behaviour matches the words.** A key, flag or label that says `cancel`, `quit` or `save` does what it says. Cancel
+  restores what it changed. Quit, cancel and error paths either save or discard unsaved input, and show which.
+- **A failed read is never a delete.** Write a secret only when the user changed it. A failed write is shown to the user,
+  not only logged.
+- **Removing a feature removes everything in one change:** code, tests, config, env vars, docs and generated files.
+  A search for its name finds nothing outside history.
+- **Every loop returns.** A loop that waits on a channel returns when the channel closes. It never spins on a closed one.
+- **Input is bounded.** Terminal, network and file input has a size cap before it is buffered.
+- **Keep the safety limits of a library you replace.** A custom redirect policy keeps the standard hop limit.
+- **Every exit path cleans up.** Temporary files, locks and child processes are released on normal exit, errors and signals.
+- **A documented key or flag is wired and tested.** The docs are generated from the code where possible.
+
+### Terminal UI (Bubble Tea)
+
+- Charm packages (Bubble Tea, Bubbles, Lip Gloss) are imported only under `internal/ui`. *Enforced* by `depguard`.
+- Models use value receivers, and `Update` returns the new model. *Enforced* by `TestBubbleTeaModelsUseValueReceivers`.
+- `Update` and the handlers it runs do no I/O and start no process. Return a `tea.Cmd` for the work. *Enforced* by
+  `TestBubbleTeaUpdatesHaveNoEffects`, which checks each handler literal where it is written. It does not follow a function
+  value read from a table or a field, so keep handlers small.
+- The known violations are listed in `guidelines_test.go`. A new violation fails the gate. Fixing one means deleting its entry,
+  so the lists only shrink.
+
 ## Tests
 
 - Each new feature or bugfix has tests, using the standard `testing` package.
@@ -60,6 +86,8 @@ Version control: see [VERSION_CONTROL.md](VERSION_CONTROL.md).
 - `app`, `command`, `harness` and `runtime` call `testenv.Main` from `TestMain`: it clears the caller's variables and sets
   a temporary home. Change the home with `testenv.SetHome`, which also covers Windows.
 - Tests do not assign package-level variables; inject the dependency instead (`isolation_test.go`).
+- A check that enforces a rule has a fixture test that proves it detects the violation (`TestBubbleTeaChecksFlagWhatTheyClaim`).
+  A check that finds existing violations lists them with a reason, and the list may only shrink (`guidelines_test.go`).
 - Golden files in `internal/command/testdata` hold help, completion and usage errors. After an intended change,
   run `go test ./internal/command -run Golden -update`.
 - Fuzz targets check properties of the code that reads URLs and paths. Their seeds run with
