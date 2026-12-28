@@ -1,3 +1,4 @@
+[fix]: a gateway that redirects in a loop now fails after 10 requests instead of being followed until a timeout or, for streaming, `Ctrl-C`
 [feat]: the launcher saves your changes on every way out, and you quit with Quit & Save (`x`) or Quit & Discard; Claude role models are now saved then too, instead of at once
 [fix]: `Esc` in the launcher's agent and worktree popups cancels the change instead of keeping it
 [fix]: starting an agent from the launcher no longer deletes or reverts a virtual key that was changed elsewhere or could not be read
