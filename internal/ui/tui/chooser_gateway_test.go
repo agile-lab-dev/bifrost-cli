@@ -154,3 +154,11 @@ func TestChooserUnsavedURLOffersSSOSignIn(t *testing.T) {
 		t.Fatalf("exit = %d, edits = %+v, want a sign-in that saves the URL", m.exit, m.result().Edits)
 	}
 }
+
+func TestChooserRejectedGatewayCrossesOutAgentRows(t *testing.T) {
+	view := start(gatewayChooser(ready(), Gateway{Rejected: true})).View()
+
+	if got := strings.Count(view, "✗ "); got != len(gatedActions()) {
+		t.Errorf("crossed rows = %d, want %d in %q", got, len(gatedActions()), view)
+	}
+}

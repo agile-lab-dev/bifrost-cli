@@ -21,7 +21,11 @@ func (m chooserModel) writeSummaryRows(body *strings.Builder, st chooserStyles) 
 	current := m.currentSummaryAction()
 	for _, row := range m.visibleRows() {
 		cursor, nameStyle, valueStyle := "  ", st.label, lipgloss.NewStyle()
-		value := row.value(m, st)
+		rowStyles, disabled := st, m.disabled(row)
+		if disabled {
+			rowStyles.hint = lipgloss.NewStyle() // a nested style would end the strikethrough
+		}
+		value := row.value(m, rowStyles)
 		if row.action == current {
 			cursor = st.accent.Render("> ")
 			nameStyle = lipgloss.NewStyle().Bold(true)
@@ -30,13 +34,13 @@ func (m chooserModel) writeSummaryRows(body *strings.Builder, st chooserStyles) 
 				value = st.accent.Render(value)
 			}
 		}
-		if m.disabled(row) {
-			valueStyle = st.hint
+		if disabled {
+			cursor, nameStyle, valueStyle = st.errorStyle.Render("✗ "), st.blocked, st.blocked
 		}
 		if row.gap {
 			body.WriteString("\n")
 		}
-		body.WriteString(cursor + nameStyle.Render(fmt.Sprintf("%-*s", labelWidth, row.label)) + " " + valueStyle.Render(value) + "\n")
+		body.WriteString(cursor + nameStyle.Render(row.label) + strings.Repeat(" ", labelWidth-len(row.label)+1) + valueStyle.Render(value) + "\n")
 		if row.note != nil {
 			body.WriteString(row.note(m, st))
 		}

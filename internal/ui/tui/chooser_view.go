@@ -10,7 +10,7 @@ import (
 
 // chooserStyles are the text styles the chooser shares between phases.
 type chooserStyles struct {
-	hint, label, errorStyle, warnStyle, accent, brand lipgloss.Style
+	hint, label, errorStyle, warnStyle, accent, brand, blocked lipgloss.Style
 }
 
 // headingStyle is the style of popup and section titles.
@@ -27,6 +27,7 @@ func newChooserStyles() chooserStyles {
 		warnStyle:  lipgloss.NewStyle().Foreground(lipgloss.Color("208")),
 		accent:     lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("28")),
 		brand:      lipgloss.NewStyle().Foreground(logo.BrandColor),
+		blocked:    lipgloss.NewStyle().Foreground(lipgloss.Color("238")).Strikethrough(true),
 	}
 }
 
