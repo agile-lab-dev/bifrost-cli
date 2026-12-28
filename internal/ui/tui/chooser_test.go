@@ -535,12 +535,12 @@ func TestChooserSummaryVirtualKeyVisibleWhileEditing(t *testing.T) {
 	}
 }
 
-func TestUpdateConfirmUsesHomeStylePopup(t *testing.T) {
+func TestUpdateConfirmUsesPopup(t *testing.T) {
 	m := newConfirm(promptUpdate, "Bifrost v1.2.3 is available. Update now?")
 	m.width, m.height = 100, 30
 
 	view := m.View()
-	for _, want := range []string{"Bifrost CLI", "Home", "Update available", "Bifrost v1.2.3 is available"} {
+	for _, want := range []string{"Bifrost CLI", "Update available", "Bifrost v1.2.3 is available"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("expected update confirm view to contain %q, got %q", want, view)
 		}

@@ -43,50 +43,41 @@ var name = [len(mark) / 2]string{
 	"▀▀ ▀▘▘  ▘ ▘▝▀ ▝▀  ▘ ",
 }
 
-// painter colours a piece of the logo.
-type painter func(style lipgloss.Style, text string) string
-
-// Render returns the logo for the given terminal width, in the Agile Lab colours
-// when color is true.
-func Render(width int, color bool) string {
+// Render returns the logo for the given terminal width, in the Agile Lab
+// colours.
+func Render(width int) string {
 	if width < inner+2 {
 		return compact
 	}
 
-	paint := painter(func(style lipgloss.Style, text string) string {
-		if !color {
-			return text
-		}
-		return style.Render(text)
-	})
 	frame := lipgloss.NewStyle().Foreground(BrandColor)
 	// row is a line of the box with text, columns wide, in its middle.
 	row := func(text string, columns int) string {
 		left := (inner - columns) / 2
-		return paint(frame, "║") + strings.Repeat(" ", left) + text +
-			strings.Repeat(" ", inner-columns-left) + paint(frame, "║")
+		return frame.Render("║") + strings.Repeat(" ", left) + text +
+			strings.Repeat(" ", inner-columns-left) + frame.Render("║")
 	}
-	rule := paint(frame, "║"+strings.Repeat("═", inner)+"║")
+	rule := frame.Render("║" + strings.Repeat("═", inner) + "║")
 
-	lines := []string{paint(frame, "╔"+strings.Repeat("═", inner)+"╗"), row("", 0)}
+	lines := []string{frame.Render("╔" + strings.Repeat("═", inner) + "╗"), row("", 0)}
 	const gap = "   "
 	ink := lipgloss.NewStyle().Foreground(inkColor)
 	for y, letters := range name {
 		top, bottom := mark[2*y], mark[2*y+1]
-		lines = append(lines, row(paint.pixelRow(top, bottom)+gap+paint(ink, letters),
+		lines = append(lines, row(pixelRow(top, bottom)+gap+ink.Render(letters),
 			len(top)+len(gap)+utf8.RuneCountInString(letters)))
 	}
 	tagline := "CLI  ·  by agilelab"
-	styled := paint(frame, "CLI  ·  by ") + paint(ink, "agile") + paint(frame, "lab")
+	styled := frame.Render("CLI  ·  by ") + ink.Render("agile") + frame.Render("lab")
 	lines = append(lines, row("", 0), rule,
 		row(styled, utf8.RuneCountInString(tagline)), rule,
-		row(paint(frame, url), len(url)),
-		paint(frame, "╚"+strings.Repeat("═", inner)+"╝"))
+		row(frame.Render(url), len(url)),
+		frame.Render("╚"+strings.Repeat("═", inner)+"╝"))
 	return strings.Join(lines, "\n")
 }
 
 // pixelRow draws two rows of pixels as one line of half blocks.
-func (paint painter) pixelRow(top, bottom string) string {
+func pixelRow(top, bottom string) string {
 	colors := map[byte]lipgloss.TerminalColor{'d': BrandColor, 'r': ringColor}
 	var line strings.Builder
 	for x := range len(top) {
@@ -96,13 +87,13 @@ func (paint painter) pixelRow(top, bottom string) string {
 		case upper == nil && lower == nil:
 			line.WriteString(" ")
 		case upper == nil:
-			line.WriteString(paint(style.Foreground(lower), "▄"))
+			line.WriteString(style.Foreground(lower).Render("▄"))
 		case lower == nil:
-			line.WriteString(paint(style.Foreground(upper), "▀"))
+			line.WriteString(style.Foreground(upper).Render("▀"))
 		case upper == lower:
-			line.WriteString(paint(style.Foreground(upper), "█"))
+			line.WriteString(style.Foreground(upper).Render("█"))
 		default:
-			line.WriteString(paint(style.Foreground(upper).Background(lower), "▀"))
+			line.WriteString(style.Foreground(upper).Background(lower).Render("▀"))
 		}
 	}
 	return line.String()

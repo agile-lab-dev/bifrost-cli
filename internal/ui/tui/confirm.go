@@ -94,15 +94,11 @@ func (m confirmModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// View implements tea.Model. It renders the dialog as a centered Home-screen
-// popup.
+// View implements tea.Model. It renders the dialog as the chooser renders its
+// prompts: a centered popup, with the keys at the bottom of the screen.
 func (m confirmModel) View() string {
-	selected := lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("42"))
-	normal := lipgloss.NewStyle().Foreground(lipgloss.Color("245"))
-
+	st := newChooserStyles()
 	p := prompts()[m.kind]
-	buttons := p.buttons(m.idx, selected, normal)
-
 	w := m.width
 	if w == 0 {
 		w = 80
@@ -112,49 +108,20 @@ func (m confirmModel) View() string {
 		h = 24
 	}
 
-	accent := headingStyle()
-	hint := lipgloss.NewStyle().Foreground(lipgloss.Color("241"))
-	boxWidth := 64
-	if w > 0 && w < boxWidth+8 {
-		boxWidth = w - 8
-	}
-	// Only enforce the 36-column minimum when the terminal can actually fit it;
-	// in narrow tmux panes clamp to the available width instead of overflowing.
-	if w >= 44 && boxWidth < 36 {
-		boxWidth = 36
-	}
-	if boxWidth < 1 {
-		boxWidth = 1
-	}
-	box := lipgloss.NewStyle().
-		Width(boxWidth).
-		Padding(1, 2).
-		Border(lipgloss.RoundedBorder()).
-		BorderForeground(lipgloss.Color("240"))
-
-	var content strings.Builder
-	content.WriteString(accent.Render(p.title))
-	content.WriteString("\n\n")
-	content.WriteString(m.question)
-	content.WriteString("\n")
+	text := m.question
 	if m.command != "" {
-		content.WriteString("command: " + m.command + "\n")
+		text += "\ncommand: " + m.command
 	}
-	content.WriteString("\n")
-	content.WriteString(buttons)
-	content.WriteString("\n")
-	content.WriteString(hint.Render(p.hint))
-
-	popup := box.Render(content.String())
-	block := centerBlock(accent.Render("Bifrost CLI")+"\n"+hint.Render("Home")+"\n\n"+popup, w)
-	lines := strings.Count(block, "\n") + 1
-	topPad := (h - lines) / 2
-	if topPad < 0 {
-		topPad = 0
+	popup := renderChooserPopup(p.title, text+"\n\n"+p.buttons(m.idx, st.accent, st.label), w)
+	block := centerLine(st.accent.Render("Bifrost CLI"), w) + "\n\n" + centerBlockLeft(popup, w)
+	footer := st.hint.Render(p.hint)
+	if lipgloss.Width(footer) > w {
+		footer = wrapFooter(footer, w)
+	} else {
+		footer = centerLine(footer, w)
 	}
 
-	var out strings.Builder
-	out.WriteString(strings.Repeat("\n", topPad))
-	out.WriteString(block)
-	return out.String()
+	free := h - lipgloss.Height(block) - lipgloss.Height(footer)
+	topPad := max(free/2, 0)
+	return strings.Repeat("\n", topPad) + block + strings.Repeat("\n", max(free-topPad, 1)+1) + footer
 }
