@@ -21,7 +21,7 @@ Bifrost CLI (`github.com/maximhq/bifrost/cli`, binary `bifrost`): an interactive
 | `operations` (+ `gen`) | Generated operation catalog and its generator |
 | `output` | table / json / yaml / raw rendering |
 | `apis` | Base URL joining, `/v1/models` parsing |
-| `ui/tui`, `ui/logo` | Bubble Tea chooser and confirm dialogs; boot header |
+| `ui/tui`, `ui/logo` | Bubble Tea chooser and confirm dialogs; logo |
 | `installer` | npm install of harnesses |
 | `mcp` | Best-effort registration of the gateway MCP server |
 | `update` | Version check and checksum-verified self-update from GitHub Releases |
@@ -35,7 +35,7 @@ main        -> command
 command     -> app, runtime, harness, client, browserauth, sessionauth, secrets, config,
                agentapi, apis, operations, output, update, envvar
 app         -> runtime, harness, client, browserauth, sessionauth, secrets, config,
-               apis, ui/tui, ui/logo, installer, mcp, update, envvar
+               apis, ui/tui, installer, mcp, update, envvar
 runtime     -> harness, config, apis, envvar
 ui/tui      -> harness, ui/logo
 mcp         -> harness, apis

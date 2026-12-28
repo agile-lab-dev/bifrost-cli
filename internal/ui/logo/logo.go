@@ -1,8 +1,7 @@
-// Package logo renders the logo and boot header.
+// Package logo renders the logo.
 package logo
 
 import (
-	"fmt"
 	"strings"
 	"unicode/utf8"
 
@@ -107,26 +106,4 @@ func (paint painter) pixelRow(top, bottom string) string {
 		}
 	}
 	return line.String()
-}
-
-// BootHeader builds the full boot header with the ASCII logo and version info.
-func BootHeader(width int, version, commit, source string, noColor bool) string {
-	if width < 61 {
-		meta := fmt.Sprintf("%s (%s)", version, commit)
-		return fmt.Sprintf("\n\n%s\n%s", compact, meta)
-	}
-
-	meta := fmt.Sprintf("%s (%s)  config=%s", version, commit, source)
-
-	var b strings.Builder
-	b.WriteString("\n\n")
-	info := lipgloss.NewStyle()
-	if !noColor {
-		info = info.Foreground(BrandColor).Faint(true)
-	}
-	b.WriteString(Render(width, !noColor))
-	b.WriteString("\n")
-	b.WriteString(info.Render(meta))
-	b.WriteString("\n")
-	return b.String()
 }

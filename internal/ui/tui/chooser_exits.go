@@ -103,7 +103,10 @@ func prompts() map[promptKind]prompt {
 			hint:    "left/right: choose  enter: confirm  y/n: quick choice  esc: cancel",
 			answers: yesNo(ExitLogout),
 		},
-		promptInstall: {hint: "enter: confirm, y/n quick choice, q: cancel", answers: yesNo(ExitDiscard)},
+		promptInstall: {
+			title: "Install coding agent",
+			hint:  "enter: confirm  y/n: quick choice  q: cancel", answers: yesNo(ExitDiscard),
+		},
 		promptUpdate: {
 			title: "Update available", start: 1, // No, so users can continue into Home
 			hint: "enter: confirm  y/n: quick choice  q: cancel", answers: yesNo(ExitDiscard),

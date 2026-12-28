@@ -428,10 +428,10 @@ func TestRunInstallsMissingHarness(t *testing.T) {
 				pick(choice{harness: "codex"}),
 				pick(choice{harness: test.harness, exit: tui.ExitInstall}),
 			}
-			f.app.confirmInstall = func(header, label, cmd string) (bool, error) {
+			f.app.confirmInstall = func(label, cmd string) (bool, error) {
 				f.call("confirm")
-				if header == "" || header != f.app.bootHeader || label != "Claude Code" || cmd != command {
-					t.Errorf("confirm(%q, %q, %q)", header, label, cmd)
+				if label != "Claude Code" || cmd != command {
+					t.Errorf("confirm(%q, %q)", label, cmd)
 				}
 				return test.confirm, nil
 			}
@@ -476,7 +476,7 @@ func TestRunReturnsInstallPromptError(t *testing.T) {
 	f := newRunFixture(t, Options{})
 	broken := errors.New("no terminal")
 	f.choosers = []chooserStep{pick(choice{harness: "claude", exit: tui.ExitInstall})}
-	f.app.confirmInstall = func(string, string, string) (bool, error) { return false, broken }
+	f.app.confirmInstall = func(string, string) (bool, error) { return false, broken }
 	if err := f.app.Run(context.Background()); !errors.Is(err, broken) {
 		t.Fatalf("Run() = %v", err)
 	}
@@ -489,7 +489,7 @@ func TestRunKeepsChoicesAcrossInstallRequest(t *testing.T) {
 	f.choosers = []chooserStep{pick(choice{
 		harness: "claude", model: "p/m", virtualKey: "sk-bf-vk", worktree: "wt", exit: tui.ExitInstall,
 	})}
-	f.app.confirmInstall = func(string, string, string) (bool, error) { return false, nil }
+	f.app.confirmInstall = func(string, string) (bool, error) { return false, nil }
 
 	f.run()
 

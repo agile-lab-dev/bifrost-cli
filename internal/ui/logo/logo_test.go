@@ -18,13 +18,3 @@ func TestRenderCompact(t *testing.T) {
 		t.Fatalf("expected compact logo, got %q", got)
 	}
 }
-
-func TestBootHeaderStartsWithLogo(t *testing.T) {
-	header := BootHeader(120, "v1", "abc", "none", true)
-	if !strings.Contains(header, Render(120, false)) {
-		t.Fatalf("expected boot header to contain logo")
-	}
-	if !strings.Contains(header, "config=none") {
-		t.Fatalf("expected boot header to contain config source")
-	}
-}
