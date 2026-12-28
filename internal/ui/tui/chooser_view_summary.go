@@ -89,13 +89,6 @@ func (m chooserModel) modelWarning(st chooserStyles) string {
 		indent + st.warnStyle.Render("  Claude Code and may not work as intended") + "\n"
 }
 
-func (m chooserModel) worktreeSummary(chooserStyles) string {
-	if m.chosen.Worktree == "" {
-		return "no"
-	}
-	return m.chosen.Worktree
-}
-
 func (m chooserModel) startSummary(chooserStyles) string { return m.currentHarness().Label }
 
 func (m chooserModel) dashboardSummary(chooserStyles) string { return m.chosen.BaseURL }

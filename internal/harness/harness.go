@@ -24,12 +24,10 @@ type Harness struct {
 	// AgentTokenEnv is the environment variable through which this harness can
 	// send a Bifrost Enterprise agent bearer. Empty means the harness cannot use
 	// an SSO session directly and still requires a virtual key.
-	AgentTokenEnv    string
-	ModelEnv         string
-	SupportsMCP      bool
-	SupportsWorktree bool
-	RunArgsForMod    func(model string) []string
-	WorktreeArgs     func(name string) []string
+	AgentTokenEnv string
+	ModelEnv      string
+	SupportsMCP   bool
+	RunArgsForMod func(model string) []string
 	// PreLaunch is called before launching the harness binary. It can write
 	// config files and return extra environment variables to inject. The
 	// returned cleanup function is deferred after the process exits.
@@ -67,30 +65,22 @@ const (
 
 var all = map[string]Harness{
 	"claude": {
-		ID:               "claude",
-		Label:            "Claude Code",
-		Binary:           "claude",
-		InstallPkg:       "@anthropic-ai/claude-code",
-		VersionArgs:      []string{"--version"},
-		BasePath:         "/anthropic",
-		BaseURLEnv:       "ANTHROPIC_BASE_URL",
-		APIKeyEnv:        anthropicKeyEnv,
-		AuthTokenEnv:     anthropicAuthEnv,
-		AgentTokenEnv:    anthropicAuthEnv,
-		SupportsMCP:      true,
-		SupportsWorktree: true,
+		ID:            "claude",
+		Label:         "Claude Code",
+		Binary:        "claude",
+		InstallPkg:    "@anthropic-ai/claude-code",
+		VersionArgs:   []string{"--version"},
+		BasePath:      "/anthropic",
+		BaseURLEnv:    "ANTHROPIC_BASE_URL",
+		APIKeyEnv:     anthropicKeyEnv,
+		AuthTokenEnv:  anthropicAuthEnv,
+		AgentTokenEnv: anthropicAuthEnv,
+		SupportsMCP:   true,
 		RunArgsForMod: func(model string) []string {
 			if strings.TrimSpace(model) == "" {
 				return nil
 			}
 			return []string{"--model", model}
-		},
-		WorktreeArgs: func(name string) []string {
-			name = strings.TrimSpace(name)
-			if name == "" {
-				return []string{"--worktree"}
-			}
-			return []string{"--worktree", name}
 		},
 		PreLaunch:         claudePreLaunch,
 		WriteNativeConfig: claudeWriteNativeConfig,

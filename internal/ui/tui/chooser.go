@@ -26,7 +26,6 @@ type HarnessOption struct {
 	Label                 string
 	Version               string
 	Installed             bool
-	SupportsWorktree      bool
 	SupportsModelOverride bool // true when the harness accepts an external model setting
 }
 
@@ -69,7 +68,6 @@ const (
 	phaseVirtualKey
 	phaseHarness
 	phaseModel
-	phaseWorktree
 	phaseSummary
 	phaseClaudeModels
 )
@@ -93,9 +91,8 @@ type chooserModel struct {
 	width  int
 	height int
 
-	baseInput     textInput.Model
-	vkInput       textInput.Model
-	worktreeInput textInput.Model
+	baseInput textInput.Model
+	vkInput   textInput.Model
 
 	harnessIdx          int
 	modelIdx            int
@@ -168,11 +165,6 @@ func newChooserModel(cfg ChooserConfig) chooserModel {
 	vk.Prompt = ""
 	vk.CharLimit = 512
 
-	wt := textInput.New()
-	wt.Placeholder = "optional worktree name"
-	wt.Prompt = ""
-	wt.CharLimit = 256
-
 	filter := textInput.New()
 	filter.Placeholder = "type to search models..."
 	filter.Prompt = "> "
@@ -184,16 +176,15 @@ func newChooserModel(cfg ChooserConfig) chooserModel {
 		*value = strings.TrimSpace(*value)
 	}
 	m := chooserModel{
-		cfg:           cfg,
-		commands:      newCommands(cfg),
-		saved:         saved,
-		chosen:        saved.with(cfg.Edits),
-		baseInput:     base,
-		vkInput:       vk,
-		worktreeInput: wt,
-		filterInput:   filter,
-		message:       strings.TrimSpace(cfg.Message),
-		plainLayout:   prefersPlainChooserLayout(),
+		cfg:         cfg,
+		commands:    newCommands(cfg),
+		saved:       saved,
+		chosen:      saved.with(cfg.Edits),
+		baseInput:   base,
+		vkInput:     vk,
+		filterInput: filter,
+		message:     strings.TrimSpace(cfg.Message),
+		plainLayout: prefersPlainChooserLayout(),
 	}
 	m.cfg.FetchModels, m.cfg.OpenBrowser, m.cfg.CheckGateway = nil, nil, nil // reached through commands only
 	if m.chosen.Harness != "" {

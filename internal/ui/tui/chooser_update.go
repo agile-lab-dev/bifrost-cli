@@ -8,7 +8,7 @@ import (
 
 // Update implements tea.Model. It handles keyboard input for all chooser phases:
 // base URL entry, virtual key entry, harness selection, model search/selection,
-// worktree name entry, and launch summary.
+// and launch summary.
 func (m chooserModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case warmupDoneMsg:
@@ -56,9 +56,7 @@ func (m chooserModel) updateKey(msg tea.KeyMsg) (chooserModel, tea.Cmd) {
 
 // phaseFields are the phases that edit one text field.
 func phaseFields() map[chooserPhase]textField {
-	return map[chooserPhase]textField{
-		phaseBaseURL: fieldBaseURL, phaseVirtualKey: fieldVirtualKey, phaseWorktree: fieldWorktree,
-	}
+	return map[chooserPhase]textField{phaseBaseURL: fieldBaseURL, phaseVirtualKey: fieldVirtualKey}
 }
 
 // open shows a phase with a draft of the current choice.
@@ -113,8 +111,6 @@ func (m chooserModel) dispatchKey(msg tea.KeyMsg) (chooserModel, tea.Cmd) {
 		return m.updateModelPicker(msg)
 	case phaseClaudeModels:
 		return m.updateClaudeModels(s)
-	case phaseWorktree:
-		return m.updateWorktree(msg)
 	case phaseSummary:
 		return m.updateSummary(msg)
 	}
@@ -172,18 +168,6 @@ func (m chooserModel) updateHarness(s string) (chooserModel, tea.Cmd) {
 		return m.step(phaseVirtualKey), nil
 	}
 	return m, nil
-}
-
-// updateWorktree handles a key in the worktree name entry.
-func (m chooserModel) updateWorktree(msg tea.KeyMsg) (chooserModel, tea.Cmd) {
-	switch msg.String() {
-	case "enter":
-		m, _ = m.keepField(fieldWorktree)
-		return m.step(phaseSummary), nil
-	case "esc":
-		return m.closeField(fieldWorktree).step(phaseSummary), nil
-	}
-	return m.typeInField(fieldWorktree, msg)
 }
 
 // applyModels shows the outcome of the model picker's fetch.

@@ -27,7 +27,6 @@ type Options struct {
 	Commit   string
 	NoResume bool
 	Config   string
-	Worktree string
 }
 
 // App is the main Bifrost CLI application. It manages configuration, state,
@@ -96,7 +95,6 @@ func (a *App) Run(ctx context.Context) error {
 
 	l := &launcher{
 		app: a, profile: activeProfile, selection: selection,
-		worktree: strings.TrimSpace(a.opts.Worktree), updateVersion: updateVersion,
 	}
 	return l.loop(ctx)
 }
@@ -201,7 +199,6 @@ func (a *App) harnessOptions() []tui.HarnessOption {
 		out[i] = tui.HarnessOption{
 			ID:                    h.ID,
 			Label:                 h.Label,
-			SupportsWorktree:      h.SupportsWorktree,
 			SupportsModelOverride: h.RunArgsForMod != nil || h.ModelEnv != "" || h.PreLaunch != nil,
 		}
 		wg.Add(1)

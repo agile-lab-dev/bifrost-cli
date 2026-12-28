@@ -16,7 +16,7 @@ func gatewayChooser(saved Selection, reply Gateway) ChooserConfig {
 	return ChooserConfig{
 		Saved: saved,
 		Harnesses: []HarnessOption{{
-			ID: "codex", Label: "Codex CLI", Installed: true, SupportsModelOverride: true, SupportsWorktree: true,
+			ID: "codex", Label: "Codex CLI", Installed: true, SupportsModelOverride: true,
 		}},
 		CheckGateway: func(_ context.Context, _, virtualKey string) Gateway {
 			if virtualKey == "good" {
@@ -67,7 +67,7 @@ func pressKeys(m chooserModel, keys ...string) chooserModel {
 }
 
 func gatedActions() []summaryAction {
-	return []summaryAction{summaryActionHarness, summaryActionModel, summaryActionWorktree, summaryActionLaunch}
+	return []summaryAction{summaryActionHarness, summaryActionModel, summaryActionLaunch}
 }
 
 func wantGated(t *testing.T, m chooserModel, gated bool) {
@@ -85,7 +85,7 @@ func TestChooserRejectedGatewayDisablesAgentRows(t *testing.T) {
 	m := start(gatewayChooser(ready(), Gateway{Status: GatewayRejected}))
 
 	wantGated(t, m, true)
-	for _, key := range []string{"h", "m", "c", "w"} {
+	for _, key := range []string{"h", "m", "c"} {
 		if got := pressKeys(m, key); got.phase != phaseSummary || got.exit != ExitDiscard {
 			t.Errorf("key %q: phase = %d, exit = %d, want to stay on Ready", key, got.phase, got.exit)
 		}

@@ -43,7 +43,7 @@ func normalizeHarnessAliasArgs(args []string) []string {
 		switch name {
 		case "--skip-verify":
 			prefix = append(prefix, argument)
-		case "--model", "--worktree", "--project-id", "--project-name":
+		case "--model", "--project-id", "--project-name":
 			prefix = append(prefix, argument)
 			if !hasInlineValue {
 				if index+1 >= len(args) {

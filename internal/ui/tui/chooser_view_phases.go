@@ -25,8 +25,6 @@ func (m chooserModel) viewPhase(body *strings.Builder, st chooserStyles, w int) 
 		return m.viewModelPicker(body, st, w)
 	case phaseClaudeModels:
 		return m.viewClaudeModels(body, st, w)
-	case phaseWorktree:
-		return m.viewWorktree(body, st, w)
 	case phaseSummary:
 		return m.viewSummary(body, st)
 	}
@@ -147,16 +145,4 @@ func (m chooserModel) viewClaudeModels(body *strings.Builder, st chooserStyles, 
 	}
 	popUp(body, "Claude models", w)
 	return st.accent.Render("Bifrost CLI"), st.hint.Render("up/down: move  enter: pick model  x: clear  esc: back")
-}
-
-// viewWorktree renders the worktree name entry.
-func (m chooserModel) viewWorktree(body *strings.Builder, st chooserStyles, w int) (title, footer string) {
-	title = st.accent.Render("Worktree") + st.label.Render(" (optional)")
-	body.WriteString(m.worktreeInput.View())
-	footer = st.hint.Render("enter: update  esc: cancel")
-	if m.popupOverSummary() {
-		popUp(body, "Worktree", w)
-		title = st.accent.Render("Bifrost CLI")
-	}
-	return title, footer
 }

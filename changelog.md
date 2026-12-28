@@ -1,3 +1,4 @@
+[feat]: worktree support is removed (breaking change): the launcher's `w` key and the `--worktree` flag are gone; `bifrost claude --worktree NAME` still works because the flag now goes to Claude Code, so put Bifrost flags before it
 [feat]: Gemini CLI is no longer supported (breaking change); if you ran `bifrost configure gemini`, run `bifrost unconfigure gemini` before you upgrade
 [feat]: the launcher does not start an agent while the gateway rejects your credentials, and tells you to add a virtual key or sign in (breaking change for wrong or missing keys); `bifrost run` names both ways in its error
 [fix]: a gateway that redirects in a loop now fails after 10 requests instead of being followed until a timeout or, for streaming, `Ctrl-C`

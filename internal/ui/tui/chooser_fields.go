@@ -15,7 +15,6 @@ const (
 	fieldNone textField = iota
 	fieldBaseURL
 	fieldVirtualKey
-	fieldWorktree
 )
 
 // fieldSpec ties the input of a field to the choice it edits.
@@ -36,10 +35,6 @@ func fieldSpecs() map[textField]fieldSpec {
 		fieldVirtualKey: {
 			input:  func(m *chooserModel) *textInput.Model { return &m.vkInput },
 			chosen: func(s *Selection) *string { return &s.VirtualKey },
-		},
-		fieldWorktree: {
-			input:  func(m *chooserModel) *textInput.Model { return &m.worktreeInput },
-			chosen: func(s *Selection) *string { return &s.Worktree },
 		},
 	}
 }

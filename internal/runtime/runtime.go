@@ -34,7 +34,6 @@ type LaunchSpec struct {
 	TokenHelperCommand string
 	Model              string
 	ClaudeModels       map[string]string // per-role models; Claude only
-	Worktree           string            // empty = no worktree, non-empty = worktree name (or " " for unnamed)
 	Args               []string
 	// Models tells the harnesses that list models what the gateway offers.
 	Models harness.ModelLookup
@@ -190,9 +189,6 @@ func PrepareCommand(ctx context.Context, spec LaunchSpec) (*PreparedCmd, error) 
 	args := settingsArgs
 	if spec.Harness.RunArgsForMod != nil {
 		args = append(args, spec.Harness.RunArgsForMod(spec.Model)...)
-	}
-	if spec.Worktree != "" && spec.Harness.WorktreeArgs != nil {
-		args = append(args, spec.Harness.WorktreeArgs(spec.Worktree)...)
 	}
 	args = append(args, userArgs...)
 
@@ -357,11 +353,6 @@ func renderBanner(spec LaunchSpec) string {
 	cmdLine := spec.Harness.Binary
 	if spec.Harness.RunArgsForMod != nil {
 		if a := spec.Harness.RunArgsForMod(spec.Model); len(a) > 0 {
-			cmdLine += " " + strings.Join(a, " ")
-		}
-	}
-	if spec.Worktree != "" && spec.Harness.WorktreeArgs != nil {
-		if a := spec.Harness.WorktreeArgs(spec.Worktree); len(a) > 0 {
 			cmdLine += " " + strings.Join(a, " ")
 		}
 	}

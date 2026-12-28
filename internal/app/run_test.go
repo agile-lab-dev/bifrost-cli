@@ -23,7 +23,7 @@ import (
 )
 
 func TestRunQuitFromFirstChooser(t *testing.T) {
-	f := newRunFixture(t, Options{Worktree: "  wt  "})
+	f := newRunFixture(t, Options{})
 	f.writeConfig(`{"base_url":" https://gw.example ","default_harness":" codex ","default_model":" p/m "}`)
 
 	f.run()
@@ -43,7 +43,7 @@ func TestRunQuitFromFirstChooser(t *testing.T) {
 		ids = append(ids, option.ID)
 		h, _ := harness.Get(option.ID)
 		want := tui.HarnessOption{
-			ID: h.ID, Label: h.Label, Version: "not-installed", SupportsWorktree: h.SupportsWorktree,
+			ID: h.ID, Label: h.Label, Version: "not-installed",
 			SupportsModelOverride: h.RunArgsForMod != nil || h.ModelEnv != "" || h.PreLaunch != nil,
 		}
 		if option != want {
@@ -56,7 +56,7 @@ func TestRunQuitFromFirstChooser(t *testing.T) {
 	got.Harnesses, got.FetchModels, got.OpenBrowser, got.CheckGateway = nil, nil, nil, nil
 	want := tui.ChooserConfig{
 		Version: "v1.0.0", Commit: "abc123", ConfigSrc: f.configPath(),
-		Saved: tui.Selection{BaseURL: testGateway, Harness: "codex", Model: "p/m", Worktree: "wt"},
+		Saved: tui.Selection{BaseURL: testGateway, Harness: "codex", Model: "p/m"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("chooser config = %+v, want %+v", got, want)
@@ -183,7 +183,7 @@ func TestRunLaunchesAndReturnsToChooser(t *testing.T) {
 	f := newRunFixture(t, Options{})
 	f.writeConfig(`{"base_url":"https://gw.example"}`)
 	f.sessions = []error{nil, errors.New("exit status 3")}
-	step := pick(choice{baseURL: testGateway, virtualKey: "sk-bf-vk", harness: "codex", model: "p/m", worktree: "wt"})
+	step := pick(choice{baseURL: testGateway, virtualKey: "sk-bf-vk", harness: "codex", model: "p/m"})
 	f.choosers = []chooserStep{step, step}
 	var saved config.Selection
 	attach := f.app.attachMCP
@@ -214,7 +214,7 @@ func TestRunLaunchesAndReturnsToChooser(t *testing.T) {
 	spec.Harness, spec.Models = harness.Harness{}, nil // funcs do not compare
 	want := cliruntime.LaunchSpec{
 		BaseURL: testGateway, VirtualKey: "sk-bf-vk", Context: "default", StatePath: f.statePath(),
-		Model: "p/m", Worktree: "wt",
+		Model: "p/m",
 	}
 	if !reflect.DeepEqual(spec, want) {
 		t.Errorf("launch spec = %+v, want %+v", spec, want)
@@ -241,7 +241,7 @@ func TestRunLaunchesAndReturnsToChooser(t *testing.T) {
 		if index == 0 {
 			continue
 		}
-		if have := []string{got.Saved.BaseURL, got.Saved.VirtualKey, got.Saved.Harness, got.Saved.Model, got.Saved.Worktree}; !slices.Equal(have, []string{testGateway, "sk-bf-vk", "codex", "p/m", "wt"}) {
+		if have := []string{got.Saved.BaseURL, got.Saved.VirtualKey, got.Saved.Harness, got.Saved.Model}; !slices.Equal(have, []string{testGateway, "sk-bf-vk", "codex", "p/m"}) {
 			t.Errorf("chooser %d = %v", index, have)
 		}
 	}
@@ -487,13 +487,13 @@ func TestRunKeepsChoicesAcrossInstallRequest(t *testing.T) {
 	f := newRunFixture(t, Options{})
 	f.writeConfig(`{"base_url":"https://gw.example"}`)
 	f.choosers = []chooserStep{pick(choice{
-		harness: "claude", model: "p/m", virtualKey: "sk-bf-vk", worktree: "wt", exit: tui.ExitInstall,
+		harness: "claude", model: "p/m", virtualKey: "sk-bf-vk", exit: tui.ExitInstall,
 	})}
 	f.app.confirmInstall = func(string, string) (bool, error) { return false, nil }
 
 	f.run()
 
-	want := []string{testGateway, "sk-bf-vk", "claude", "p/m", "wt"}
+	want := []string{testGateway, "sk-bf-vk", "claude", "p/m"}
 	if got := chooserValues(f.configs[1]); !slices.Equal(got, want) {
 		t.Errorf("next chooser = %q, want %q", got, want)
 	}
@@ -501,7 +501,7 @@ func TestRunKeepsChoicesAcrossInstallRequest(t *testing.T) {
 
 // chooserValues are the choices a chooser opens with.
 func chooserValues(c tui.ChooserConfig) []string {
-	return []string{c.Saved.BaseURL, c.Saved.VirtualKey, c.Saved.Harness, c.Saved.Model, c.Saved.Worktree}
+	return []string{c.Saved.BaseURL, c.Saved.VirtualKey, c.Saved.Harness, c.Saved.Model}
 }
 
 // signedIn stores an SSO session for the default profile at testGateway.

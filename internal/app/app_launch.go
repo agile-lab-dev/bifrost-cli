@@ -23,7 +23,6 @@ type launcher struct {
 	profile         *config.Profile
 	virtualKey      string
 	selection       config.Selection
-	worktree        string
 	updateVersion   string
 	ssoAvailability sync.Map // bool by gateway URL, each asked once
 }
@@ -129,9 +128,6 @@ func (l *launcher) save(ctx context.Context, edits tui.Edits) error {
 }
 
 func (l *launcher) apply(ctx context.Context, edits tui.Edits) error {
-	if edits.Worktree != nil {
-		l.worktree = *edits.Worktree
-	}
 	if edits.BaseURL != nil {
 		if err := l.changeGateway(ctx, *edits.BaseURL); err != nil {
 			return fmt.Errorf("change gateway URL: %w", err)
@@ -169,7 +165,7 @@ func (l *launcher) chooserConfig(ctx context.Context, request chooserRequest) tu
 		UpdateVersion: l.updateVersion,
 		Saved: tui.Selection{
 			BaseURL: l.profile.BaseURL, VirtualKey: l.virtualKey, Harness: l.selection.Harness,
-			Model: l.selection.Model, Worktree: l.worktree, ClaudeModels: l.profile.ClaudeModels,
+			Model: l.selection.Model, ClaudeModels: l.profile.ClaudeModels,
 		},
 		EnterpriseSSOAvailable: enterpriseSSOAvailable,
 		AgentSignedIn:          strings.TrimSpace(agentToken) != "",
@@ -306,7 +302,7 @@ func (l *launcher) prepareLaunch(ctx context.Context, h harness.Harness) (*runti
 	return &runtime.LaunchSpec{
 		Harness: h, BaseURL: l.profile.BaseURL, VirtualKey: l.virtualKey, AgentToken: agentToken,
 		Context: l.profile.ID, StatePath: a.statePath, TokenHelperCommand: tokenHelperCommand,
-		Model: l.selection.Model, ClaudeModels: l.profile.ClaudeModels, Worktree: l.worktree,
+		Model: l.selection.Model, ClaudeModels: l.profile.ClaudeModels,
 		Models: models,
 	}, nil
 }

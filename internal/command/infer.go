@@ -264,7 +264,7 @@ func (r *Runner) runInfer(ctx context.Context, env *environment, args []string) 
 // runHarness launches one coding agent directly with argument passthrough.
 func (r *Runner) runHarness(ctx context.Context, env *environment, args []string) error {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-		_, err := fmt.Fprintf(r.Out, "Usage: bifrost run <%s> [--model MODEL] [--project-id ID|--project-name NAME] [--worktree NAME] [--skip-verify] [-- agent arguments]\n", strings.Join(harness.IDs(), "|"))
+		_, err := fmt.Fprintf(r.Out, "Usage: bifrost run <%s> [--model MODEL] [--project-id ID|--project-name NAME] [--skip-verify] [-- agent arguments]\n", strings.Join(harness.IDs(), "|"))
 		return err
 	}
 	agent, ok := harness.Get(args[0])
@@ -276,10 +276,8 @@ func (r *Runner) runHarness(ctx context.Context, env *environment, args []string
 	var project config.Project
 	project.BindFlags(fs)
 	var model string
-	var worktree string
 	var skipVerify bool
 	fs.StringVar(&model, "model", defaultModel(env), "model identifier")
-	fs.StringVar(&worktree, "worktree", "", "create a worktree when supported")
 	fs.BoolVar(&skipVerify, "skip-verify", false, "skip binary and gateway preflight")
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
@@ -317,7 +315,7 @@ func (r *Runner) runHarness(ctx context.Context, env *environment, args []string
 		ClaudeModels: claudeModels(env),
 		Harness:      agent, BaseURL: env.Client.BaseURL, VirtualKey: env.VirtualKey, AgentToken: agentToken,
 		Context: env.ProfileID, StatePath: env.StatePath, TokenHelperCommand: tokenHelperCommand,
-		Project: project, Model: strings.TrimSpace(model), Worktree: strings.TrimSpace(worktree), Args: fs.Args(),
+		Project: project, Model: strings.TrimSpace(model), Args: fs.Args(),
 		Models: r.modelLookup(ctx, env, project, models),
 	})
 }

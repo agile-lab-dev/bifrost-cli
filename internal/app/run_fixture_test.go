@@ -283,9 +283,9 @@ func (f *runFixture) wantCalls(want ...string) {
 // choice is how a test user leaves the chooser. An empty value is left as the
 // chooser shows it, and the exit is a launch unless another one is given.
 type choice struct {
-	exit                                          tui.Exit
-	baseURL, virtualKey, harness, model, worktree string
-	claudeModels                                  map[string]string
+	exit                                tui.Exit
+	baseURL, virtualKey, harness, model string
+	claudeModels                        map[string]string
 }
 
 // pick answers the chooser with a choice, at testGateway unless it names another.
@@ -306,7 +306,6 @@ func pick(c choice) chooserStep {
 			{cfg.Saved.VirtualKey, c.virtualKey, &result.Edits.VirtualKey},
 			{cfg.Saved.Harness, c.harness, &result.Edits.Harness},
 			{cfg.Saved.Model, c.model, &result.Edits.Model},
-			{cfg.Saved.Worktree, c.worktree, &result.Edits.Worktree},
 		} {
 			if field.picked != "" && field.picked != field.shown {
 				*field.edit = &field.picked
