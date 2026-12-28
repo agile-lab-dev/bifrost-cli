@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"sync"
 
 	"github.com/maximhq/bifrost/cli/internal/config"
 	"github.com/maximhq/bifrost/cli/internal/harness"
@@ -24,7 +25,7 @@ type launcher struct {
 	selection       config.Selection
 	worktree        string
 	updateVersion   string
-	ssoAvailability map[string]bool // by gateway URL, each asked once
+	ssoAvailability sync.Map // bool by gateway URL, each asked once
 }
 
 // chooserRequest is what one request for a launch spec brings.
@@ -155,7 +156,7 @@ func (l *launcher) apply(ctx context.Context, edits tui.Edits) error {
 func (l *launcher) chooserConfig(ctx context.Context, request chooserRequest) tui.ChooserConfig {
 	a := l.app
 	harnesses := a.harnessOptions()
-	enterpriseSSOAvailable := l.discoverSSO(ctx)
+	enterpriseSSOAvailable := l.discoverSSO(ctx, l.profile.BaseURL)
 	agentToken, agentIdentity := a.storedSession(l.profile.ID)
 
 	a.reloadClaudeModels()
@@ -180,17 +181,18 @@ func (l *launcher) chooserConfig(ctx context.Context, request chooserRequest) tu
 		FetchModels: func(fetchCtx context.Context, requestedBaseURL, requestedVirtualKey string) ([]string, error) {
 			return a.listModels(fetchCtx, l.profile.ID, l.profile.BaseURL, requestedBaseURL, requestedVirtualKey)
 		},
+		CheckGateway: l.checkGateway,
 	}
 }
 
-// discoverSSO reports whether the profile's gateway offers Enterprise SSO.
-func (l *launcher) discoverSSO(ctx context.Context) bool {
-	baseURL := strings.TrimSpace(l.profile.BaseURL)
-	if available, checked := l.ssoAvailability[baseURL]; checked {
-		return available
+// discoverSSO reports whether baseURL offers Enterprise SSO.
+func (l *launcher) discoverSSO(ctx context.Context, baseURL string) bool {
+	baseURL = strings.TrimSpace(baseURL)
+	if available, checked := l.ssoAvailability.Load(baseURL); checked {
+		return available.(bool)
 	}
 	available := l.app.enterpriseSSOAvailable(ctx, baseURL)
-	l.ssoAvailability[baseURL] = available
+	l.ssoAvailability.Store(baseURL, available)
 	return available
 }
 

@@ -64,6 +64,8 @@ update      -> config, envvar
 **Interactive launcher** (`app.App.Run`)
 1. Load `state.json` and `config.json`; move a `virtual_key` found in config into the keyring.
 2. Background update check; offer self-update.
+   The chooser asks `checkGateway` (`/v1/models`, SSO discovery) about the chosen URL and key; a rejection blocks choosing and
+   starting agents ([ADR-0010](documents/architecture/adr/0010-block-the-launcher-until-the-gateway-accepts-the-caller.md)).
 3. Loop: `tui.RunChooser` returns an `Exit` and the `Edits` -> save the edits (URL change, keyring, state, config) -> act on the exit:
    quit, update, SSO login/logout, install, or `mcp.AttachBestEffort` -> `runtime.LaunchSpec`. The chooser stores nothing, and edits that
    cannot be saved reopen it ([ADR-0009](documents/architecture/adr/0009-model-launcher-choices-as-data.md)).

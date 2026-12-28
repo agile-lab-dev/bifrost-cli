@@ -67,6 +67,9 @@ Each rule comes from a defect found in review.
 - **Keep the safety limits of a library you replace.** A custom redirect policy keeps the standard hop limit.
 - **Every exit path cleans up.** Temporary files, locks and child processes are released on normal exit, errors and signals.
 - **A documented key or flag is wired and tested.** The docs are generated from the code where possible.
+- **Enums over booleans.** A state or a condition is a named type, so flags cannot contradict each other and a new case
+  needs no new field. Name what is required, not one boolean per cause: `requires []prerequisite`, not `gated bool`.
+  A `bool` is only for an independent yes/no fact.
 
 ### Terminal UI (Bubble Tea)
 

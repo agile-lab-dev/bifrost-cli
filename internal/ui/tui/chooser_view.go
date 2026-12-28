@@ -10,7 +10,7 @@ import (
 
 // chooserStyles are the text styles the chooser shares between phases.
 type chooserStyles struct {
-	hint, label, errorStyle, warnStyle, accent, brand lipgloss.Style
+	hint, label, errorStyle, warnStyle, accent, brand, blocked lipgloss.Style
 }
 
 // headingStyle is the style of popup and section titles.
@@ -27,6 +27,7 @@ func newChooserStyles() chooserStyles {
 		warnStyle:  lipgloss.NewStyle().Foreground(lipgloss.Color("208")),
 		accent:     lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("28")),
 		brand:      lipgloss.NewStyle().Foreground(logo.BrandColor),
+		blocked:    lipgloss.NewStyle().Foreground(lipgloss.Color("238")).Strikethrough(true),
 	}
 }
 
@@ -34,10 +35,7 @@ func newChooserStyles() chooserStyles {
 func (m chooserModel) View() string {
 	st := newChooserStyles()
 
-	w := m.width
-	if w == 0 {
-		w = 80
-	}
+	w := m.screenWidth()
 
 	// Build the phase content as a centered title, the notices and a left-aligned body
 	var noticeText, body strings.Builder
@@ -53,6 +51,14 @@ func (m chooserModel) View() string {
 	title, footer := m.viewPhase(&body, st, w)
 
 	return m.layoutView(st, title, notices, body.String(), footer, w)
+}
+
+// screenWidth is the terminal width, or 80 before it is known.
+func (m chooserModel) screenWidth() int {
+	if m.width == 0 {
+		return 80
+	}
+	return m.width
 }
 
 // popupOverSummary reports whether the phase is a popup over the Ready screen.

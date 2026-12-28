@@ -1,3 +1,4 @@
+[feat]: the launcher does not start an agent while the gateway rejects your credentials, and tells you to add a virtual key or sign in (breaking change for wrong or missing keys); `bifrost run` names both ways in its error
 [fix]: a gateway that redirects in a loop now fails after 10 requests instead of being followed until a timeout or, for streaming, `Ctrl-C`
 [fix]: the launcher's prompt to install a missing coding agent is a centered popup, not text in the bottom-left corner
 [feat]: the launcher saves your changes on every way out, and you quit with Quit & Save (`x`) or Quit & Discard; Claude role models are now saved then too, instead of at once

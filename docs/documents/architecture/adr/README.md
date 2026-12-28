@@ -11,3 +11,4 @@
 | [0007](0007-configure-claude-code-with-a-token-helper.md) | Configure Claude Code with a token helper | accepted | 2026-12-27 |
 | [0008](0008-remove-tab-mode.md) | Remove tab mode | accepted | 2026-12-28 |
 | [0009](0009-model-launcher-choices-as-data.md) | Model launcher choices as data | accepted | 2026-12-28 |
+| [0010](0010-block-the-launcher-until-the-gateway-accepts-the-caller.md) | Block the launcher until the gateway accepts the caller | accepted | 2026-12-28 |

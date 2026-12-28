@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/maximhq/bifrost/cli/internal/harness"
 )
 
@@ -21,7 +22,7 @@ func (m chooserModel) writeSummaryRows(body *strings.Builder, st chooserStyles) 
 	current := m.currentSummaryAction()
 	for _, row := range m.visibleRows() {
 		cursor, nameStyle, valueStyle := "  ", st.label, lipgloss.NewStyle()
-		value := row.value(m, st)
+		value, state := row.value(m, st), m.readiness(row)
 		if row.action == current {
 			cursor = st.accent.Render("> ")
 			nameStyle = lipgloss.NewStyle().Bold(true)
@@ -30,13 +31,25 @@ func (m chooserModel) writeSummaryRows(body *strings.Builder, st chooserStyles) 
 				value = st.accent.Render(value)
 			}
 		}
+		if state != met {
+			value = ansi.Strip(value) // a nested style would end the row's style
+		}
+		switch state {
+		case pending: // dimmed only: it is usually over within a few frames
+			nameStyle, valueStyle = st.hint, st.hint
+		case unmet:
+			cursor, nameStyle, valueStyle = st.errorStyle.Render("✗ "), st.blocked, st.blocked
+		}
 		if row.gap {
 			body.WriteString("\n")
 		}
-		body.WriteString(cursor + nameStyle.Render(fmt.Sprintf("%-*s", labelWidth, row.label)) + " " + valueStyle.Render(value) + "\n")
+		body.WriteString(cursor + nameStyle.Render(row.label) + strings.Repeat(" ", labelWidth-len(row.label)+1) + valueStyle.Render(value) + "\n")
 		if row.note != nil {
 			body.WriteString(row.note(m, st))
 		}
+	}
+	for _, notice := range m.notices(st) {
+		body.WriteString("\n" + notice + "\n")
 	}
 	m.writeUnsaved(body, st)
 }

@@ -300,6 +300,10 @@ func (r *Runner) runHarness(ctx context.Context, env *environment, args []string
 		}
 		var err error
 		if models, err = fetchModels(ctx, env, project); err != nil {
+			// authErrorHint already says this when there is no credential.
+			if client.IsAuthRejection(err) && !strings.Contains(err.Error(), signInHint) {
+				err = fmt.Errorf("%w; %s", err, signInHint)
+			}
 			return fmt.Errorf("gateway preflight failed: %w", err)
 		}
 	}

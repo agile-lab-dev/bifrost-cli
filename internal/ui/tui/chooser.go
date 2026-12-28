@@ -48,6 +48,8 @@ type ChooserConfig struct {
 	AfterSession           bool // true when returning from a harness session; blocks input until ready
 	FetchModels            func(ctx context.Context, baseURL, virtualKey string) ([]string, error)
 	OpenBrowser            func(url string) error
+	// CheckGateway asks whether the gateway accepts the credentials; nil skips it.
+	CheckGateway func(ctx context.Context, baseURL, virtualKey string) Gateway
 	// Edits were made in an earlier chooser and could not be saved. Saved does
 	// not hold them.
 	Edits Edits
@@ -84,6 +86,9 @@ type chooserModel struct {
 	prompt    promptKind
 	promptIdx int
 	returnTo  chooserPhase // where a popup goes back to; phaseNone in the first run
+
+	gateway  Gateway // answer about the chosen URL and virtual key
+	checkSeq int
 
 	width  int
 	height int
@@ -190,7 +195,7 @@ func newChooserModel(cfg ChooserConfig) chooserModel {
 		message:       strings.TrimSpace(cfg.Message),
 		plainLayout:   prefersPlainChooserLayout(),
 	}
-	m.cfg.FetchModels, m.cfg.OpenBrowser = nil, nil // reached through commands only
+	m.cfg.FetchModels, m.cfg.OpenBrowser, m.cfg.CheckGateway = nil, nil, nil // reached through commands only
 	if m.chosen.Harness != "" {
 		m.chosen.Harness = m.currentHarness().ID // a saved agent may no longer exist
 	}
@@ -198,7 +203,7 @@ func newChooserModel(cfg ChooserConfig) chooserModel {
 	switch {
 	case m.chosen.BaseURL == "":
 		m = m.open(phaseBaseURL)
-	case m.chosen.Harness == "" || m.chosen.Model == "":
+	case m.incomplete():
 		m = m.open(phaseHarness)
 	default:
 		m.phase = phaseSummary
@@ -207,6 +212,7 @@ func newChooserModel(cfg ChooserConfig) chooserModel {
 	if cfg.AfterSession {
 		m.warming = true
 	}
+	m, _ = m.startCheck() // Init sends it
 
 	return m
 }
@@ -214,11 +220,11 @@ func newChooserModel(cfg ChooserConfig) chooserModel {
 // Init implements tea.Model.
 func (m chooserModel) Init() tea.Cmd {
 	if !m.warming {
-		return nil
+		return m.checkCmd()
 	}
-	return tea.Tick(10*time.Millisecond, func(time.Time) tea.Msg {
+	return tea.Batch(m.checkCmd(), tea.Tick(10*time.Millisecond, func(time.Time) tea.Msg {
 		return warmupDoneMsg{}
-	})
+	}))
 }
 
 // currentHarness returns the chosen harness, or the first one when there is none.

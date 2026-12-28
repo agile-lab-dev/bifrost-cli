@@ -26,6 +26,9 @@ func (m chooserModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyMsg:
 		return m.updateKey(msg)
 
+	case gatewayMsg:
+		return m.applyGateway(msg), nil
+
 	case modelsMsg:
 		return m.applyModels(msg), nil
 
@@ -44,7 +47,11 @@ func (m chooserModel) updateKey(msg tea.KeyMsg) (chooserModel, tea.Cmd) {
 	if next.phase != m.phase {
 		next.message, next.loadErr, next.urlRejected = "", "", false
 	}
-	return next, cmd
+	if next.chosen.BaseURL != m.chosen.BaseURL || next.chosen.VirtualKey != m.chosen.VirtualKey {
+		checked, check := next.startCheck()
+		return checked, tea.Batch(cmd, check)
+	}
+	return next.leaveRejected(), cmd
 }
 
 // phaseFields are the phases that edit one text field.
