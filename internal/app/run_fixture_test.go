@@ -123,7 +123,7 @@ func (f *runFixture) choose(cfg tui.ChooserConfig) (tui.ChooserResult, error) {
 	f.call("chooser")
 	f.configs = append(f.configs, cfg)
 	if len(f.choosers) == 0 {
-		return tui.ChooserResult{Quit: true}, nil
+		return tui.ChooserResult{Exit: tui.ExitDiscard}, nil
 	}
 	step := f.choosers[0]
 	f.choosers = f.choosers[1:]
@@ -271,12 +271,40 @@ func (f *runFixture) wantCalls(want ...string) {
 	}
 }
 
-// pick answers the chooser with a harness at testGateway.
-func pick(result tui.ChooserResult) chooserStep {
-	if result.BaseURL == "" {
-		result.BaseURL = testGateway
+// choice is how a test user leaves the chooser. An empty value is left as the
+// chooser shows it, and the exit is a launch unless another one is given.
+type choice struct {
+	exit                                          tui.Exit
+	baseURL, virtualKey, harness, model, worktree string
+	claudeModels                                  map[string]string
+}
+
+// pick answers the chooser with a choice, at testGateway unless it names another.
+func pick(c choice) chooserStep {
+	if c.exit == tui.ExitDiscard {
+		c.exit = tui.ExitLaunch
 	}
-	return func(tui.ChooserConfig) (tui.ChooserResult, error) { return result, nil }
+	return func(cfg tui.ChooserConfig) (tui.ChooserResult, error) {
+		if c.baseURL == "" && cfg.BaseURL == "" {
+			c.baseURL = testGateway
+		}
+		result := tui.ChooserResult{Exit: c.exit, Edits: tui.Edits{ClaudeModels: c.claudeModels}}
+		for _, field := range []struct {
+			shown, picked string
+			edit          **string
+		}{
+			{cfg.BaseURL, c.baseURL, &result.Edits.BaseURL},
+			{cfg.VirtualKey, c.virtualKey, &result.Edits.VirtualKey},
+			{cfg.Harness, c.harness, &result.Edits.Harness},
+			{cfg.Model, c.model, &result.Edits.Model},
+			{cfg.Worktree, c.worktree, &result.Edits.Worktree},
+		} {
+			if field.picked != "" && field.picked != field.shown {
+				*field.edit = &field.picked
+			}
+		}
+		return result, nil
+	}
 }
 
 const checked = "checkUpdate v1.0.0 /.bifrost/state.json"

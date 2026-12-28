@@ -43,7 +43,7 @@ func (m chooserModel) View() string {
 	m.writeViewNotices(&noticeText, st, w)
 	notices := noticeText.String()
 	switch {
-	case m.confirmingLogout: // the sign-out popup shows none
+	case m.prompt != promptNone: // a prompt shows none
 		notices = ""
 	case m.popupOverSummary(): // the popup takes them in with the body
 		body.WriteString(notices)
@@ -56,7 +56,10 @@ func (m chooserModel) View() string {
 
 // popupOverSummary reports whether the phase is a popup over the Ready screen.
 func (m chooserModel) popupOverSummary() bool {
-	return m.phase == phaseClaudeModels ||
+	if m.prompt != promptNone {
+		return false
+	}
+	return m.phase == phaseClaudeModels || m.pickerRole != "" ||
 		m.returnToSummary && (m.phase == phaseHarness || m.phase == phaseModel || m.phase == phaseWorktree)
 }
 

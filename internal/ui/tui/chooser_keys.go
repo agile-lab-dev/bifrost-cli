@@ -11,13 +11,13 @@ type readyKey struct {
 	keys   []string
 	action string
 	// run is nil for a key that Update handles before the screen does.
-	run func(chooserModel) (tea.Model, tea.Cmd)
+	run func(chooserModel) (chooserModel, tea.Cmd)
 }
 
 // readyKeys lists the Ready screen's keys in the order of the docs.
 func readyKeys() []readyKey {
 	return []readyKey{
-		{[]string{"enter"}, "Run the selected row", func(m chooserModel) (tea.Model, tea.Cmd) {
+		{[]string{"enter"}, "Run the selected row", func(m chooserModel) (chooserModel, tea.Cmd) {
 			return m.performSummaryAction(m.currentSummaryAction())
 		}},
 		{[]string{"u"}, "Edit the gateway URL", selectRow(summaryActionBaseURL)},
@@ -32,20 +32,20 @@ func readyKeys() []readyKey {
 		{[]string{"i"}, "Report an issue", perform(summaryActionIssues)},
 		{[]string{"s"}, "Star the repository", perform(summaryActionRepo)},
 		{[]string{"y"}, "Install an available update", nil},
-		{[]string{"q", "esc"}, "Quit", perform(summaryActionQuit)},
+		{[]string{"q", "esc"}, "Quit; asks first when there are unsaved changes", perform(summaryActionQuit)},
 	}
 }
 
 // perform runs action wherever the highlight is.
-func perform(action summaryAction) func(chooserModel) (tea.Model, tea.Cmd) {
-	return func(m chooserModel) (tea.Model, tea.Cmd) {
+func perform(action summaryAction) func(chooserModel) (chooserModel, tea.Cmd) {
+	return func(m chooserModel) (chooserModel, tea.Cmd) {
 		return m.performSummaryAction(action)
 	}
 }
 
 // selectRow highlights the row of action and runs it, if the screen has that row.
-func selectRow(action summaryAction) func(chooserModel) (tea.Model, tea.Cmd) {
-	return func(m chooserModel) (tea.Model, tea.Cmd) {
+func selectRow(action summaryAction) func(chooserModel) (chooserModel, tea.Cmd) {
+	return func(m chooserModel) (chooserModel, tea.Cmd) {
 		if !slices.Contains(m.summaryActions(), action) {
 			return m, nil
 		}

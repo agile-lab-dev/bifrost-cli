@@ -31,6 +31,7 @@ type launcher struct {
 type chooserRequest struct {
 	message      string // what the chooser says first
 	afterSession bool
+	edits        tui.Edits // made in the last chooser and not saved
 }
 
 // loop opens choosers and runs sessions until the user quits.
@@ -63,9 +64,8 @@ func (l *launcher) loop(ctx context.Context) error {
 	}
 }
 
-// chooseAndPrepare runs the chooser TUI, handles installation flows,
-// persists state, and returns a launch spec. Loops internally until
-// the user picks a valid harness or quits.
+// chooseAndPrepare runs the chooser TUI until the user launches or quits. Each
+// round saves the edits first, then does what the user left the chooser for.
 func (l *launcher) chooseAndPrepare(ctx context.Context, request chooserRequest) (*runtime.LaunchSpec, error) {
 	a := l.app
 	for {
@@ -73,25 +73,25 @@ func (l *launcher) chooseAndPrepare(ctx context.Context, request chooserRequest)
 		if err != nil {
 			return nil, err
 		}
-		if choice.UpdateRequested {
-			return nil, errUpdateRequested
-		}
-		if choice.Quit {
+		if choice.Exit == tui.ExitDiscard {
 			return nil, nil
 		}
-
-		if err := l.changeGateway(ctx, choice.BaseURL); err != nil {
-			request = chooserRequest{message: "Could not change gateway URL: " + err.Error()}
-			continue
+		if err := l.save(ctx, choice.Edits); err != nil {
+			if len(choice.Edits.Unsaved()) > 0 {
+				request = chooserRequest{message: "Changes not saved: " + err.Error(), edits: choice.Edits}
+				continue
+			}
+			_, _ = fmt.Fprintf(a.errOut, "warning: %v\n", err) // nothing of the user's is lost
 		}
-		l.selection.Harness = strings.TrimSpace(choice.Harness)
-		l.selection.Model = strings.TrimSpace(choice.Model)
-		l.virtualKey = strings.TrimSpace(choice.VirtualKey)
-		l.worktree = strings.TrimSpace(choice.Worktree)
+		request.edits = tui.Edits{}
 
-		if choice.LoginRequested || choice.LogoutRequested {
-			a.persistChooserPreferences(l.profile, l.selection, l.virtualKey)
-			request = chooserRequest{message: l.signInOrOut(ctx, choice.LoginRequested)}
+		switch choice.Exit {
+		case tui.ExitSave:
+			return nil, nil
+		case tui.ExitUpdate:
+			return nil, errUpdateRequested
+		case tui.ExitLogin, tui.ExitLogout:
+			request = chooserRequest{message: l.signInOrOut(ctx, choice.Exit == tui.ExitLogin)}
 			continue
 		}
 
@@ -100,23 +100,55 @@ func (l *launcher) chooseAndPrepare(ctx context.Context, request chooserRequest)
 			request = chooserRequest{message: "invalid harness selected"}
 			continue
 		}
-
-		// Handle install request
-		if choice.InstallHarness {
+		if choice.Exit == tui.ExitInstall {
 			request.message, err = a.installHarness(ctx, h)
 			if err != nil {
 				return nil, err
 			}
 			continue
 		}
-
-		spec, authErr := l.prepareLaunch(ctx, h, choice.BaseURL)
+		spec, authErr := l.prepareLaunch(ctx, h)
 		if authErr != nil {
 			request = chooserRequest{message: authErr.Error()}
 			continue
 		}
 		return spec, nil
 	}
+}
+
+// save applies and stores edits. On an error the profile and the selection stay
+// as they were, so the edits still differ from them.
+func (l *launcher) save(ctx context.Context, edits tui.Edits) error {
+	profile, selection := *l.profile, l.selection
+	if err := l.apply(ctx, edits); err != nil {
+		*l.profile, l.selection = profile, selection
+		return err
+	}
+	return nil
+}
+
+func (l *launcher) apply(ctx context.Context, edits tui.Edits) error {
+	if edits.Worktree != nil {
+		l.worktree = *edits.Worktree
+	}
+	if edits.BaseURL != nil {
+		if err := l.changeGateway(ctx, *edits.BaseURL); err != nil {
+			return fmt.Errorf("change gateway URL: %w", err)
+		}
+	}
+	if edits.VirtualKey != nil {
+		if err := secrets.SetVirtualKey(l.profile.ID, *edits.VirtualKey); err != nil {
+			return err
+		}
+		l.virtualKey = *edits.VirtualKey
+	}
+	if edits.Harness != nil {
+		l.selection.Harness = *edits.Harness
+	}
+	if edits.Model != nil {
+		l.selection.Model = *edits.Model
+	}
+	return l.app.persistChooserPreferences(l.profile, l.selection, edits.ClaudeModels)
 }
 
 // chooserConfig describes the next chooser: the choices made so far.
@@ -127,6 +159,7 @@ func (l *launcher) chooserConfig(ctx context.Context, request chooserRequest) tu
 	agentToken, agentIdentity := a.storedSession(l.profile.ID)
 
 	a.reloadClaudeModels()
+	l.virtualKey = a.loadVirtualKey(l.profile.ID, l.virtualKey) // it may have changed outside
 	return tui.ChooserConfig{
 		Version:                a.opts.Version,
 		Commit:                 a.opts.Commit,
@@ -144,9 +177,8 @@ func (l *launcher) chooserConfig(ctx context.Context, request chooserRequest) tu
 		AfterSession:           request.afterSession,
 		Harnesses:              harnesses,
 		ClaudeModels:           l.profile.ClaudeModels,
-		SaveClaudeModel: func(role, model string) (map[string]string, error) {
-			return a.saveClaudeModel(l.profile, role, model)
-		},
+		Edits:                  request.edits,
+		OpenBrowser:            a.browserAuthClient(l.profile.BaseURL).Open,
 		FetchModels: func(fetchCtx context.Context, requestedBaseURL, requestedVirtualKey string) ([]string, error) {
 			return a.listModels(fetchCtx, l.profile.ID, l.profile.BaseURL, requestedBaseURL, requestedVirtualKey)
 		},
@@ -255,19 +287,15 @@ func (a *App) installHarness(ctx context.Context, h harness.Harness) (string, er
 	return h.Label + " installed successfully", nil
 }
 
-// prepareLaunch saves the choices, attaches the MCP server and builds the spec
-// for h. chosenBaseURL is the URL the chooser returned.
-func (l *launcher) prepareLaunch(ctx context.Context, h harness.Harness, chosenBaseURL string) (*runtime.LaunchSpec, error) {
+// prepareLaunch attaches the MCP server and builds the spec for h.
+func (l *launcher) prepareLaunch(ctx context.Context, h harness.Harness) (*runtime.LaunchSpec, error) {
 	a := l.app
-	a.persistChooserPreferences(l.profile, l.selection, l.virtualKey)
-
 	a.attachMCP(ctx, a.out, a.errOut, h, l.profile.BaseURL, l.virtualKey)
 	agentToken, tokenErr := a.agentSessionStore().Get(l.profile.ID, secrets.AgentToken)
 	if tokenErr != nil {
 		fmt.Fprintf(a.errOut, "warning: load Enterprise SSO session: %v\n", tokenErr)
 		agentToken = ""
 	}
-	agentToken = launchAgentToken(agentToken, l.profile.BaseURL, chosenBaseURL)
 	tokenHelperCommand, err := runtime.PrepareLaunchAuthentication(h, agentToken, l.virtualKey)
 	if err != nil {
 		return nil, err

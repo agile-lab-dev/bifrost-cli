@@ -84,7 +84,7 @@ func TestRunUpdateWithNothingToInstallOpensChooser(t *testing.T) {
 			f := newRunFixture(t, Options{})
 			want := []string{checked, "confirmUpdate v2.0.0", "selfUpdate v1.0.0", "chooser"}
 			if fromChooser {
-				f.choosers = []chooserStep{pick(tui.ChooserResult{UpdateRequested: true})}
+				f.choosers = []chooserStep{pick(choice{exit: tui.ExitUpdate})}
 				want = []string{checked, "chooser", "selfUpdate v1.0.0", "chooser"}
 			} else {
 				f.updateResult = available()
@@ -135,7 +135,7 @@ func TestRunReturnsUpdateErrors(t *testing.T) {
 			want := []string{checked}
 			if requested {
 				f.choosers = []chooserStep{func(tui.ChooserConfig) (tui.ChooserResult, error) {
-					return tui.ChooserResult{UpdateRequested: true}, nil
+					return tui.ChooserResult{Exit: tui.ExitUpdate}, nil
 				}}
 				want = append(want, "chooser")
 			} else {
@@ -156,7 +156,7 @@ func TestRunReturnsUpdateErrors(t *testing.T) {
 func TestRunUpdateRequestedFromChooserRestarts(t *testing.T) {
 	f := newRunFixture(t, Options{})
 	f.choosers = []chooserStep{func(tui.ChooserConfig) (tui.ChooserResult, error) {
-		return tui.ChooserResult{UpdateRequested: true}, nil
+		return tui.ChooserResult{Exit: tui.ExitUpdate}, nil
 	}}
 	f.expectReexec(nil)
 
@@ -171,9 +171,9 @@ func TestRunDeclinedUpdateDropsSessionError(t *testing.T) {
 	f.app.selfUpdate = func(io.Writer, string) (bool, error) { return false, nil }
 	f.sessions = []error{errors.New("exit status 1")}
 	f.choosers = []chooserStep{
-		pick(tui.ChooserResult{Harness: "claude", Model: "m"}),
-		pick(tui.ChooserResult{UpdateRequested: true}),
-		pick(tui.ChooserResult{Quit: true}),
+		pick(choice{harness: "claude", model: "m"}),
+		pick(choice{exit: tui.ExitUpdate}),
+		func(tui.ChooserConfig) (tui.ChooserResult, error) { return tui.ChooserResult{}, nil },
 	}
 
 	f.run()
@@ -190,8 +190,8 @@ func TestRunDeclinedUpdateDropsSessionError(t *testing.T) {
 // Leaving the chooser carries no base URL: that is not an edit that ends the session.
 func TestRunChooserDismissalKeepsSSOSession(t *testing.T) {
 	for name, result := range map[string]tui.ChooserResult{
-		"update": {UpdateRequested: true},
-		"quit":   {Quit: true},
+		"update": {Exit: tui.ExitUpdate},
+		"quit":   {Exit: tui.ExitDiscard},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newRunFixture(t, Options{})

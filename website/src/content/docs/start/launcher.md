@@ -23,8 +23,30 @@ Run `bifrost` without a command. The launcher asks for the gateway URL, a creden
 | `i` | Report an issue |
 | `s` | Star the repository |
 | `y` | Install an available update |
-| `q`, `Esc` | Quit |
+| `q`, `Esc` | Quit; asks first when there are unsaved changes |
 <!-- /generated -->
+
+## Saving changes
+
+`Enter` confirms a choice and `Esc` cancels it. Confirmed choices are saved when you leave the launcher:
+
+<!-- generated:launcher-exits -->
+| Way out | Changes |
+|---|---|
+| Start a coding agent | Saved first |
+| Choose a coding agent that is not installed | Saved first |
+| Sign in with Enterprise SSO | Saved first |
+| Sign out of Enterprise SSO | Saved first |
+| Install an available update | Saved first |
+| Quit, then Save | Saved first |
+| Quit, then Discard, or `Ctrl+C` at any time | Dropped |
+<!-- /generated -->
+
+Quitting asks to save, discard or cancel only when there are unsaved changes. The worktree applies to the next launches
+and is never saved.
+
+When a change cannot be saved, for example because the keyring is locked, nothing is started. The launcher opens again with
+your changes and the error.
 
 ## Flags
 

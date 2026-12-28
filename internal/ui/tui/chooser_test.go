@@ -57,7 +57,7 @@ func TestChooserUpdateShortcutRequestsUpdate(t *testing.T) {
 	next, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'y'}})
 	got := next.(chooserModel)
 
-	if !got.updateRequested {
+	if got.exit != ExitUpdate {
 		t.Fatal("expected y to request update when update is available")
 	}
 }
@@ -77,8 +77,8 @@ func TestChooserSummaryArrowEnterOpensSelectedOption(t *testing.T) {
 
 	next, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	got := next.(chooserModel)
-	if got.phase != phaseSummary || !got.summaryEditing {
-		t.Fatalf("expected enter on first summary row to edit base URL inline, phase=%v summaryEditing=%v", got.phase, got.summaryEditing)
+	if got.phase != phaseSummary || got.editing != fieldBaseURL {
+		t.Fatalf("expected enter on first summary row to edit base URL inline, phase=%v editing=%v", got.phase, got.editing)
 	}
 
 	next, _ = got.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("-edited")})
@@ -89,8 +89,8 @@ func TestChooserSummaryArrowEnterOpensSelectedOption(t *testing.T) {
 
 	next, _ = got.Update(tea.KeyMsg{Type: tea.KeyEsc})
 	got = next.(chooserModel)
-	if got.summaryEditing || got.baseInput.Value() != "http://localhost:8080" {
-		t.Fatalf("expected esc to cancel inline edit, editing=%v baseURL=%q", got.summaryEditing, got.baseInput.Value())
+	if got.editing != fieldNone || got.chosen.baseURL != "http://localhost:8080" {
+		t.Fatalf("expected esc to cancel inline edit, editing=%v baseURL=%q", got.editing, got.chosen.baseURL)
 	}
 
 	m = newChooserModel(ChooserConfig{
@@ -136,8 +136,8 @@ func TestChooserModelManualEntryIsSelectable(t *testing.T) {
 
 	next, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	got := next.(chooserModel)
-	if got.phase != phaseSummary || got.currentModel() != "custom-model" {
-		t.Fatalf("expected manual model to be selected, phase=%v model=%q", got.phase, got.currentModel())
+	if got.phase != phaseSummary || got.chosen.model != "custom-model" {
+		t.Fatalf("expected manual model to be selected, phase=%v model=%q", got.phase, got.chosen.model)
 	}
 }
 
@@ -278,7 +278,7 @@ func TestChooserHidesEnterpriseSSOWhenGatewayDoesNotSupportIt(t *testing.T) {
 		}
 	}
 	next, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
-	if next.(chooserModel).loginRequested {
+	if next.(chooserModel).exit == ExitLogin {
 		t.Fatal("hidden Enterprise SSO shortcut requested login")
 	}
 	m.phase = phaseVirtualKey
@@ -286,7 +286,7 @@ func TestChooserHidesEnterpriseSSOWhenGatewayDoesNotSupportIt(t *testing.T) {
 		t.Fatalf("did not expect an Enterprise SSO hint during virtual-key entry, got %q", view)
 	}
 	next, _ = m.Update(tea.KeyMsg{Type: tea.KeyF2})
-	if next.(chooserModel).loginRequested {
+	if next.(chooserModel).exit == ExitLogin {
 		t.Fatal("hidden Enterprise SSO F2 shortcut requested login")
 	}
 }
@@ -338,8 +338,8 @@ func TestChooserEnterpriseSSOActionRequestsLoginOrLogout(t *testing.T) {
 		m.summaryIdx = m.summaryIndexForAction(summaryActionEnterpriseSSO)
 		next, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 		got := next.(chooserModel)
-		if !got.loginRequested || got.logoutRequested {
-			t.Fatalf("login=%v logout=%v", got.loginRequested, got.logoutRequested)
+		if got.exit != ExitLogin {
+			t.Fatalf("exit=%v", got.exit)
 		}
 	})
 
@@ -358,16 +358,16 @@ func TestChooserEnterpriseSSOActionRequestsLoginOrLogout(t *testing.T) {
 		}
 		next, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 		got := next.(chooserModel)
-		if got.loginRequested || got.logoutRequested || !got.confirmingLogout {
-			t.Fatalf("login=%v logout=%v confirming=%v", got.loginRequested, got.logoutRequested, got.confirmingLogout)
+		if got.exit != ExitDiscard || got.prompt != promptSignOut {
+			t.Fatalf("exit=%v prompt=%v", got.exit, got.prompt)
 		}
 		if view := got.View(); !strings.Contains(view, "Sign out of developer@example.com?") {
 			t.Fatalf("expected in-place sign-out confirmation, got %q", view)
 		}
 		next, cmd := got.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'y'}})
 		got = next.(chooserModel)
-		if !got.logoutRequested || got.confirmingLogout || got.updateRequested || cmd == nil {
-			t.Fatalf("expected y to request logout instead of update, logout=%v update=%v confirming=%v", got.logoutRequested, got.updateRequested, got.confirmingLogout)
+		if got.exit != ExitLogout || got.prompt != promptNone || cmd == nil {
+			t.Fatalf("expected y to request logout instead of update, exit=%v prompt=%v", got.exit, got.prompt)
 		}
 	})
 
@@ -383,8 +383,8 @@ func TestChooserEnterpriseSSOActionRequestsLoginOrLogout(t *testing.T) {
 		}
 		next, cmd := got.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'n'}})
 		got = next.(chooserModel)
-		if got.logoutRequested || got.confirmingLogout || cmd != nil || got.phase != phaseSummary {
-			t.Fatalf("expected n to cancel in place, logout=%v confirming=%v phase=%v", got.logoutRequested, got.confirmingLogout, got.phase)
+		if got.exit != ExitDiscard || got.prompt != promptNone || cmd != nil || got.phase != phaseSummary {
+			t.Fatalf("expected n to cancel in place, exit=%v prompt=%v phase=%v", got.exit, got.prompt, got.phase)
 		}
 	})
 
@@ -397,12 +397,12 @@ func TestChooserEnterpriseSSOActionRequestsLoginOrLogout(t *testing.T) {
 		got := next.(chooserModel)
 		next, _ = got.Update(tea.KeyMsg{Type: tea.KeyLeft})
 		got = next.(chooserModel)
-		if got.logoutConfirmIdx != 0 {
-			t.Fatalf("expected left arrow to select Yes, index=%d", got.logoutConfirmIdx)
+		if got.promptIdx != 0 {
+			t.Fatalf("expected left arrow to select Yes, index=%d", got.promptIdx)
 		}
 		next, cmd := got.Update(tea.KeyMsg{Type: tea.KeyEnter})
 		got = next.(chooserModel)
-		if !got.logoutRequested || cmd == nil {
+		if got.exit != ExitLogout || cmd == nil {
 			t.Fatal("expected Enter on Yes to request logout and quit")
 		}
 	})
@@ -411,11 +411,11 @@ func TestChooserEnterpriseSSOActionRequestsLoginOrLogout(t *testing.T) {
 		cfg := baseConfig
 		cfg.AgentSignedIn = true
 		m := newChooserModel(cfg)
-		m.baseInput.SetValue("https://other-gateway.example")
+		m.chosen.baseURL = "https://other-gateway.example"
 		next, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
 		got := next.(chooserModel)
-		if got.loginRequested || got.logoutRequested || got.enterpriseSSOVisible() {
-			t.Fatalf("login=%v logout=%v", got.loginRequested, got.logoutRequested)
+		if got.exit != ExitDiscard || got.enterpriseSSOVisible() {
+			t.Fatalf("exit=%v", got.exit)
 		}
 	})
 }
@@ -430,14 +430,14 @@ func TestChooserSignedInF2CancelReturnsToVirtualKeyEntry(t *testing.T) {
 
 	next, _ := m.Update(tea.KeyMsg{Type: tea.KeyF2})
 	got := next.(chooserModel)
-	if !got.confirmingLogout || got.phase != phaseSummary {
-		t.Fatalf("expected F2 to open sign-out confirmation, confirming=%v phase=%v", got.confirmingLogout, got.phase)
+	if got.prompt != promptSignOut || got.phase != phaseVirtualKey {
+		t.Fatalf("expected F2 to open sign-out confirmation, prompt=%v phase=%v", got.prompt, got.phase)
 	}
 
 	next, cmd := got.Update(tea.KeyMsg{Type: tea.KeyEsc})
 	got = next.(chooserModel)
-	if got.confirmingLogout || got.phase != phaseVirtualKey || !got.vkInput.Focused() || cmd != nil {
-		t.Fatalf("expected Escape to return to virtual-key entry, confirming=%v phase=%v focused=%v", got.confirmingLogout, got.phase, got.vkInput.Focused())
+	if got.prompt != promptNone || got.phase != phaseVirtualKey || !got.vkInput.Focused() || cmd != nil {
+		t.Fatalf("expected Escape to return to virtual-key entry, prompt=%v phase=%v focused=%v", got.prompt, got.phase, got.vkInput.Focused())
 	}
 }
 
@@ -448,13 +448,13 @@ func TestChooserVirtualKeyEntryKeepsLettersAndUsesF2ForSSO(t *testing.T) {
 
 	next, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
 	got := next.(chooserModel)
-	if got.loginRequested || got.vkInput.Value() != "a" {
-		t.Fatalf("typing a produced login=%v value=%q", got.loginRequested, got.vkInput.Value())
+	if got.exit == ExitLogin || got.vkInput.Value() != "a" {
+		t.Fatalf("typing a produced exit=%v value=%q", got.exit, got.vkInput.Value())
 	}
 
 	next, _ = got.Update(tea.KeyMsg{Type: tea.KeyF2})
 	got = next.(chooserModel)
-	if !got.loginRequested {
+	if got.exit != ExitLogin {
 		t.Fatal("expected F2 to request Enterprise SSO sign in")
 	}
 }
@@ -484,8 +484,8 @@ func TestChooserSummaryMasksVirtualKeyAfterSave(t *testing.T) {
 
 // TestChooserAuthSummaryReflectsEditedBaseURL verifies the "Auth" summary
 // line stops showing "Enterprise SSO" once the Base URL is edited away from
-// the trusted profile URL, since the actual launch (launchAgentToken in
-// internal/app) withholds the SSO token in that case — the display must
+// the trusted profile URL, since changing the gateway ends
+// its session: the launch withholds the SSO token in that case — the display must
 // not claim SSO will be used when it won't.
 func TestChooserAuthSummaryReflectsEditedBaseURL(t *testing.T) {
 	m := newChooserModel(ChooserConfig{
@@ -532,8 +532,8 @@ func TestChooserSummaryVirtualKeyVisibleWhileEditing(t *testing.T) {
 
 	next, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'v'}})
 	got := next.(chooserModel)
-	if !got.summaryEditing || got.summaryEditAction != summaryActionVirtualKey {
-		t.Fatalf("expected v to edit virtual key, editing=%v action=%v", got.summaryEditing, got.summaryEditAction)
+	if got.editing != fieldVirtualKey {
+		t.Fatalf("expected v to edit virtual key, editing=%v", got.editing)
 	}
 
 	view := got.View()

@@ -8,26 +8,9 @@ import (
 	"github.com/maximhq/bifrost/cli/internal/harness"
 )
 
-// viewSummary renders the Ready screen, or the sign-out popup that covers it.
-func (m chooserModel) viewSummary(body *strings.Builder, st chooserStyles, w int) (title, footer string) {
+// viewSummary renders the Ready screen.
+func (m chooserModel) viewSummary(body *strings.Builder, st chooserStyles) (title, footer string) {
 	m.writeSummaryRows(body, st)
-
-	if m.confirmingLogout {
-		yes := st.label.Render("[ Yes ]")
-		no := st.label.Render("[ No ]")
-		if m.logoutConfirmIdx == 0 {
-			yes = st.accent.Render("[ Yes ]")
-		} else {
-			no = st.accent.Render("[ No ]")
-		}
-		logoutIdentity := strings.TrimSpace(m.cfg.AgentIdentity)
-		if logoutIdentity == "" {
-			logoutIdentity = "Enterprise SSO"
-		}
-		body.Reset()
-		body.WriteString(renderChooserPopup("Sign out", "Sign out of "+logoutIdentity+"?\n\n"+yes+"  "+no, w))
-		return st.accent.Render("Bifrost CLI"), st.hint.Render("left/right: choose  enter: confirm  y/n: quick choice  esc: cancel")
-	}
 	return st.accent.Render("Ready to launch"), m.summaryFooter(st)
 }
 
@@ -36,8 +19,8 @@ func (m chooserModel) writeSummaryRows(body *strings.Builder, st chooserStyles) 
 	const summaryLabelWidth = len("Enterprise SSO")
 
 	ho := m.currentHarness()
-	baseURL := strings.TrimSpace(m.baseInput.Value())
-	model := m.currentModel()
+	baseURL := m.chosen.baseURL
+	model := m.chosen.model
 	harnessStr := ho.Label
 	if ho.Version != "" {
 		harnessStr += " (" + ho.Version + ")"
@@ -55,7 +38,7 @@ func (m chooserModel) writeSummaryRows(body *strings.Builder, st chooserStyles) 
 		body.WriteString(cursor + nameStyle.Render(fmt.Sprintf("%-*s", summaryLabelWidth, name)) + " " + valueStyle.Render(value) + "\n")
 	}
 	baseURLValue := baseURL
-	if m.summaryEditing && m.currentSummaryAction() == summaryActionBaseURL {
+	if m.editing == fieldBaseURL {
 		baseURLValue = m.baseInput.View()
 	}
 	renderSummaryLine(summaryActionBaseURL, "Base URL", baseURLValue)
@@ -83,7 +66,7 @@ func (m chooserModel) writeSummaryRows(body *strings.Builder, st chooserStyles) 
 	renderSummaryLine(summaryActionVirtualKey, "Virtual key", m.virtualKeySummary())
 	if ho.SupportsWorktree {
 		wtState := "no"
-		if wt := strings.TrimSpace(m.worktreeInput.Value()); wt != "" {
+		if wt := m.chosen.worktree; wt != "" {
 			wtState = wt
 		}
 		renderSummaryLine(summaryActionWorktree, "Worktree", wtState)
@@ -101,7 +84,7 @@ func (m chooserModel) writeSummaryRows(body *strings.Builder, st chooserStyles) 
 func (m chooserModel) claudeRolesSummary() string {
 	set := 0
 	for _, role := range harness.ClaudeRoles() {
-		if strings.TrimSpace(m.cfg.ClaudeModels[role]) != "" {
+		if strings.TrimSpace(m.chosen.claudeModels[role]) != "" {
 			set++
 		}
 	}
@@ -124,18 +107,18 @@ func (m chooserModel) enterpriseSSOSummary() string {
 
 // virtualKeySummary is the masked virtual key, or its input while it is edited.
 func (m chooserModel) virtualKeySummary() string {
-	if m.summaryEditing && m.currentSummaryAction() == summaryActionVirtualKey {
+	if m.editing == fieldVirtualKey {
 		return m.vkInput.View()
 	}
-	if strings.TrimSpace(m.vkInput.Value()) != "" {
-		return maskVirtualKey(strings.TrimSpace(m.vkInput.Value()))
+	if m.chosen.virtualKey != "" {
+		return maskVirtualKey(m.chosen.virtualKey)
 	}
 	return "none"
 }
 
 // summaryFooter is the Ready screen's hint line.
 func (m chooserModel) summaryFooter(st chooserStyles) string {
-	if m.summaryEditing {
+	if m.editing != fieldNone {
 		return st.hint.Render("editing  enter: save  esc: cancel")
 	}
 	if m.currentSummaryAction() == summaryActionEnterpriseSSO && m.enterpriseSignedIn() {

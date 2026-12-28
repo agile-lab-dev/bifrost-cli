@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/maximhq/bifrost/cli/internal/harness"
-	"github.com/maximhq/bifrost/cli/internal/ui/tui"
 )
 
 const pricedModels = `{"data":[{"id":"p/m","pricing":{"prompt":"0.000001","completion":"0.000002"}},{"id":"p/free","max_input_tokens":9,"max_output_tokens":3},{"id":"p/embed","supported_methods":["embedding"]}]}`
@@ -82,7 +81,7 @@ func TestRunLaunchSpecPricesModels(t *testing.T) {
 		}
 		return response, err
 	})}
-	f.choosers = []chooserStep{pick(tui.ChooserResult{Harness: "pi", Model: "p/m", VirtualKey: "sk-bf-vk"})}
+	f.choosers = []chooserStep{pick(choice{harness: "pi", model: "p/m", virtualKey: "sk-bf-vk"})}
 
 	f.run()
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -34,7 +35,7 @@ func TestRunQuitFromFirstChooser(t *testing.T) {
 		t.Errorf("output = %q, %q", f.out.String(), f.errOut.String())
 	}
 	got := f.configs[0]
-	if got.FetchModels == nil || got.SaveClaudeModel == nil {
+	if got.FetchModels == nil || got.OpenBrowser == nil {
 		t.Error("chooser callbacks differ")
 	}
 	var ids []string
@@ -52,7 +53,7 @@ func TestRunQuitFromFirstChooser(t *testing.T) {
 	if !slices.Equal(ids, harness.IDs()) {
 		t.Errorf("harnesses = %v", ids)
 	}
-	got.Harnesses, got.FetchModels, got.SaveClaudeModel = nil, nil, nil
+	got.Harnesses, got.FetchModels, got.OpenBrowser = nil, nil, nil
 	want := tui.ChooserConfig{
 		Version: "v1.0.0", Commit: "abc123", ConfigSrc: f.configPath(),
 		BaseURL: testGateway, Harness: "codex", Model: "p/m", Worktree: "wt",
@@ -139,8 +140,8 @@ func TestRunWarnsWhenKeyringFails(t *testing.T) {
 
 	f.run()
 
-	if got := strings.Count(f.errOut.String(), "warning: "); got != 2 || strings.Count(f.errOut.String(), "keyring locked") != 2 {
-		t.Errorf("stderr = %q, want a warning for the read and the write", f.errOut.String())
+	if got := strings.Count(f.errOut.String(), "warning: "); got != 1 || !strings.Contains(f.errOut.String(), "keyring locked") {
+		t.Errorf("stderr = %q, want one warning: nothing is written over an unread key", f.errOut.String())
 	}
 	if got := f.configs[0].VirtualKey; got != "" {
 		t.Errorf("chooser virtual key = %q", got)
@@ -182,8 +183,8 @@ func TestRunLaunchesAndReturnsToChooser(t *testing.T) {
 	f := newRunFixture(t, Options{})
 	f.writeConfig(`{"base_url":"https://gw.example"}`)
 	f.sessions = []error{nil, errors.New("exit status 3")}
-	choice := pick(tui.ChooserResult{BaseURL: " " + testGateway + " ", VirtualKey: " sk-bf-vk ", Harness: " codex ", Model: " p/m ", Worktree: " wt "})
-	f.choosers = []chooserStep{choice, choice}
+	step := pick(choice{baseURL: testGateway, virtualKey: "sk-bf-vk", harness: "codex", model: "p/m", worktree: "wt"})
+	f.choosers = []chooserStep{step, step}
 	var saved config.Selection
 	attach := f.app.attachMCP
 	f.app.attachMCP = func(ctx context.Context, out, errOut io.Writer, h harness.Harness, baseURL, vk string) {
@@ -251,8 +252,8 @@ func TestRunClearsSessionErrorAfterSuccess(t *testing.T) {
 	f := newRunFixture(t, Options{})
 	f.writeConfig(`{"base_url":"https://gw.example"}`)
 	f.sessions = []error{errors.New("exit status 3"), nil}
-	choice := pick(tui.ChooserResult{Harness: "codex"})
-	f.choosers = []chooserStep{choice, choice}
+	step := pick(choice{harness: "codex"})
+	f.choosers = []chooserStep{step, step}
 
 	f.run()
 
@@ -266,7 +267,7 @@ func TestRunClearsSessionErrorAfterSuccess(t *testing.T) {
 func TestRunReloadsClaudeModelsForEachChooser(t *testing.T) {
 	f := newRunFixture(t, Options{})
 	f.writeConfig(`{"base_url":"https://gw.example"}`)
-	f.choosers = []chooserStep{pick(tui.ChooserResult{Harness: "codex"})}
+	f.choosers = []chooserStep{pick(choice{harness: "codex"})}
 	f.app.runInteractive = func(context.Context, io.Writer, io.Writer, cliruntime.LaunchSpec) error {
 		state := f.state()
 		state.ProfileByID("default").ClaudeModels = map[string]string{"opus": "p/o"}
@@ -291,7 +292,7 @@ func TestRunKeepsSessionFromEditedGatewayURL(t *testing.T) {
 				t.Errorf("FetchModels(%q) = %v", baseURL, err)
 			}
 		}
-		return tui.ChooserResult{Quit: true}, nil
+		return tui.ChooserResult{Exit: tui.ExitDiscard}, nil
 	}}
 
 	f.run()
@@ -307,32 +308,28 @@ func TestRunKeepsSessionFromEditedGatewayURL(t *testing.T) {
 	}
 }
 
-// The chooser saves role models and lists models while it is open.
-func TestRunChooserCallbacks(t *testing.T) {
+// Role model edits are stored on the way out, on top of what is on disk by then.
+func TestRunSavesClaudeModelEdits(t *testing.T) {
 	f := newRunFixture(t, Options{})
-	f.writeConfig(`{"base_url":"https://gw.example"}`)
+	f.saveState(&config.State{Profiles: []config.Profile{{
+		ID: "default", BaseURL: testGateway, ClaudeModels: map[string]string{"opus": "p/old", "sonnet": "p/s"},
+	}}})
 	f.choosers = []chooserStep{func(cfg tui.ChooserConfig) (tui.ChooserResult, error) {
-		models, err := cfg.FetchModels(context.Background(), testGateway, "sk-bf-vk")
-		if err != nil || !slices.Equal(models, []string{"p/m"}) {
-			t.Errorf("models = %v, %v", models, err)
-		}
-		roles, err := cfg.SaveClaudeModel("opus", "p/o")
-		if err != nil || roles["opus"] != "p/o" {
-			t.Errorf("roles = %v, %v", roles, err)
-		}
-		return pick(tui.ChooserResult{Harness: "claude", Model: "p/m"})(cfg)
+		state := f.state()
+		state.ProfileByID("default").ClaudeModels["haiku"] = "p/h" // set by another command meanwhile
+		f.saveState(state)
+		return pick(choice{harness: "claude", model: "p/m", claudeModels: map[string]string{"opus": "p/o", "sonnet": ""}})(cfg)
 	}}
 
 	f.run()
 
-	if got := f.state().ProfileByID("default").ClaudeModels["opus"]; got != "p/o" {
-		t.Errorf("saved role = %q", got)
-	}
-	if got := f.specs[0].ClaudeModels["opus"]; got != "p/o" {
-		t.Errorf("launch role = %q", got)
-	}
-	if got := f.configs[1].ClaudeModels["opus"]; got != "p/o" {
-		t.Errorf("next chooser role = %q", got)
+	want := map[string]string{"opus": "p/o", "haiku": "p/h"}
+	for place, got := range map[string]map[string]string{
+		"saved": f.state().ProfileByID("default").ClaudeModels, "launch": f.specs[0].ClaudeModels, "next chooser": f.configs[1].ClaudeModels,
+	} {
+		if !maps.Equal(got, want) {
+			t.Errorf("%s roles = %v, want %v", place, got, want)
+		}
 	}
 }
 
@@ -376,7 +373,7 @@ func TestRunReturnsLoadErrors(t *testing.T) {
 
 func TestRunRejectsUnknownHarness(t *testing.T) {
 	f := newRunFixture(t, Options{})
-	f.choosers = []chooserStep{pick(tui.ChooserResult{Harness: "codex"}), pick(tui.ChooserResult{Harness: "nope"})}
+	f.choosers = []chooserStep{pick(choice{harness: "codex"}), pick(choice{harness: "nope"})}
 
 	f.run()
 
@@ -428,8 +425,8 @@ func TestRunInstallsMissingHarness(t *testing.T) {
 			f := newRunFixture(t, Options{})
 			// The first session shows that installing keeps the chooser "after a session".
 			f.choosers = []chooserStep{
-				pick(tui.ChooserResult{Harness: "codex"}),
-				pick(tui.ChooserResult{Harness: test.harness, InstallHarness: true}),
+				pick(choice{harness: "codex"}),
+				pick(choice{harness: test.harness, exit: tui.ExitInstall}),
 			}
 			f.app.confirmInstall = func(header, label, cmd string) (bool, error) {
 				f.call("confirm")
@@ -467,8 +464,8 @@ func TestRunInstallsMissingHarness(t *testing.T) {
 			if got.Harnesses[index].Installed != test.onPath {
 				t.Errorf("installed = %t", got.Harnesses[index].Installed)
 			}
-			// An install request is not a launch choice, so it is not saved.
-			if selection := f.state().Selections["default"]; selection.Harness != "codex" {
+			// Installing saves the choice, like every exit but discard.
+			if selection := f.state().Selections["default"]; selection.Harness != test.harness {
 				t.Errorf("selection = %+v", selection)
 			}
 		})
@@ -478,20 +475,19 @@ func TestRunInstallsMissingHarness(t *testing.T) {
 func TestRunReturnsInstallPromptError(t *testing.T) {
 	f := newRunFixture(t, Options{})
 	broken := errors.New("no terminal")
-	f.choosers = []chooserStep{pick(tui.ChooserResult{Harness: "claude", InstallHarness: true})}
+	f.choosers = []chooserStep{pick(choice{harness: "claude", exit: tui.ExitInstall})}
 	f.app.confirmInstall = func(string, string, string) (bool, error) { return false, broken }
 	if err := f.app.Run(context.Background()); !errors.Is(err, broken) {
 		t.Fatalf("Run() = %v", err)
 	}
-	f.nothingPersisted()
 }
 
 // An installation request still carries what the user had chosen.
 func TestRunKeepsChoicesAcrossInstallRequest(t *testing.T) {
 	f := newRunFixture(t, Options{})
 	f.writeConfig(`{"base_url":"https://gw.example"}`)
-	f.choosers = []chooserStep{pick(tui.ChooserResult{
-		Harness: "claude", Model: "p/m", VirtualKey: "sk-bf-vk", Worktree: "wt", InstallHarness: true,
+	f.choosers = []chooserStep{pick(choice{
+		harness: "claude", model: "p/m", virtualKey: "sk-bf-vk", worktree: "wt", exit: tui.ExitInstall,
 	})}
 	f.app.confirmInstall = func(string, string, string) (bool, error) { return false, nil }
 
@@ -519,7 +515,6 @@ func signedIn(t *testing.T, f *runFixture) {
 
 func TestRunChangesGatewayURL(t *testing.T) {
 	const logout = "POST https://gw.example/api/agent/auth/logout Bearer ck-bf-agent-old"
-	choice := tui.ChooserResult{BaseURL: "https://new.example", Harness: "codex"}
 	for _, test := range []struct {
 		name    string
 		status  int
@@ -532,7 +527,7 @@ func TestRunChangesGatewayURL(t *testing.T) {
 			f := newRunFixture(t, Options{})
 			signedIn(t, f)
 			f.logoutStatus = test.status
-			f.choosers = []chooserStep{pick(choice)}
+			f.choosers = []chooserStep{pick(choice{baseURL: "https://new.example", harness: "codex"})}
 
 			f.run()
 
@@ -564,15 +559,15 @@ func TestRunKeepsGatewayURLWhenSessionCannotBeCleared(t *testing.T) {
 	signedIn(t, f)
 	f.app.sessionStore = failingDeleteSessionStore{testSessionStore: f.store}
 	f.choosers = []chooserStep{
-		pick(tui.ChooserResult{Harness: "codex"}),
-		pick(tui.ChooserResult{BaseURL: "https://new.example", Harness: "pi"}),
+		pick(choice{harness: "codex"}),
+		pick(choice{baseURL: "https://new.example", harness: "pi"}),
 	}
 
 	f.run()
 
 	f.wantCalls(checked, "chooser", `attachMCP codex https://gw.example ""`, "run codex", "chooser", "chooser")
 	got := f.configs[2]
-	if got.Message != "Could not change gateway URL: keyring delete failed" || got.AfterSession {
+	if got.Message != "Changes not saved: change gateway URL: keyring delete failed" || got.AfterSession {
 		t.Errorf("message = %q, after session = %t", got.Message, got.AfterSession)
 	}
 	if got.BaseURL != testGateway || got.Harness != "codex" || f.state().ProfileByID("default").BaseURL != testGateway {
@@ -588,7 +583,7 @@ func TestRunSignsInWithEnterpriseSSO(t *testing.T) {
 		f := newRunFixture(t, Options{})
 		f.writeConfig(`{"base_url":"https://gw.example"}`)
 		f.idpConfigured, f.userJSON = true, user
-		f.choosers = []chooserStep{pick(tui.ChooserResult{Harness: "codex", Model: "p/m", VirtualKey: "sk-bf-vk", LoginRequested: true})}
+		f.choosers = []chooserStep{pick(choice{harness: "codex", model: "p/m", virtualKey: "sk-bf-vk", exit: tui.ExitLogin})}
 		// Choices are saved before sign-in, which can be slow or fail.
 		f.app.openBrowser = func(target string) error {
 			if f.state().Selections["default"] != (config.Selection{Harness: "codex", Model: "p/m"}) {
@@ -637,8 +632,8 @@ func TestRunReportsFailedSignIn(t *testing.T) {
 		f := newRunFixture(t, Options{})
 		t.Setenv("BIFROST_CALLBACK_PORT", name)
 		f.choosers = []chooserStep{
-			pick(tui.ChooserResult{Harness: "codex"}),
-			pick(tui.ChooserResult{Harness: "codex", LoginRequested: true}),
+			pick(choice{harness: "codex"}),
+			pick(choice{harness: "codex", exit: tui.ExitLogin}),
 		}
 
 		f.run()
@@ -665,7 +660,7 @@ func TestRunSignsOutOfEnterpriseSSO(t *testing.T) {
 			f := newRunFixture(t, Options{})
 			signedIn(t, f)
 			f.logoutStatus = test.status
-			f.choosers = []chooserStep{pick(tui.ChooserResult{Harness: "codex", Model: "p/m", VirtualKey: "sk-bf-vk", LogoutRequested: true})}
+			f.choosers = []chooserStep{pick(choice{harness: "codex", model: "p/m", virtualKey: "sk-bf-vk", exit: tui.ExitLogout})}
 
 			f.run()
 
@@ -694,7 +689,7 @@ func TestRunSignsOutOfEnterpriseSSO(t *testing.T) {
 func TestRunLaunchesWithEnterpriseSession(t *testing.T) {
 	f := newRunFixture(t, Options{})
 	signedIn(t, f)
-	f.choosers = []chooserStep{pick(tui.ChooserResult{Harness: "claude"}), pick(tui.ChooserResult{Harness: "gemini"})}
+	f.choosers = []chooserStep{pick(choice{harness: "claude"}), pick(choice{harness: "gemini"})}
 	executable, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -747,7 +742,7 @@ func TestRunWarnsWhenSessionCannotBeRead(t *testing.T) {
 		f := newRunFixture(t, Options{})
 		signedIn(t, f)
 		f.app.sessionStore = failingGetSessionStore{testSessionStore: f.store, kind: test.kind}
-		f.choosers = []chooserStep{pick(tui.ChooserResult{Harness: "codex"})}
+		f.choosers = []chooserStep{pick(choice{harness: "codex"})}
 
 		f.run()
 

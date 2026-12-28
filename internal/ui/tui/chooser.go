@@ -5,8 +5,7 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
-	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -53,22 +52,16 @@ type ChooserConfig struct {
 	FetchModels            func(ctx context.Context, baseURL, virtualKey string) ([]string, error)
 	// ClaudeModels holds the per-role Claude Code models.
 	ClaudeModels map[string]string
-	// SaveClaudeModel persists a role model ("" clears it) and returns all roles.
-	SaveClaudeModel func(role, model string) (map[string]string, error)
+	OpenBrowser  func(url string) error
+	// Edits were made in an earlier chooser and could not be saved. The other
+	// fields hold the saved values.
+	Edits Edits
 }
 
-// ChooserResult holds the user's selections after the chooser TUI completes.
+// ChooserResult is how the user left the chooser, and what to save.
 type ChooserResult struct {
-	Quit            bool
-	UpdateRequested bool
-	InstallHarness  bool // true when user selected a harness that needs installation
-	LoginRequested  bool // true when the user selected Enterprise SSO sign in
-	LogoutRequested bool // true when the user selected Enterprise SSO sign out
-	BaseURL         string
-	VirtualKey      string
-	Harness         string
-	Model           string
-	Worktree        string
+	Exit  Exit
+	Edits Edits // empty when Exit discards them
 }
 
 type chooserPhase int
@@ -83,24 +76,17 @@ const (
 	phaseClaudeModels
 )
 
-type modelsMsg struct {
-	seq    int // fetch this answers; only the latest one counts
-	models []string
-	err    error
-}
-
-type warmupDoneMsg struct{}
-
 type chooserModel struct {
-	cfg ChooserConfig
+	cfg      ChooserConfig
+	commands commands
+
+	saved  selection // what is stored; the edits are the difference to chosen
+	chosen selection // what the user confirmed; inputs and cursors are drafts
 
 	phase           chooserPhase
-	quit            bool
-	done            bool
-	installHarness  bool
-	updateRequested bool
-	loginRequested  bool
-	logoutRequested bool
+	exit            Exit
+	prompt          promptKind
+	promptIdx       int
 	returnToSummary bool
 
 	width  int
@@ -122,17 +108,11 @@ type chooserModel struct {
 	fetchSeq    int
 
 	pickerRole string // Claude role the model picker is for; "" means the main model
-	mainModel  string // main model to restore when the picker closes
 	roleIdx    int
 	roleErr    string
 
-	summaryIdx          int
-	summaryEditing      bool
-	summaryEditAction   summaryAction
-	summaryEditOriginal string
-	confirmingLogout    bool
-	logoutConfirmIdx    int
-	logoutReturnPhase   chooserPhase
+	summaryIdx int
+	editing    textField // field edited in place on the Ready screen
 
 	message     string
 	urlRejected bool // enter was pressed on an empty base URL
@@ -142,8 +122,8 @@ type chooserModel struct {
 }
 
 // RunChooser launches the interactive multi-phase chooser TUI. It walks the user
-// through selecting a base URL, virtual key, harness, and model, then returns
-// the collected selections. Returns ChooserResult with Quit=true if the user aborts.
+// through selecting a base URL, virtual key, harness, and model. It stores
+// nothing: the result says what the user changed and what to do next.
 func RunChooser(cfg ChooserConfig) (ChooserResult, error) {
 	m := newChooserModel(cfg)
 	p := tea.NewProgram(
@@ -159,23 +139,19 @@ func RunChooser(cfg ChooserConfig) (ChooserResult, error) {
 	if !ok {
 		return ChooserResult{}, fmt.Errorf("unexpected model type from TUI")
 	}
-	if fm.updateRequested {
-		return ChooserResult{UpdateRequested: true}, nil
-	}
-	if fm.quit {
-		return ChooserResult{Quit: true}, nil
-	}
-	return ChooserResult{
-		InstallHarness:  fm.installHarness,
-		LoginRequested:  fm.loginRequested,
-		LogoutRequested: fm.logoutRequested,
-		BaseURL:         strings.TrimSpace(fm.baseInput.Value()),
-		VirtualKey:      strings.TrimSpace(fm.vkInput.Value()),
-		Harness:         fm.currentHarness().ID,
-		Model:           strings.TrimSpace(fm.currentModel()),
-		Worktree:        strings.TrimSpace(fm.worktreeInput.Value()),
-	}, nil
+	return fm.result(), nil
 }
+
+// result is what the chooser returns once it has ended.
+func (m chooserModel) result() ChooserResult {
+	if !m.exit.saves() {
+		return ChooserResult{Exit: m.exit}
+	}
+	return ChooserResult{Exit: m.exit, Edits: m.edits()}
+}
+
+// edits is what the user confirmed and nobody has saved yet.
+func (m chooserModel) edits() Edits { return m.saved.editsTo(m.chosen) }
 
 // newChooserModel initializes the chooser BubbleTea model with text inputs
 // and pre-populates fields from the config. Skips completed phases when
@@ -184,58 +160,52 @@ func newChooserModel(cfg ChooserConfig) chooserModel {
 	base := textInput.New()
 	base.Placeholder = "http://localhost:8080"
 	base.Prompt = ""
-	base.SetValue(strings.TrimSpace(cfg.BaseURL))
-	base.Focus()
 	base.CharLimit = 512
 
 	vk := textInput.New()
 	vk.Placeholder = "optional (x-bf-vk)"
 	vk.Prompt = ""
-	vk.SetValue(strings.TrimSpace(cfg.VirtualKey))
-	vk.Blur()
 	vk.CharLimit = 512
 
 	wt := textInput.New()
 	wt.Placeholder = "optional worktree name"
 	wt.Prompt = ""
-	wt.SetValue(strings.TrimSpace(cfg.Worktree))
-	wt.Blur()
 	wt.CharLimit = 256
 
 	filter := textInput.New()
 	filter.Placeholder = "type to search models..."
 	filter.Prompt = "> "
-	filter.Blur()
 	filter.CharLimit = 128
 
-	hIdx := 0
-	for i, h := range cfg.Harnesses {
-		if h.ID == strings.TrimSpace(cfg.Harness) {
-			hIdx = i
-			break
-		}
+	saved := selection{
+		baseURL: strings.TrimSpace(cfg.BaseURL), virtualKey: strings.TrimSpace(cfg.VirtualKey),
+		harness: strings.TrimSpace(cfg.Harness), model: strings.TrimSpace(cfg.Model),
+		worktree: strings.TrimSpace(cfg.Worktree), claudeModels: cfg.ClaudeModels,
 	}
-
 	m := chooserModel{
 		cfg:           cfg,
-		phase:         phaseBaseURL,
+		commands:      newCommands(cfg),
+		saved:         saved,
+		chosen:        saved.with(cfg.Edits),
 		baseInput:     base,
 		vkInput:       vk,
 		worktreeInput: wt,
-		harnessIdx:    hIdx,
 		filterInput:   filter,
 		message:       strings.TrimSpace(cfg.Message),
 		plainLayout:   prefersPlainChooserLayout(),
 	}
-
-	if strings.TrimSpace(cfg.BaseURL) != "" {
-		m.phase = phaseHarness
-		m.baseInput.Blur()
+	m.cfg.FetchModels, m.cfg.OpenBrowser = nil, nil // reached through commands only
+	if m.chosen.harness != "" {
+		m.chosen.harness = m.currentHarness().ID // a saved agent may no longer exist
 	}
-	if strings.TrimSpace(cfg.Harness) != "" && strings.TrimSpace(cfg.Model) != "" && strings.TrimSpace(cfg.BaseURL) != "" {
+
+	switch {
+	case m.chosen.baseURL == "":
+		m = m.open(phaseBaseURL)
+	case m.chosen.harness == "" || m.chosen.model == "":
+		m = m.open(phaseHarness)
+	default:
 		m.phase = phaseSummary
-		m.models = []string{strings.TrimSpace(cfg.Model)}
-		m.modelIdx = 0
 	}
 
 	if cfg.AfterSession {
@@ -255,62 +225,20 @@ func (m chooserModel) Init() tea.Cmd {
 	})
 }
 
-// currentHarness returns the currently selected harness option.
+// currentHarness returns the chosen harness, or the first one when there is none.
 func (m chooserModel) currentHarness() HarnessOption {
-	if len(m.cfg.Harnesses) == 0 {
+	return m.harnessAt(m.chosenHarnessIdx())
+}
+
+// chosenHarnessIdx is the row of the chosen harness, or the first row.
+func (m chooserModel) chosenHarnessIdx() int {
+	return max(0, slices.IndexFunc(m.cfg.Harnesses, func(h HarnessOption) bool { return h.ID == m.chosen.harness }))
+}
+
+// harnessAt returns the harness in row index, or none when there is no such row.
+func (m chooserModel) harnessAt(index int) HarnessOption {
+	if index >= len(m.cfg.Harnesses) {
 		return HarnessOption{}
 	}
-	if m.harnessIdx < 0 {
-		return m.cfg.Harnesses[0]
-	}
-	if m.harnessIdx >= len(m.cfg.Harnesses) {
-		return m.cfg.Harnesses[len(m.cfg.Harnesses)-1]
-	}
-	return m.cfg.Harnesses[m.harnessIdx]
-}
-
-// currentModel returns the currently selected model name from the visible
-// (possibly filtered) model list. Returns empty string if no model is selected.
-func (m chooserModel) currentModel() string {
-	visible := m.visibleModels()
-	if len(visible) == 0 {
-		return ""
-	}
-	if m.modelIdx < 0 || m.modelIdx >= len(visible) {
-		return ""
-	}
-	return strings.TrimSpace(visible[m.modelIdx])
-}
-
-// openBrowser opens the given URL in the user's default browser.
-func openBrowser(url string) {
-	var cmd *exec.Cmd
-	switch runtime.GOOS {
-	case "darwin":
-		cmd = exec.CommandContext(context.Background(), "open", url)
-	case "windows":
-		cmd = exec.CommandContext(context.Background(), "rundll32", "url.dll,FileProtocolHandler", url)
-	default:
-		cmd = exec.CommandContext(context.Background(), "xdg-open", url)
-	}
-	_ = cmd.Start()
-}
-
-// fetchModelsCmd returns a tea.Cmd that asynchronously fetches available models
-// from the Bifrost API and sends the result as a modelsMsg.
-func (m *chooserModel) fetchModelsCmd() tea.Cmd {
-	m.fetchSeq++
-	seq := m.fetchSeq
-	baseURL := strings.TrimSpace(m.baseInput.Value())
-	vk := strings.TrimSpace(m.vkInput.Value())
-	fetch := m.cfg.FetchModels
-	return func() tea.Msg {
-		if fetch == nil {
-			return modelsMsg{seq: seq, err: fmt.Errorf("model fetcher is not configured")}
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-		models, err := fetch(ctx, baseURL, vk)
-		return modelsMsg{seq: seq, models: models, err: err}
-	}
+	return m.cfg.Harnesses[index]
 }

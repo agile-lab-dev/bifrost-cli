@@ -1,8 +1,22 @@
 version: "2"
 linters:
   default: none
-  enable: [bodyclose, errcheck, errorlint, forbidigo, funlen, gocyclo, godox, gosec, govet, ineffassign, noctx, nolintlint, revive, staticcheck, unused]
+  enable: [bodyclose, depguard, errcheck, errorlint, forbidigo, funlen, gocyclo, godox, gosec, govet, ineffassign, noctx, nolintlint, revive, staticcheck, unused]
   settings:
+    depguard:
+      rules:
+        terminal-ui-confined:
+          files: ['!**/internal/ui/**']
+          deny:
+            - pkg: github.com/charmbracelet
+              desc: Bubble Tea, Bubbles and Lip Gloss are confined to internal/ui
+        terminal-ui-effects:
+          files: ['**/internal/ui/**']
+          deny:
+            - pkg: os/exec
+              desc: take a callback in the config and wrap it in a tea.Cmd (ADR-0009)
+            - pkg: net/http
+              desc: take a callback in the config and wrap it in a tea.Cmd (ADR-0009)
     errcheck:
       exclude-functions: [fmt.Fprint, fmt.Fprintf, fmt.Fprintln]
     funlen: {lines: 100, statements: 60}

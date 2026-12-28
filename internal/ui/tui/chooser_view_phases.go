@@ -11,6 +11,9 @@ import (
 // viewPhase writes the content of the current phase into body and returns the
 // title above it and the footer below. w is the screen width.
 func (m chooserModel) viewPhase(body *strings.Builder, st chooserStyles, w int) (title, footer string) {
+	if m.prompt != promptNone {
+		return m.viewPrompt(body, st, w)
+	}
 	switch m.phase {
 	case phaseBaseURL:
 		return m.viewBaseURL(body, st)
@@ -25,9 +28,24 @@ func (m chooserModel) viewPhase(body *strings.Builder, st chooserStyles, w int) 
 	case phaseWorktree:
 		return m.viewWorktree(body, st, w)
 	case phaseSummary:
-		return m.viewSummary(body, st, w)
+		return m.viewSummary(body, st)
 	}
 	return "", ""
+}
+
+// viewPrompt renders the open prompt over the screen.
+func (m chooserModel) viewPrompt(body *strings.Builder, st chooserStyles, w int) (title, footer string) {
+	p := prompts()[m.prompt]
+	buttons := make([]string, len(p.answers))
+	for i, answer := range p.answers {
+		style := st.label
+		if i == m.promptIdx {
+			style = st.accent
+		}
+		buttons[i] = style.Render("[ " + answer.label + " ]")
+	}
+	body.WriteString(renderChooserPopup(p.title, p.text(m)+"\n\n"+strings.Join(buttons, "  "), w))
+	return st.accent.Render("Bifrost CLI"), st.hint.Render(p.hint)
 }
 
 // popUp replaces the content of body with a popup around it.
@@ -41,9 +59,6 @@ func popUp(body *strings.Builder, title string, width int) {
 func (m chooserModel) viewBaseURL(body *strings.Builder, st chooserStyles) (title, footer string) {
 	title = st.accent.Render("Base URL (Bifrost Base URL)")
 	body.WriteString(m.baseInput.View())
-	if m.returnToSummary {
-		return title, st.hint.Render("enter: update  esc: cancel")
-	}
 	return title, st.hint.Render("enter: continue  ctrl+c: quit")
 }
 
@@ -60,9 +75,6 @@ func (m chooserModel) viewVirtualKey(body *strings.Builder, st chooserStyles) (t
 		if m.enterpriseSignedIn() {
 			ssoAction = "  f2: sign out of Enterprise SSO"
 		}
-	}
-	if m.returnToSummary {
-		return title, st.hint.Render("enter: update" + ssoAction + "  esc: cancel  f1: open dashboard")
 	}
 	return title, st.hint.Render("enter: continue" + ssoAction + "  esc: back  f1: open dashboard")
 }
@@ -102,14 +114,14 @@ func (m chooserModel) viewModelPicker(body *strings.Builder, st chooserStyles, w
 	}
 	if m.loading {
 		body.WriteString(st.hint.Render("loading models from /v1/models..."))
-		if m.returnToSummary {
+		if m.popupOverSummary() {
 			popUp(body, name, w)
 			return st.accent.Render("Bifrost CLI"), st.hint.Render("esc: cancel")
 		}
 		return st.accent.Render(name), st.hint.Render("esc: back")
 	}
 	body.WriteString(m.renderModelPicker(st.accent, st.label, st.hint))
-	if m.returnToSummary {
+	if m.popupOverSummary() {
 		popUp(body, name, w)
 		return st.accent.Render("Bifrost CLI"), st.hint.Render("type: filter  up/down: move  enter: select  esc: cancel")
 	}
@@ -118,7 +130,7 @@ func (m chooserModel) viewModelPicker(body *strings.Builder, st chooserStyles, w
 
 // viewClaudeModels renders the Claude role models popup.
 func (m chooserModel) viewClaudeModels(body *strings.Builder, st chooserStyles, w int) (title, footer string) {
-	for i, role := range harness.ClaudeRoleValues(m.currentModel(), m.cfg.ClaudeModels) {
+	for i, role := range harness.ClaudeRoleValues(m.chosen.model, m.chosen.claudeModels) {
 		cursor := "  "
 		style := st.label
 		if i == m.roleIdx {

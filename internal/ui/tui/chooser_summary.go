@@ -2,7 +2,6 @@ package tui
 
 import (
 	"slices"
-	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/maximhq/bifrost/cli/internal/harness"
@@ -83,195 +82,114 @@ func (m chooserModel) summaryIndexForAction(action summaryAction) int {
 	return 0
 }
 
+// links are the web pages the Ready screen opens.
+func links() map[summaryAction]struct{ url, name string } {
+	return map[summaryAction]struct{ url, name string }{
+		summaryActionDocs:   {docsURL, "docs"},
+		summaryActionIssues: {issuesURL, "GitHub issues"},
+		summaryActionRepo:   {repoURL, "GitHub repo"},
+	}
+}
+
 // performSummaryAction executes the highlighted Ready-screen action.
-func (m chooserModel) performSummaryAction(action summaryAction) (tea.Model, tea.Cmd) {
+func (m chooserModel) performSummaryAction(action summaryAction) (chooserModel, tea.Cmd) {
 	switch action {
 	case summaryActionLaunch:
 		if m.currentHarness().ID == "claude" {
-			if _, err := harness.ResolveClaudeModels(m.currentModel(), m.cfg.ClaudeModels); err != nil {
+			if _, err := harness.ResolveClaudeModels(m.chosen.model, m.chosen.claudeModels); err != nil {
 				m.phase = phaseClaudeModels
 				m.roleErr = err.Error()
 				return m, nil
 			}
 		}
-		m.done = true
-		return m, tea.Quit
-	case summaryActionBaseURL, summaryActionVirtualKey:
-		m.startSummaryEdit(action)
-		return m, nil
+		return m.leave(ExitLaunch)
+	case summaryActionBaseURL:
+		return m.editInPlace(fieldBaseURL), nil
+	case summaryActionVirtualKey:
+		return m.editInPlace(fieldVirtualKey), nil
 	case summaryActionEnterpriseSSO:
 		return m.requestEnterpriseAuth()
 	case summaryActionWorktree:
 		if m.currentHarness().SupportsWorktree {
-			m.phase = phaseWorktree
 			m.returnToSummary = true
-			m.worktreeInput.Focus()
+			return m.open(phaseWorktree), nil
 		}
 		return m, nil
 	case summaryActionHarness:
-		m.phase = phaseHarness
 		m.returnToSummary = true
-		return m, nil
+		return m.open(phaseHarness), nil
 	case summaryActionModel:
 		if !m.currentHarness().SupportsModelOverride {
 			m.message = m.currentHarness().Label + " manages its own model selection"
 			return m, nil
 		}
+		m.returnToSummary = true
 		return m.openPicker("")
 	case summaryActionClaudeModels:
 		m.phase = phaseClaudeModels
 		return m, nil
 	case summaryActionDashboard:
-		m.openDashboard()
-		return m, nil
-	case summaryActionDocs:
-		openBrowser(docsURL)
-		m.message = "opened docs"
-		return m, nil
-	case summaryActionIssues:
-		openBrowser(issuesURL)
-		m.message = "opened GitHub issues"
-		return m, nil
-	case summaryActionRepo:
-		openBrowser(repoURL)
-		m.message = "opened GitHub repo"
-		return m, nil
+		return m, m.openDashboard()
 	case summaryActionQuit:
-		m.quit = true
-		return m, tea.Quit
-	default:
-		return m, nil
+		return m.quit()
 	}
+	if link, ok := links()[action]; ok {
+		return m, m.commands.openURL(link.url, link.name)
+	}
+	return m, nil
 }
 
-// startSummaryEdit edits the base URL or the virtual key in place on the Ready
-// screen.
-func (m *chooserModel) startSummaryEdit(action summaryAction) {
-	input := &m.baseInput
-	if action == summaryActionVirtualKey {
-		input = &m.vkInput
-	}
-	m.summaryEditing = true
-	m.summaryEditAction = action
-	m.summaryEditOriginal = input.Value()
-	input.Focus()
-}
-
-// endSummaryEdit leaves the in-place edit.
-func (m *chooserModel) endSummaryEdit() {
-	m.urlRejected = false // the rejected value is fixed or gone
-	m.summaryEditing = false
-	m.summaryEditAction = 0
-	m.summaryEditOriginal = ""
-	m.baseInput.Blur()
-	m.vkInput.Blur()
+// editInPlace edits a field on its Ready-screen row.
+func (m chooserModel) editInPlace(field textField) chooserModel {
+	m.editing = field
+	return m.openField(field)
 }
 
 // openDashboard opens the gateway's web UI, if there is a base URL.
-func (m *chooserModel) openDashboard() {
-	baseURL := strings.TrimSpace(m.baseInput.Value())
-	if baseURL != "" {
-		openBrowser(baseURL)
-		m.message = "opened bifrost dashboard"
+func (m chooserModel) openDashboard() tea.Cmd {
+	if m.chosen.baseURL == "" {
+		return nil
 	}
-}
-
-// updateLogoutConfirm handles a key in the sign-out confirmation.
-func (m chooserModel) updateLogoutConfirm(s string) (tea.Model, tea.Cmd) {
-	switch s {
-	case "left", "h", "right", "l", "tab":
-		if m.logoutConfirmIdx == 0 {
-			m.logoutConfirmIdx = 1
-		} else {
-			m.logoutConfirmIdx = 0
-		}
-		return m, nil
-	case "y", "Y":
-		m.logoutRequested = true
-		m.confirmingLogout = false
-		return m, tea.Quit
-	case "enter":
-		if m.logoutConfirmIdx == 0 {
-			m.logoutRequested = true
-			m.confirmingLogout = false
-			return m, tea.Quit
-		}
-		fallthrough
-	case "n", "N", "q", "esc":
-		m.confirmingLogout = false
-		m.phase = m.logoutReturnPhase
-		if m.phase == phaseVirtualKey {
-			m.vkInput.Focus()
-		}
-		return m, nil
-	default:
-		return m, nil
-	}
+	return m.commands.openURL(m.chosen.baseURL, "bifrost dashboard")
 }
 
 // updateSummary handles a key on the Ready screen.
-func (m chooserModel) updateSummary(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	if m.summaryEditing {
+func (m chooserModel) updateSummary(msg tea.KeyMsg) (chooserModel, tea.Cmd) {
+	if m.editing != fieldNone {
 		return m.updateSummaryEdit(msg)
 	}
-	s := msg.String()
-
-	if s == "up" || s == "k" {
-		actions := m.summaryActions()
-		if len(actions) > 0 {
-			if m.summaryIdx > 0 {
-				m.summaryIdx--
-			} else {
-				m.summaryIdx = len(actions) - 1
-			}
-		}
+	rows := len(m.summaryActions())
+	switch s := msg.String(); s {
+	case "up", "k":
+		m.summaryIdx = (m.summaryIdx + rows - 1) % rows
 		return m, nil
-	}
-	if s == "down" || s == "j" {
-		actions := m.summaryActions()
-		if len(actions) > 0 {
-			if m.summaryIdx < len(actions)-1 {
-				m.summaryIdx++
-			} else {
-				m.summaryIdx = 0
-			}
-		}
+	case "down", "j":
+		m.summaryIdx = (m.summaryIdx + 1) % rows
 		return m, nil
+	default:
+		return m.updateSummaryShortcut(s)
 	}
-	return m.updateSummaryShortcut(s)
 }
 
 // updateSummaryEdit handles a key while a row is edited in place.
-func (m chooserModel) updateSummaryEdit(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	s := msg.String()
-	switch s {
+func (m chooserModel) updateSummaryEdit(msg tea.KeyMsg) (chooserModel, tea.Cmd) {
+	switch msg.String() {
 	case "enter":
-		if m.summaryEditAction == summaryActionBaseURL && strings.TrimSpace(m.baseInput.Value()) == "" {
-			m.urlRejected = true
-			return m, nil
+		next, ok := m.keepField(m.editing)
+		if ok {
+			next.editing = fieldNone
 		}
-		m.endSummaryEdit()
-		return m, nil
+		return next, nil
 	case "esc":
-		if m.summaryEditAction == summaryActionVirtualKey {
-			m.vkInput.SetValue(m.summaryEditOriginal)
-		} else {
-			m.baseInput.SetValue(m.summaryEditOriginal)
-		}
-		m.endSummaryEdit()
+		m = m.closeField(m.editing)
+		m.editing = fieldNone
 		return m, nil
 	}
-	var cmd tea.Cmd
-	if m.summaryEditAction == summaryActionVirtualKey {
-		m.vkInput, cmd = m.vkInput.Update(msg)
-	} else {
-		m.baseInput, cmd = m.baseInput.Update(msg)
-	}
-	return m, cmd
+	return m.typeInField(m.editing, msg)
 }
 
 // updateSummaryShortcut runs the Ready screen's single-key actions.
-func (m chooserModel) updateSummaryShortcut(s string) (tea.Model, tea.Cmd) {
+func (m chooserModel) updateSummaryShortcut(s string) (chooserModel, tea.Cmd) {
 	for _, key := range readyKeys() {
 		if key.run != nil && slices.Contains(key.keys, s) {
 			return key.run(m)
@@ -283,8 +201,7 @@ func (m chooserModel) updateSummaryShortcut(s string) (tea.Model, tea.Cmd) {
 // enterpriseSignedIn reports whether the stored SSO session belongs to the
 // unchanged profile URL currently shown in the chooser.
 func (m chooserModel) enterpriseSignedIn() bool {
-	return m.cfg.AgentSignedIn &&
-		strings.TrimSpace(m.baseInput.Value()) == strings.TrimSpace(m.cfg.BaseURL)
+	return m.cfg.AgentSignedIn && m.chosen.baseURL == m.saved.baseURL
 }
 
 // enterpriseSSOVisible keeps browser authentication out of gateways that do
@@ -292,24 +209,17 @@ func (m chooserModel) enterpriseSignedIn() bool {
 // capability discovery later fails so the user can still sign out locally.
 func (m chooserModel) enterpriseSSOVisible() bool {
 	return m.enterpriseSignedIn() ||
-		(m.cfg.EnterpriseSSOAvailable &&
-			strings.TrimSpace(m.baseInput.Value()) == strings.TrimSpace(m.cfg.BaseURL))
+		(m.cfg.EnterpriseSSOAvailable && m.chosen.baseURL == m.saved.baseURL)
 }
 
 // requestEnterpriseAuth starts login outside Bubble Tea or opens the in-place
 // confirmation required before returning a logout request to the application.
-func (m chooserModel) requestEnterpriseAuth() (tea.Model, tea.Cmd) {
+func (m chooserModel) requestEnterpriseAuth() (chooserModel, tea.Cmd) {
 	if !m.enterpriseSSOVisible() {
 		return m, nil
 	}
 	if m.enterpriseSignedIn() {
-		m.logoutReturnPhase = m.phase
-		m.confirmingLogout = true
-		m.logoutConfirmIdx = 1
-		m.phase = phaseSummary
-		m.vkInput.Blur()
-		return m, nil
+		return m.ask(promptSignOut), nil
 	}
-	m.loginRequested = true
-	return m, tea.Quit
+	return m.leave(ExitLogin)
 }

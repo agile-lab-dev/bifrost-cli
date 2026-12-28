@@ -1,3 +1,8 @@
+[feat]: the launcher saves your changes on every way out, and quitting asks to save or discard them; Claude role models are now saved then too, instead of at once
+[fix]: `Esc` in the launcher's agent and worktree popups cancels the change instead of keeping it
+[fix]: starting an agent from the launcher no longer deletes or reverts a virtual key that was changed elsewhere or could not be read
+[fix]: when the launcher cannot save a change, it shows the error and keeps the change instead of starting the agent
+[fix]: the launcher says so when it cannot open the browser
 [feat]: the `--tabs` terminal multiplexer is removed (breaking change): `--tabs` is now an unknown flag, and agents always run with native terminal passthrough
 [fix]: the chooser shows its messages, such as session errors and SSO sign-in and install results, which were silently dropped without `--tabs`
 [fix]: in the chooser, a long message no longer pushes the Ready screen or agent list to the left, editing the URL or virtual key keeps a session error, and "base URL is required" goes away as you type
