@@ -22,7 +22,8 @@ const (
 	summaryActionDocs
 	summaryActionIssues
 	summaryActionRepo
-	summaryActionQuit
+	summaryActionQuitSave
+	summaryActionQuitDiscard
 )
 
 // summaryActions returns the Ready-screen rows in the same order they are
@@ -52,7 +53,8 @@ func (m chooserModel) summaryActions() []summaryAction {
 		summaryActionDocs,
 		summaryActionIssues,
 		summaryActionRepo,
-		summaryActionQuit,
+		summaryActionQuitSave,
+		summaryActionQuitDiscard,
 	)
 	return actions
 }
@@ -130,8 +132,10 @@ func (m chooserModel) performSummaryAction(action summaryAction) (chooserModel, 
 		return m, nil
 	case summaryActionDashboard:
 		return m, m.openDashboard()
-	case summaryActionQuit:
-		return m.quit()
+	case summaryActionQuitSave:
+		return m.leave(ExitSave)
+	case summaryActionQuitDiscard:
+		return m.leave(ExitDiscard)
 	}
 	if link, ok := links()[action]; ok {
 		return m, m.commands.openURL(link.url, link.name)

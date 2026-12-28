@@ -178,13 +178,12 @@ func keys(k ...string) []string               { return k }
 
 func TestChooserUpdateEverywhere(t *testing.T) {
 	warming := func(c *testChooser) { c.warming = true }
-	asksToQuit := func(s *chooserState) { s.prompt = promptQuit }
 	runUpdateCases(t, []updateCase{
 		{"warming ignores keys", setups(warming), keys("ctrl+c", "enter", "esc"), unchanged},
 		{"interrupt", nil, keys("ctrl+c"), leaves(ExitDiscard)},
 		{"interrupt never asks", setups(edited), keys("ctrl+c"), leaves(ExitDiscard)},
 		{"interrupt while typing", setups(inBaseURL), keys("ctrl+c"), leaves(ExitDiscard)},
-		{"interrupt while asked", setups(asking(promptQuit, 0)), keys("ctrl+c"), leaves(ExitDiscard)},
+		{"interrupt while asked", setups(asking(promptSignOut, 0)), keys("ctrl+c"), leaves(ExitDiscard)},
 		{"update", setups(withUpdate), keys("y", "Y"), leaves(ExitUpdate)},
 		{"update from harness list", setups(withUpdate, inHarness), keys("y"), leaves(ExitUpdate)},
 		{"update from role list", setups(withUpdate, inRoles), keys("y"), leaves(ExitUpdate)},
@@ -196,12 +195,12 @@ func TestChooserUpdateEverywhere(t *testing.T) {
 		{"q searches models", setups(inModel), keys("q"), func(s *chooserState) { s.filter, s.filtered, s.cmd = "q", "[]", "other" }},
 		{"y types in the worktree", setups(withUpdate, inWorktree), keys("y"), func(s *chooserState) { s.treeDraft, s.cmd = "wty", "other" }},
 		{"y searches models", setups(withUpdate, inModel), keys("y"), func(s *chooserState) { s.filter, s.filtered, s.cmd = "y", "[]", "other" }},
-		{"quit without edits", nil, keys("q", "esc"), leaves(ExitDiscard)},
-		{"quit with edits", setups(edited), keys("q", "esc"), asksToQuit},
-		{"a worktree is not saved", setups(func(c *testChooser) { c.chosen.worktree = "other" }), keys("q"), leaves(ExitDiscard)},
-		{"q quits the harness list", setups(inHarness), keys("q"), leaves(ExitDiscard)},
-		{"q asks in the harness list", setups(edited, inHarness), keys("q"), asksToQuit},
-		{"q quits the role list", setups(onClaude, inRoles), keys("q"), leaves(ExitDiscard)},
+		{"q and esc only highlight discard", setups(edited), keys("q", "esc"), func(s *chooserState) { s.summary = 10 }},
+		{"x saves and quits", setups(edited), keys("x"), leaves(ExitSave)},
+		{"q goes back from the harness list", setups(edited, inHarness, fromSummary), keys("q"), func(s *chooserState) {
+			s.phase, s.returnToSummary = phaseSummary, false
+		}},
+		{"q goes back from the role list", setups(onClaude, inRoles), keys("q"), func(s *chooserState) { s.phase = phaseSummary }},
 	})
 }
 
@@ -222,14 +221,6 @@ func TestChooserUpdatePrompts(t *testing.T) {
 		{"sign out: cancel", setups(asking(promptSignOut, 0)), keys("n", "N", "q", "esc"), closed},
 		{"sign out: cancel to the key entry", setups(inVirtualKey, asking(promptSignOut, 1)), keys("esc"), closed},
 		{"sign out: other keys wait", setups(asking(promptSignOut, 1)), keys("x", "up", "u"), unchanged},
-		{"quit: right", setups(asking(promptQuit, 0)), keys("right", "l", "tab"), moved(1)},
-		{"quit: left wraps", setups(asking(promptQuit, 0)), keys("left", "h"), moved(2)},
-		{"quit: save", setups(asking(promptQuit, 2)), keys("s", "S"), left(ExitSave)},
-		{"quit: enter on save", setups(asking(promptQuit, 0)), keys("enter"), left(ExitSave)},
-		{"quit: discard", setups(asking(promptQuit, 0)), keys("d", "D"), left(ExitDiscard)},
-		{"quit: enter on discard", setups(asking(promptQuit, 1)), keys("enter"), left(ExitDiscard)},
-		{"quit: cancel", setups(asking(promptQuit, 0)), keys("c", "C", "q", "esc"), closed},
-		{"quit: enter on cancel", setups(asking(promptQuit, 2)), keys("enter"), closed},
 	})
 }
 
@@ -407,12 +398,12 @@ func TestChooserUpdateSummaryEditing(t *testing.T) {
 func TestChooserUpdateSummaryShortcuts(t *testing.T) {
 	at := func(index int) chooserSetup { return func(c *testChooser) { c.summaryIdx = index } }
 	moved := func(index int) func(*chooserState) { return func(s *chooserState) { s.summary = index } }
-	// Rows for codex: URL, harness, model, key, start, dashboard, docs, issues, repo, quit.
+	// Rows for codex: URL, harness, model, key, start, dashboard, docs, issues, repo, save, discard.
 	runUpdateCases(t, []updateCase{
 		{"up", setups(at(3)), keys("up", "k"), moved(2)},
-		{"up wraps", nil, keys("up", "k"), moved(9)},
+		{"up wraps", nil, keys("up", "k"), moved(10)},
 		{"down", nil, keys("down", "j"), moved(1)},
-		{"down wraps", setups(at(9)), keys("down", "j"), moved(0)},
+		{"down wraps", setups(at(10)), keys("down", "j"), moved(0)},
 		{"enter runs the row", setups(at(1)), keys("enter"), func(s *chooserState) {
 			s.phase, s.returnToSummary, s.harness = phaseHarness, true, 1
 		}},
@@ -538,8 +529,8 @@ func TestChooserPerformSummaryAction(t *testing.T) {
 		{"dashboard", nil, summaryActionDashboard, opens},
 		{"no dashboard without URL", setups(noURL), summaryActionDashboard, unchanged},
 		{"docs", nil, summaryActionDocs, opens},
-		{"quit", nil, summaryActionQuit, leaves(ExitDiscard)},
-		{"quit with edits", setups(edited), summaryActionQuit, func(s *chooserState) { s.prompt = promptQuit }},
+		{"quit and save", setups(edited), summaryActionQuitSave, leaves(ExitSave)},
+		{"quit and discard", setups(edited), summaryActionQuitDiscard, leaves(ExitDiscard)},
 		{"unknown", nil, summaryAction(99), unchanged},
 	} {
 		t.Run(test.name, func(t *testing.T) {

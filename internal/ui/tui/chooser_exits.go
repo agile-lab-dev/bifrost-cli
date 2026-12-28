@@ -43,8 +43,8 @@ func exitRules() []exitRule {
 		{ExitLogin, "Sign in with Enterprise SSO", true},
 		{ExitLogout, "Sign out of Enterprise SSO", true},
 		{ExitUpdate, "Install an available update", true},
-		{ExitSave, "Quit, then Save", true},
-		{ExitDiscard, "Quit, then Discard, or `Ctrl+C` at any time", false},
+		{ExitSave, "Quit & Save", true},
+		{ExitDiscard, "Quit & Discard, or `Ctrl+C` at any time", false},
 	}
 }
 
@@ -59,21 +59,12 @@ func (m chooserModel) leave(exit Exit) (chooserModel, tea.Cmd) {
 	return m, tea.Quit
 }
 
-// quit ends the chooser, after asking what to do with unsaved edits.
-func (m chooserModel) quit() (chooserModel, tea.Cmd) {
-	if len(m.edits().Unsaved()) == 0 {
-		return m.leave(ExitDiscard)
-	}
-	return m.ask(promptQuit), nil
-}
-
 // promptKind names a question that covers the screen.
 type promptKind int
 
 const (
 	promptNone promptKind = iota
 	promptSignOut
-	promptQuit
 )
 
 // answer is one button of a prompt.
@@ -102,15 +93,6 @@ func prompts() map[promptKind]prompt {
 			answers: []answer{
 				{label: "Yes", keys: []string{"y", "Y"}, exit: ExitLogout},
 				{label: "No", keys: []string{"n", "N", "q", "esc"}, stay: true},
-			},
-		},
-		promptQuit: {
-			title: "Quit", text: chooserModel.quitText,
-			hint: "left/right: choose  enter: confirm  s: save  d: discard  esc: cancel",
-			answers: []answer{
-				{label: "Save", keys: []string{"s", "S"}, exit: ExitSave},
-				{label: "Discard", keys: []string{"d", "D"}, exit: ExitDiscard},
-				{label: "Cancel", keys: []string{"c", "C", "q", "esc"}, stay: true},
 			},
 		},
 	}
@@ -153,14 +135,4 @@ func (m chooserModel) signOutText() string {
 		identity = "Enterprise SSO"
 	}
 	return "Sign out of " + identity + "?"
-}
-
-// quitText asks what to do with the edits, and names them.
-func (m chooserModel) quitText() string {
-	edits := m.edits()
-	text := "Save changes to " + strings.Join(edits.Unsaved(), ", ") + "?"
-	if m.cfg.AgentSignedIn && edits.BaseURL != nil {
-		text += "\nSaving the new gateway URL signs you out of Enterprise SSO."
-	}
-	return text
 }

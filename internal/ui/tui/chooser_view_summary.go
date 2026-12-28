@@ -77,7 +77,22 @@ func (m chooserModel) writeSummaryRows(body *strings.Builder, st chooserStyles) 
 	renderSummaryLine(summaryActionDocs, "Docs", docsURL)
 	renderSummaryLine(summaryActionIssues, "Report issue", issuesURL)
 	renderSummaryLine(summaryActionRepo, "Star", repoURL)
-	renderSummaryLine(summaryActionQuit, "Exit", "Bifrost CLI")
+	renderSummaryLine(summaryActionQuitSave, "Quit & Save", "")
+	renderSummaryLine(summaryActionQuitDiscard, "Quit & Discard", "")
+	m.writeUnsaved(body, st)
+}
+
+// writeUnsaved names the edits that Quit & Discard would drop.
+func (m chooserModel) writeUnsaved(body *strings.Builder, st chooserStyles) {
+	edits := m.edits()
+	names := edits.Unsaved()
+	if len(names) == 0 {
+		return
+	}
+	body.WriteString("\n" + st.hint.Render("Unsaved: "+strings.Join(names, ", ")) + "\n")
+	if m.cfg.AgentSignedIn && edits.BaseURL != nil {
+		body.WriteString(st.hint.Render("Saving the new gateway URL signs you out of Enterprise SSO.") + "\n")
+	}
 }
 
 // claudeRolesSummary counts the Claude role models that are set.
@@ -124,9 +139,9 @@ func (m chooserModel) summaryFooter(st chooserStyles) string {
 	if m.currentSummaryAction() == summaryActionEnterpriseSSO && m.enterpriseSignedIn() {
 		return st.hint.Render("Press Enter to sign out")
 	}
-	shortcuts := "u/v/h/m/d/r/i/s/q"
+	shortcuts := "u/v/h/m/d/r/i/s/x/q"
 	if m.enterpriseSSOVisible() {
-		shortcuts = "u/a/v/h/m/d/r/i/s/q"
+		shortcuts = "u/a/v/h/m/d/r/i/s/x/q"
 	}
 	if m.currentHarness().ID == "claude" {
 		shortcuts = strings.Replace(shortcuts, "/m/", "/m/c/", 1)

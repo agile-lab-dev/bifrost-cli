@@ -1,4 +1,4 @@
-[feat]: the launcher saves your changes on every way out, and quitting asks to save or discard them; Claude role models are now saved then too, instead of at once
+[feat]: the launcher saves your changes on every way out, and you quit with Quit & Save (`x`) or Quit & Discard; Claude role models are now saved then too, instead of at once
 [fix]: `Esc` in the launcher's agent and worktree popups cancels the change instead of keeping it
 [fix]: starting an agent from the launcher no longer deletes or reverts a virtual key that was changed elsewhere or could not be read
 [fix]: when the launcher cannot save a change, it shows the error and keeps the change instead of starting the agent

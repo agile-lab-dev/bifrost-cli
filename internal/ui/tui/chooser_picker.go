@@ -164,7 +164,7 @@ func (m chooserModel) updateClaudeModels(s string) (chooserModel, tea.Cmd) {
 		return m.openPicker(roles[m.roleIdx])
 	case "x", "backspace", "delete":
 		m.chosen = m.chosen.withClaudeModel(roles[m.roleIdx], "")
-	case "esc":
+	case "esc", "q":
 		m.roleErr = ""
 		m.phase = phaseSummary
 	}

@@ -96,10 +96,6 @@ func (m chooserModel) dispatchKey(msg tea.KeyMsg) (chooserModel, tea.Cmd) {
 	if canTriggerUpdate && (s == "y" || s == "Y") {
 		return m.leave(ExitUpdate)
 	}
-	// Only handle 'q' as quit when not in a text input phase
-	if s == "q" && !textPhase {
-		return m.quit()
-	}
 
 	switch m.phase {
 	case phaseBaseURL:
@@ -167,7 +163,7 @@ func (m chooserModel) updateHarness(s string) (chooserModel, tea.Cmd) {
 			return m.step(phaseSummary), nil
 		}
 		return m.openPicker("")
-	case "esc":
+	case "esc", "q":
 		return m.step(phaseVirtualKey), nil
 	}
 	return m, nil

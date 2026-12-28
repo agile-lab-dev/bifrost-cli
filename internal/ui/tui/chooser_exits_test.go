@@ -21,7 +21,7 @@ func TestChooserCancelKeepsEveryChoice(t *testing.T) {
 		"model":        {"m", "down", "esc"},
 		"worktree":     {"w", "x", "esc"},
 		"role model":   {"c", "enter", "down", "esc", "esc"},
-		"quit":         {"m", "enter", "q", "esc", "m", "down", "esc"},
+		"quit":         {"q", "m", "down", "esc", "esc"},
 		"other drafts": {"u", "x", "esc", "w", "x", "esc", "h", "up", "esc"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -90,16 +90,16 @@ func TestChooserReopensWithUnsavedEdits(t *testing.T) {
 	if got := c.edits(); !reflect.DeepEqual(got, edits) || c.phase != phaseSummary {
 		t.Errorf("phase = %v, edits = %+v, want %+v", c.phase, got, edits)
 	}
-	if got := press(c.chooserModel, "q"); got.prompt != promptQuit {
-		t.Error("quit did not ask about the edits")
-	}
 }
 
-func TestChooserQuitPromptNamesChanges(t *testing.T) {
+func TestChooserReadyScreenNamesChanges(t *testing.T) {
 	const signsOut = "signs you out"
 	c := newTestChooserWith(func(cfg *ChooserConfig) { cfg.AgentSignedIn = true })
-	view := press(c.chooserModel, "m", "enter", "q").View()
-	for _, want := range []string{"Save changes to model?", "[ Save ]", "[ Discard ]", "[ Cancel ]"} {
+	if view := c.View(); strings.Contains(view, "Unsaved:") {
+		t.Errorf("nothing changed:\n%s", view)
+	}
+	view := press(c.chooserModel, "m", "enter").View()
+	for _, want := range []string{"Unsaved: model", "Quit & Save", "Quit & Discard"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("view misses %q:\n%s", want, view)
 		}
@@ -107,8 +107,8 @@ func TestChooserQuitPromptNamesChanges(t *testing.T) {
 	if strings.Contains(view, signsOut) {
 		t.Errorf("sign-out warning without a new URL:\n%s", view)
 	}
-	view = press(c.chooserModel, "u", "x", "enter", "q").View()
-	if !strings.Contains(view, "gateway URL") || !strings.Contains(view, signsOut) {
+	view = press(c.chooserModel, "u", "x", "enter").View()
+	if !strings.Contains(view, "Unsaved: gateway URL") || !strings.Contains(view, signsOut) {
 		t.Errorf("view = %s", view)
 	}
 }

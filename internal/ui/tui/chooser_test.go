@@ -234,10 +234,10 @@ func TestChooserSummaryUsesActionLabels(t *testing.T) {
 	if !strings.Contains(view, "Start") || !strings.Contains(view, "Codex CLI") {
 		t.Fatalf("expected summary to show Start <harness>, got %q", view)
 	}
-	if !strings.Contains(view, "Exit") || !strings.Contains(view, "Bifrost CLI") {
-		t.Fatalf("expected summary to show Exit Bifrost CLI, got %q", view)
+	if !strings.Contains(view, "Quit & Save") || !strings.Contains(view, "Quit & Discard") {
+		t.Fatalf("expected summary to show both quit rows, got %q", view)
 	}
-	if strings.Contains(view, "start Codex CLI") || strings.Contains(view, "Quit") {
+	if strings.Contains(view, "start Codex CLI") || strings.Contains(view, "Exit") {
 		t.Fatalf("did not expect old launch/quit labels, got %q", view)
 	}
 }
@@ -511,7 +511,7 @@ func TestChooserAuthSummaryReflectsEditedBaseURL(t *testing.T) {
 	got = next.(chooserModel)
 
 	view = got.View()
-	if strings.Contains(view, "Enterprise SSO") || strings.Contains(view, "signed in") {
+	if got.enterpriseSSOVisible() || strings.Contains(view, "signed in") {
 		t.Fatalf("expected summary to hide Enterprise SSO after editing away from the capability-checked gateway, got %q", view)
 	}
 }
