@@ -267,7 +267,7 @@ func (a *App) installHarness(ctx context.Context, h harness.Harness) (string, er
 		return msg, nil
 	}
 	cmd, args := installer.InstallCommand(h)
-	shouldInstall, err := a.confirmInstall(a.bootHeader, h.Label, cmd+" "+strings.Join(args, " "))
+	shouldInstall, err := a.confirmInstall(h.Label, cmd+" "+strings.Join(args, " "))
 	if err != nil {
 		return "", err
 	}

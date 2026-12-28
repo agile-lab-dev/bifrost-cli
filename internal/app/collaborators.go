@@ -16,8 +16,8 @@ import (
 // updater. New wires the real ones; tests replace them.
 type collaborators struct {
 	runChooser     func(tui.ChooserConfig) (tui.ChooserResult, error)
-	confirmInstall func(header, harnessLabel, command string) (bool, error)
-	confirmUpdate  func(header, version string, in io.Reader, out io.Writer) (bool, error)
+	confirmInstall func(harnessLabel, command string) (bool, error)
+	confirmUpdate  func(version string, in io.Reader, out io.Writer) (bool, error)
 	runInteractive interactiveSessionRunner
 	attachMCP      func(ctx context.Context, stdout, stderr io.Writer, h harness.Harness, baseURL, vk string)
 	ensureNPM      func() error

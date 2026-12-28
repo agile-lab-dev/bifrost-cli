@@ -33,10 +33,10 @@ func available() *update.CheckResult {
 
 // answerUpdate answers the startup update prompt.
 func (f *runFixture) answerUpdate(yes bool, err error) {
-	f.app.confirmUpdate = func(header, version string, in io.Reader, out io.Writer) (bool, error) {
+	f.app.confirmUpdate = func(version string, in io.Reader, out io.Writer) (bool, error) {
 		f.call("confirmUpdate %s", version)
-		if header == "" || header != f.app.bootHeader || in != f.app.in {
-			f.t.Errorf("confirmUpdate(header %q, in %v)", header, in)
+		if in != f.app.in {
+			f.t.Errorf("confirmUpdate(in %v)", in)
 		}
 		f.writers(out, &f.errOut)
 		return yes, err

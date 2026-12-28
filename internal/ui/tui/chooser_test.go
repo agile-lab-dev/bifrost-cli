@@ -535,17 +535,37 @@ func TestChooserSummaryVirtualKeyVisibleWhileEditing(t *testing.T) {
 	}
 }
 
-func TestUpdateConfirmUsesHomeStylePopup(t *testing.T) {
-	m := newConfirm(promptUpdate, "", "Bifrost v1.2.3 is available. Update now?")
+func TestUpdateConfirmUsesPopup(t *testing.T) {
+	m := newConfirm(promptUpdate, "Bifrost v1.2.3 is available. Update now?")
 	m.width, m.height = 100, 30
 
 	view := m.View()
-	for _, want := range []string{"Bifrost CLI", "Home", "Update available", "Bifrost v1.2.3 is available"} {
+	for _, want := range []string{"Bifrost CLI", "Update available", "Bifrost v1.2.3 is available"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("expected update confirm view to contain %q, got %q", want, view)
 		}
 	}
 	if !strings.Contains(view, "╭") {
 		t.Fatalf("expected update confirm to render a popup border, got %q", view)
+	}
+}
+
+func TestInstallConfirmIsACenteredPopupWithItsCommand(t *testing.T) {
+	m := newConfirm(promptInstall, "Gemini CLI is not installed. Install now?")
+	m.command = "npm install -g @google/gemini-cli"
+	m.width, m.height = 100, 30
+
+	view := m.View()
+	for _, want := range []string{"Install coding agent", m.question, "command: " + m.command, "[ Yes ]"} {
+		if !strings.Contains(view, want) {
+			t.Fatalf("expected install confirm view to contain %q, got %q", want, view)
+		}
+	}
+	top, _, found := strings.Cut(view, "╭")
+	if !found || !strings.HasPrefix(view, "\n") || !strings.HasSuffix(top, "  ") {
+		t.Fatalf("expected a centered popup, got %q", view)
+	}
+	if m.Init() == nil {
+		t.Fatal("expected the chooser's last screen to be cleared")
 	}
 }

@@ -4,14 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/maximhq/bifrost/cli/internal/config"
 	"github.com/maximhq/bifrost/cli/internal/harness"
 	"github.com/maximhq/bifrost/cli/internal/sessionauth"
-	"github.com/maximhq/bifrost/cli/internal/ui/logo"
-	"golang.org/x/term"
 )
 
 // updateProfileBaseURL invalidates the session at its issuing gateway before
@@ -118,13 +115,6 @@ func (a *App) loadStateAndConfig() error {
 	if a.configSource == "" {
 		a.configSource = "none"
 	}
-
-	width := 120
-	if w, _, err := term.GetSize(int(os.Stdout.Fd())); err == nil {
-		width = w
-	}
-	noColor := strings.TrimSpace(os.Getenv("NO_COLOR")) != ""
-	a.bootHeader = logo.BootHeader(width, a.opts.Version, a.opts.Commit, a.configSource, noColor)
 	return nil
 }
 

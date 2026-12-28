@@ -68,11 +68,11 @@ func newRunFixture(t *testing.T, opts Options) *runFixture {
 	f.app.openBrowser = f.browse
 	f.app.collaborators = collaborators{
 		runChooser: f.choose,
-		confirmInstall: func(string, string, string) (bool, error) {
+		confirmInstall: func(string, string) (bool, error) {
 			t.Error("unexpected install prompt")
 			return false, nil
 		},
-		confirmUpdate: func(string, string, io.Reader, io.Writer) (bool, error) {
+		confirmUpdate: func(string, io.Reader, io.Writer) (bool, error) {
 			t.Error("unexpected update prompt")
 			return false, nil
 		},

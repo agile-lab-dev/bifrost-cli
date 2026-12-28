@@ -100,7 +100,7 @@ func (m chooserModel) layoutView(st chooserStyles, title, notices, bodyStr, foot
 
 	logoBlock := ""
 	if !m.popupOverSummary() {
-		logoBlock = logo.Render(w, true)
+		logoBlock = logo.Render(w)
 	}
 
 	// Meta line
@@ -211,10 +211,9 @@ func renderPlainChooserView(title, body, footer string) string {
 func renderChooserPopup(title, content string, width int) string {
 	boxWidth := 84
 	if width > 0 && width < boxWidth+8 {
-		boxWidth = width - 8
-	}
-	if boxWidth < 36 {
-		boxWidth = 36
+		// At least 36 columns where the box and its border fit; narrower panes
+		// clamp instead of overflowing.
+		boxWidth = max(width-8, min(36, width-2), 1)
 	}
 	box := lipgloss.NewStyle().
 		Width(boxWidth).

@@ -49,7 +49,6 @@ type App struct {
 	statePath    string
 	configPath   string
 	configSource string
-	bootHeader   string
 }
 
 // New creates a new App instance with the given I/O streams and options.
@@ -83,7 +82,7 @@ func (a *App) Run(ctx context.Context) error {
 
 	updateVersion := a.awaitUpdate(updateCh)
 	if updateVersion != "" {
-		shouldUpdate, err := a.confirmUpdate(a.bootHeader, updateVersion, a.in, a.out)
+		shouldUpdate, err := a.confirmUpdate(updateVersion, a.in, a.out)
 		if err != nil {
 			return err
 		}

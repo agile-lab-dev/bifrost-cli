@@ -10,7 +10,7 @@ import (
 )
 
 func TestRenderShowsAgileLab(t *testing.T) {
-	got := Render(61, false)
+	got := Render(61)
 	for _, want := range []string{
 		"▛▀▖▜▘▛▀▘▛▀▖▞▀▖▞▀▖▀▛▘", // BIFROST, first line
 		"▀▀ ▀▘▘  ▘ ▘▝▀ ▝▀  ▘",  // BIFROST, last line
@@ -27,7 +27,7 @@ func TestRenderShowsAgileLab(t *testing.T) {
 }
 
 func TestRenderLinesHaveOneWidth(t *testing.T) {
-	for number, line := range strings.Split(Render(61, false), "\n") {
+	for number, line := range strings.Split(Render(61), "\n") {
 		if width := lipgloss.Width(line); width != 61 {
 			t.Errorf("line %d is %d columns wide, want 61: %q", number+1, width, line)
 		}
@@ -43,6 +43,8 @@ func TestRenderColoursFollowTheTerminalBackground(t *testing.T) {
 		renderer.SetColorProfile(profile)
 		renderer.SetHasDarkBackground(dark)
 	})
+	renderer.SetColorProfile(termenv.Ascii)
+	want := Render(61)
 	renderer.SetColorProfile(termenv.TrueColor)
 
 	// termenv rounds some channels down by one, so match its own output.
@@ -55,7 +57,7 @@ func TestRenderColoursFollowTheTerminalBackground(t *testing.T) {
 		{dark: false, letters: "#0e1f53", none: "#ffffff"},
 	} {
 		renderer.SetHasDarkBackground(background.dark)
-		got := Render(61, true)
+		got := Render(61)
 		for _, hex := range []string{"#02a4bd", "#3f7f90", background.letters} {
 			if !strings.Contains(got, sequence(hex)) {
 				t.Errorf("dark=%t: colour %s is missing", background.dark, hex)
@@ -65,7 +67,7 @@ func TestRenderColoursFollowTheTerminalBackground(t *testing.T) {
 			t.Errorf("dark=%t: colour %s must not be used", background.dark, background.none)
 		}
 		plain := regexp.MustCompile("\x1b\\[[0-9;]*m").ReplaceAllString(got, "")
-		if want := Render(61, false); plain != want {
+		if plain != want {
 			t.Errorf("colour changes the text:\n%s\nwant:\n%s", plain, want)
 		}
 	}
