@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("38:;5;38;2;")

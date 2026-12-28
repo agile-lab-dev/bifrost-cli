@@ -18,11 +18,15 @@ func extractCursorShape(data []byte) int32 {
 		}
 		j := i + 2
 		// Collect parameter + intermediate bytes (< 0x40)
-		for j < len(data) && data[j] < 0x40 {
+		for j < len(data) && data[j] < 0x40 && data[j] != 0x1b {
 			j++
 		}
 		if j >= len(data) {
 			break
+		}
+		if data[j] == 0x1b { // interrupted: another sequence starts here
+			i = j - 1
+			continue
 		}
 		params := data[i+2 : j]
 		final := data[j]

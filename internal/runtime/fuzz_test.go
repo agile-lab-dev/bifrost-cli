@@ -21,6 +21,9 @@ var streamSeeds = []string{
 	"ab\x1b[2D\x1b[1@",
 	"ab\x1b[2X\x1b[L\x1b[M\x1b[2S\x1b[2T\x1b[3I\x1b[Z\x1b[1K\x1b[10d",
 	"cut \x1b[38;2;1",
+	"ab\x1b[2D\x1b[-1P\x1b[-1@\x1b[9223372036854775807P\x1b[9223372036854775807@",
+	"\x1b[999999999999I\x1b[999999999999Z",
+	"é│界🙂",
 }
 
 // cut splits data into reads of the sizes in sizes, then the rest, and hands

@@ -109,6 +109,66 @@ func TestVTStreamNormalizerRewritesSGR(t *testing.T) {
 			input: "\x1b[4:3;48;5;58m",
 			want:  "\x1b[4;48;5;58m",
 		},
+		{
+			name:  "negative parameter dropped",
+			input: "a\x1b[-1Pb",
+			want:  "ab",
+		},
+		{
+			name:  "huge parameter clamped",
+			input: "\x1b[9223372036854775807P\x1b[1;0999999999999I",
+			want:  "\x1b[99999P\x1b[1;99999I",
+		},
+		{
+			name:  "leading zeros are not huge",
+			input: "\x1b[0000001P",
+			want:  "\x1b[0000001P",
+		},
+		{
+			name:  "SGR with an intermediate byte dropped",
+			input: "a\x1b[: mb",
+			want:  "ab",
+		},
+		{
+			name:  "private byte after the first dropped",
+			input: "\x1b[58;5;?;0m",
+			want:  "",
+		},
+		{
+			name:  "incomplete colors dropped",
+			input: "\x1b[1;38:;48:5;48:2:1m",
+			want:  "\x1b[1m",
+		},
+		{
+			name:  "interrupted CSI dropped",
+			input: "\x1b[1\x1b[-1P\x1b[4:3m",
+			want:  "\x1b[4m",
+		},
+		{
+			name:  "dropped CSI does not join the ESC before it",
+			input: "\x1b\x1b[>m[0m",
+			want:  "[0m",
+		},
+		{
+			name:  "ESC before a control character dropped",
+			input: "\x1b\n[-1P",
+			want:  "\n[-1P",
+		},
+		{
+			name:  "control character inside a CSI kept",
+			input: "\x1b[3\n1m",
+			want:  "\n\x1b[31m",
+		},
+		{
+			name:  "non-ASCII ends a CSI",
+			input: "\x1b[1ĭ1P",
+			want:  "ĭ1P",
+		},
+		{
+			name:  "invalid UTF-8 dropped",
+			input: "a\xff\x1b[\xff-1P",
+			want:  "a-1P",
+		},
 	}
 
 	for _, tc := range tests {
@@ -145,5 +205,21 @@ func TestUnderlineColorKeepsCellStyle(t *testing.T) {
 		if got := term.Cell(2, 0).FG; got != vt10x.Color(58) {
 			t.Errorf("38;5;58 foreground = %d, want 58", got)
 		}
+	}
+}
+
+// TestVTStreamNormalizerJoinsSplitRunes verifies a character cut by a read is
+// neither lost nor changed.
+func TestVTStreamNormalizerJoinsSplitRunes(t *testing.T) {
+	t.Parallel()
+
+	const text = "aé│界🙂b"
+	var normalizer vtStreamNormalizer
+	var got []byte
+	for i := range len(text) {
+		got = append(got, normalizer.Normalize([]byte{text[i]})...)
+	}
+	if string(got) != text {
+		t.Fatalf("Normalize(%q) one byte at a time = %q", text, got)
 	}
 }
