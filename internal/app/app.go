@@ -95,6 +95,7 @@ func (a *App) Run(ctx context.Context) error {
 
 	l := &launcher{
 		app: a, profile: activeProfile, selection: selection,
+		updateVersion: updateVersion,
 	}
 	return l.loop(ctx)
 }
