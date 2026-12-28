@@ -139,10 +139,10 @@ The helper is `bifrost auth print-token`; with GitHub Copilot CLI it is not
 verified on Windows. Claude Code's temporary settings hold no SSO token and are
 removed when it exits.
 
-Gemini API-key mode sends credentials as `x-goog-api-key`, while Enterprise
-agent sessions authenticate through `Authorization: Bearer`. Do not place an
-agent token in `GEMINI_API_KEY`; without a virtual key, the launch fails with a
-clear instruction to set one.
+Antigravity CLI's Gemini API-key mode sends credentials as `x-goog-api-key`,
+while Enterprise agent sessions authenticate through `Authorization: Bearer`. Do
+not place an agent token in `GEMINI_API_KEY`; without a virtual key, the launch
+fails with a clear instruction to set one.
 
 `bifrost auth print-token` intentionally writes a credential to stdout for
 agent helpers and scripts. Do not paste its output into logs or configuration

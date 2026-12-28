@@ -129,7 +129,7 @@ var helpCommands = []helpEntry{
 	{"launch", "Open the coding-agent launcher"},
 	{"run", "Run a coding agent directly"},
 	{"claude, codex", "Direct coding-agent aliases"},
-	{"gemini, opencode", "Direct coding-agent aliases"},
+	{"opencode", "Direct coding-agent alias"},
 	{"pi, antigravity", "Direct coding-agent aliases (also anti-gravity, agy, AGUI)"},
 	{"copilot", "Direct coding-agent alias"},
 	{"configure", "Persist reversible coding-agent or VS Code configuration"},

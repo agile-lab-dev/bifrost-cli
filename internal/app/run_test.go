@@ -154,7 +154,7 @@ func TestRunWarnsWhenKeyringFails(t *testing.T) {
 func TestRunResumesSavedSelectionUnlessDisabled(t *testing.T) {
 	for _, noResume := range []bool{false, true} {
 		f := newRunFixture(t, Options{NoResume: noResume})
-		f.writeConfig(`{"base_url":"https://config.example","default_harness":"gemini","default_model":"p/default"}`)
+		f.writeConfig(`{"base_url":"https://config.example","default_harness":"opencode","default_model":"p/default"}`)
 		f.saveState(&config.State{
 			Profiles: []config.Profile{
 				{ID: "default", BaseURL: "https://default.example"},
@@ -171,7 +171,7 @@ func TestRunResumesSavedSelectionUnlessDisabled(t *testing.T) {
 		got := f.configs[0]
 		want := []string{"https://work.example", "codex", "p/work", "p/o"}
 		if noResume {
-			want = []string{"https://default.example", "gemini", "p/default", ""}
+			want = []string{"https://default.example", "opencode", "p/default", ""}
 		}
 		if have := []string{got.Saved.BaseURL, got.Saved.Harness, got.Saved.Model, got.Saved.ClaudeModels["opus"]}; !slices.Equal(have, want) {
 			t.Errorf("noResume=%t: chooser = %v, want %v", noResume, have, want)
@@ -689,7 +689,7 @@ func TestRunSignsOutOfEnterpriseSSO(t *testing.T) {
 func TestRunLaunchesWithEnterpriseSession(t *testing.T) {
 	f := newRunFixture(t, Options{})
 	signedIn(t, f)
-	f.choosers = []chooserStep{pick(choice{harness: "claude"}), pick(choice{harness: "gemini"})}
+	f.choosers = []chooserStep{pick(choice{harness: "claude"}), pick(choice{harness: "antigravity"})}
 	executable, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -704,14 +704,14 @@ func TestRunLaunchesWithEnterpriseSession(t *testing.T) {
 	if spec.AgentToken != "ck-bf-agent-old" || spec.TokenHelperCommand != cliruntime.BuildCommandString(executable, "auth", "print-token") {
 		t.Errorf("launch spec = %+v", spec)
 	}
-	// Gemini cannot use the session without a virtual key, so it is not launched.
+	// Antigravity cannot use the session without a virtual key, so it is not launched.
 	f.wantCalls(checked,
 		"chooser", `attachMCP claude https://gw.example ""`, "run claude",
-		"chooser", `attachMCP gemini https://gw.example ""`,
+		"chooser", `attachMCP antigravity https://gw.example ""`,
 		"chooser")
 	got := f.configs[2]
-	want := "Gemini CLI cannot use an Enterprise SSO agent token directly; configure a virtual key with 'bifrost auth set-virtual-key'"
-	if got.Message != want || got.AfterSession || got.Saved.Harness != "gemini" {
+	want := "Antigravity CLI cannot use an Enterprise SSO agent token directly; configure a virtual key with 'bifrost auth set-virtual-key'"
+	if got.Message != want || got.AfterSession || got.Saved.Harness != "antigravity" {
 		t.Errorf("chooser = %+v", got)
 	}
 }

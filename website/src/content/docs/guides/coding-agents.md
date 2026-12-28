@@ -12,7 +12,6 @@ description: Launch and configure coding agents through your Bifrost gateway.
 | Claude Code | `claude` |
 | Codex CLI | `codex` |
 | GitHub Copilot CLI | `copilot` |
-| Gemini CLI | `gemini` |
 | Opencode | `opencode` |
 | Pi | `pi` |
 <!-- /generated -->
@@ -29,7 +28,6 @@ SSO is a signed-in [Enterprise session](/bifrost-cli/guides/enterprise-sso/).
 | Claude Code | Yes | Yes | Yes | Yes |
 | Codex CLI | Yes | Yes | No | Yes |
 | GitHub Copilot CLI | Yes | Yes | No | Yes |
-| Gemini CLI | No | Yes | No | Yes |
 | Opencode | Yes | Yes | No | Yes |
 | Pi | Yes | Yes | No | Yes |
 | VS Code (Copilot Chat) | — | — | Yes, then paste a virtual key in VS Code | Yes |
@@ -70,7 +68,6 @@ or a default.
 | Claude Code | `~/.claude/settings.json` | — |
 | Codex CLI | `~/.codex/config.toml` | `CODEX_HOME` |
 | GitHub Copilot CLI | `~/.copilot/providers.json`, `~/.copilot/settings.json` | `COPILOT_HOME`, `COPILOT_PROVIDERS_CONFIG` |
-| Gemini CLI | `~/.gemini/settings.json`, `~/.gemini/.env` | — |
 | Opencode | `~/.config/opencode/opencode.json` | `OPENCODE_CONFIG`, `XDG_CONFIG_HOME` |
 | Pi | `~/.pi/agent/models.json`, `~/.pi/agent/settings.json`, `~/.pi/agent/auth.json` | `PI_CODING_AGENT_DIR` |
 | VS Code (Copilot Chat) | `Code/User/chatLanguageModels.json` in the user configuration directory | `XDG_CONFIG_HOME` (Linux) |
@@ -89,9 +86,8 @@ rest of your `settings.json` and of your own `--settings`. Keys that the project
 `.claude/settings.json` or `settings.local.json` set are left out of the copy of
 your `settings.json`, so the project's value applies.
 
-Codex embeds the key in its custom provider and preserves `auth.json`. For Gemini, a project
-`.env` can override the user configuration. Short-lived Enterprise SSO tokens are
-never persisted by `configure`.
+Codex embeds the key in its custom provider and preserves `auth.json`. Short-lived
+Enterprise SSO tokens are never persisted by `configure`.
 
 A Codex launch uses a temporary `CODEX_HOME` started from your `config.toml`, so
 MCP servers, project trust entries and preferences remain available, while

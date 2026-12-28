@@ -124,7 +124,7 @@ type PreparedCmd struct {
 // PrepareCommand builds the exec.Cmd for a harness launch, including
 // environment variables, pre-launch hooks, and CLI arguments.
 func PrepareCommand(ctx context.Context, spec LaunchSpec) (*PreparedCmd, error) {
-	if err := harness.ValidateProject(spec.Harness.ID, spec.Project, false); err != nil {
+	if err := harness.ValidateProject(spec.Harness.ID, spec.Project); err != nil {
 		return nil, err
 	}
 	if err := checkProjectLaunch(spec); err != nil {

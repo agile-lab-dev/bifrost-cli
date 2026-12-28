@@ -131,26 +131,6 @@ var all = map[string]Harness{
 		},
 		PreLaunch: copilotPreLaunch, PerEntryConfigure: true, TokenHelper: true,
 	},
-	"gemini": {
-		ID:         "gemini",
-		Label:      "Gemini CLI",
-		Binary:     "gemini",
-		InstallPkg: "@google/gemini-cli",
-		VersionArgs: []string{
-			"--version",
-		},
-		WriteNativeConfig: geminiWriteNativeConfig,
-		BasePath:          "/genai",
-		BaseURLEnv:        "GOOGLE_GEMINI_BASE_URL",
-		APIKeyEnv:         geminiKeyEnv,
-		ModelEnv:          "GEMINI_MODEL",
-		RunArgsForMod: func(model string) []string {
-			if strings.TrimSpace(model) == "" {
-				return nil
-			}
-			return []string{"--model", model}
-		},
-	},
 	"opencode": {
 		ID:         "opencode",
 		Label:      "Opencode",

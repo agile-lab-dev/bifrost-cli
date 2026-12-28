@@ -10,7 +10,7 @@ Done when 1M input plus 1M output tokens show `prompt × 1M + completion × 1M`.
 - OpenCode 1.18 and Pi 1.11 accept per-model prices. Bifrost writes none, so they show $0.
 - Claude Code 2.1 accepts prices only from managed settings. Unknown models get a fallback price:
   $24 for 1M plus 1M tokens of GLM in a test, against $0.70 at gateway prices.
-- No price setting was found in Codex, Gemini CLI, Antigravity or VS Code (packages and binaries checked).
+- No price setting was found in Codex, Antigravity or VS Code (packages and binaries checked).
 - `apis.ModelEntry` does not parse `pricing`.
 
 ## Approach
@@ -90,7 +90,7 @@ Tests first in each task.
 
 ## Out of scope
 
-- Prices for Codex, Gemini CLI, Antigravity and VS Code.
+- Prices for Codex, Antigravity and VS Code.
 - Prices for models other than the selected one in OpenCode and Pi.
 - Writing Claude Code's managed settings file.
 - Repricing past sessions.

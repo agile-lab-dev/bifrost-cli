@@ -551,8 +551,8 @@ func TestUpdateConfirmUsesPopup(t *testing.T) {
 }
 
 func TestInstallConfirmIsACenteredPopupWithItsCommand(t *testing.T) {
-	m := newConfirm(promptInstall, "Gemini CLI is not installed. Install now?")
-	m.command = "npm install -g @google/gemini-cli"
+	m := newConfirm(promptInstall, "Opencode is not installed. Install now?")
+	m.command = "npm install -g opencode-ai"
 	m.width, m.height = 100, 30
 
 	view := m.View()
