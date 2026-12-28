@@ -37,24 +37,19 @@ type ChooserConfig struct {
 	ConfigSrc     string
 	Message       string
 	UpdateVersion string
-	BaseURL       string
-	VirtualKey    string
+	// Saved holds the stored choices.
+	Saved Selection
 	// EnterpriseSSOAvailable is true only when the selected gateway confirms
 	// that its browser-based agent authentication flow is enabled.
 	EnterpriseSSOAvailable bool
 	AgentSignedIn          bool
 	AgentIdentity          string
-	Harness                string
-	Model                  string
-	Worktree               string
 	Harnesses              []HarnessOption
 	AfterSession           bool // true when returning from a harness session; blocks input until ready
 	FetchModels            func(ctx context.Context, baseURL, virtualKey string) ([]string, error)
-	// ClaudeModels holds the per-role Claude Code models.
-	ClaudeModels map[string]string
-	OpenBrowser  func(url string) error
-	// Edits were made in an earlier chooser and could not be saved. The other
-	// fields hold the saved values.
+	OpenBrowser            func(url string) error
+	// Edits were made in an earlier chooser and could not be saved. Saved does
+	// not hold them.
 	Edits Edits
 }
 
@@ -67,7 +62,8 @@ type ChooserResult struct {
 type chooserPhase int
 
 const (
-	phaseBaseURL chooserPhase = iota
+	phaseNone chooserPhase = iota
+	phaseBaseURL
 	phaseVirtualKey
 	phaseHarness
 	phaseModel
@@ -80,14 +76,14 @@ type chooserModel struct {
 	cfg      ChooserConfig
 	commands commands
 
-	saved  selection // what is stored; the edits are the difference to chosen
-	chosen selection // what the user confirmed; inputs and cursors are drafts
+	saved  Selection // what is stored; the edits are the difference to chosen
+	chosen Selection // what the user confirmed; inputs and cursors are drafts
 
-	phase           chooserPhase
-	exit            Exit
-	prompt          promptKind
-	promptIdx       int
-	returnToSummary bool
+	phase     chooserPhase
+	exit      Exit
+	prompt    promptKind
+	promptIdx int
+	returnTo  chooserPhase // where a popup goes back to; phaseNone in the first run
 
 	width  int
 	height int
@@ -177,10 +173,10 @@ func newChooserModel(cfg ChooserConfig) chooserModel {
 	filter.Prompt = "> "
 	filter.CharLimit = 128
 
-	saved := selection{
-		baseURL: strings.TrimSpace(cfg.BaseURL), virtualKey: strings.TrimSpace(cfg.VirtualKey),
-		harness: strings.TrimSpace(cfg.Harness), model: strings.TrimSpace(cfg.Model),
-		worktree: strings.TrimSpace(cfg.Worktree), claudeModels: cfg.ClaudeModels,
+	saved := cfg.Saved
+	for _, c := range choices() {
+		value := c.value(&saved)
+		*value = strings.TrimSpace(*value)
 	}
 	m := chooserModel{
 		cfg:           cfg,
@@ -195,14 +191,14 @@ func newChooserModel(cfg ChooserConfig) chooserModel {
 		plainLayout:   prefersPlainChooserLayout(),
 	}
 	m.cfg.FetchModels, m.cfg.OpenBrowser = nil, nil // reached through commands only
-	if m.chosen.harness != "" {
-		m.chosen.harness = m.currentHarness().ID // a saved agent may no longer exist
+	if m.chosen.Harness != "" {
+		m.chosen.Harness = m.currentHarness().ID // a saved agent may no longer exist
 	}
 
 	switch {
-	case m.chosen.baseURL == "":
+	case m.chosen.BaseURL == "":
 		m = m.open(phaseBaseURL)
-	case m.chosen.harness == "" || m.chosen.model == "":
+	case m.chosen.Harness == "" || m.chosen.Model == "":
 		m = m.open(phaseHarness)
 	default:
 		m.phase = phaseSummary
@@ -232,7 +228,7 @@ func (m chooserModel) currentHarness() HarnessOption {
 
 // chosenHarnessIdx is the row of the chosen harness, or the first row.
 func (m chooserModel) chosenHarnessIdx() int {
-	return max(0, slices.IndexFunc(m.cfg.Harnesses, func(h HarnessOption) bool { return h.ID == m.chosen.harness }))
+	return max(0, slices.IndexFunc(m.cfg.Harnesses, func(h HarnessOption) bool { return h.ID == m.chosen.Harness }))
 }
 
 // harnessAt returns the harness in row index, or none when there is no such row.

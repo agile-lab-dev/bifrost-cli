@@ -21,7 +21,7 @@ type chooserState struct {
 	exit   Exit
 	prompt promptKind
 
-	returnToSummary, loading, manual, warming, urlRejected bool
+	loading, manual, warming, urlRejected bool
 
 	harness, modelIdx, role, summary, answer, fetchSeq, width, height int
 
@@ -29,6 +29,7 @@ type chooserState struct {
 	urlDraft, keyDraft, treeDraft, filter string
 	focus, models, filtered               string
 	message, loadErr, roleErr, pickerRole string
+	returnTo                              chooserPhase
 
 	editing textField
 
@@ -44,7 +45,7 @@ func newTestChooser() *testChooser { return newTestChooserWith(func(*ChooserConf
 
 func newTestChooserWith(change func(*ChooserConfig)) *testChooser {
 	cfg := ChooserConfig{
-		BaseURL: "https://gw.example", VirtualKey: "vk", Harness: "codex", Model: "gpt", Worktree: "wt",
+		Saved: Selection{BaseURL: "https://gw.example", VirtualKey: "vk", Harness: "codex", Model: "gpt", Worktree: "wt"},
 		Harnesses: []HarnessOption{
 			{ID: "claude", Label: "Claude Code", Installed: true, SupportsModelOverride: true, SupportsWorktree: true},
 			{ID: "codex", Label: "Codex CLI", Installed: true, SupportsModelOverride: true},
@@ -70,12 +71,12 @@ func (c *testChooser) state(cmd tea.Cmd) chooserState {
 	slices.Sort(focused)
 	s := chooserState{
 		phase: m.phase, exit: m.exit, prompt: m.prompt,
-		returnToSummary: m.returnToSummary, loading: m.loading, manual: m.modelManualSelected, warming: m.warming,
+		returnTo: m.returnTo, loading: m.loading, manual: m.modelManualSelected, warming: m.warming,
 		urlRejected: m.urlRejected,
 		harness:     m.harnessIdx, modelIdx: m.modelIdx, role: m.roleIdx, summary: m.summaryIdx,
 		answer: m.promptIdx, fetchSeq: m.fetchSeq, width: m.width, height: m.height,
-		url: m.chosen.baseURL, key: m.chosen.virtualKey, agent: m.chosen.harness, model: m.chosen.model,
-		tree: m.chosen.worktree, roles: fmt.Sprint(m.chosen.claudeModels),
+		url: m.chosen.BaseURL, key: m.chosen.VirtualKey, agent: m.chosen.Harness, model: m.chosen.Model,
+		tree: m.chosen.Worktree, roles: fmt.Sprint(m.chosen.ClaudeModels),
 		urlDraft: m.baseInput.Value(), keyDraft: m.vkInput.Value(), treeDraft: m.worktreeInput.Value(), filter: m.filterInput.Value(),
 		focus: strings.Join(focused, " "), models: strings.Join(m.models, " "),
 		message: m.message, loadErr: m.loadErr, roleErr: m.roleErr, pickerRole: m.pickerRole,
@@ -121,14 +122,14 @@ func inModel(c *testChooser) {
 	c.phase, c.models = phaseModel, []string{"p/a", "p/b", "p/c"}
 	c.filterInput.Focus()
 }
-func inRoles(c *testChooser)     { c.phase, c.chosen.harness = phaseClaudeModels, "claude" }
+func inRoles(c *testChooser)     { c.phase, c.chosen.Harness = phaseClaudeModels, "claude" }
 func inWorktree(c *testChooser)  { fromSummary(c); inPhase(phaseWorktree)(c) }
-func fromSummary(c *testChooser) { c.returnToSummary = true }
-func onClaude(c *testChooser)    { c.chosen.harness, c.saved.harness = "claude", "claude" }
+func fromSummary(c *testChooser) { c.returnTo = phaseSummary }
+func onClaude(c *testChooser)    { c.chosen.Harness, c.saved.Harness = "claude", "claude" }
 func withUpdate(c *testChooser)  { c.cfg.UpdateVersion = "v2.0.0" }
 func withSSO(c *testChooser)     { c.cfg.EnterpriseSSOAvailable = true }
 func signedInSSO(c *testChooser) { c.cfg.AgentSignedIn = true }
-func edited(c *testChooser)      { c.chosen.model = "edited" }
+func edited(c *testChooser)      { c.chosen.Model = "edited" }
 func asking(kind promptKind, index int) chooserSetup {
 	return func(c *testChooser) { c.prompt, c.promptIdx = kind, index }
 }
@@ -198,7 +199,7 @@ func TestChooserUpdateEverywhere(t *testing.T) {
 		{"q and esc only highlight discard", setups(edited), keys("q", "esc"), func(s *chooserState) { s.summary = 10 }},
 		{"x saves and quits", setups(edited), keys("x"), leaves(ExitSave)},
 		{"q goes back from the harness list", setups(edited, inHarness, fromSummary), keys("q"), func(s *chooserState) {
-			s.phase, s.returnToSummary = phaseSummary, false
+			s.phase, s.returnTo = phaseSummary, phaseNone
 		}},
 		{"q goes back from the role list", setups(onClaude, inRoles), keys("q"), func(s *chooserState) { s.phase = phaseSummary }},
 	})
@@ -226,13 +227,13 @@ func TestChooserUpdatePrompts(t *testing.T) {
 
 func TestChooserUpdateTextPhases(t *testing.T) {
 	blank := func(c *testChooser) { c.baseInput.SetValue("  ") }
-	noURL := func(c *testChooser) { c.chosen.baseURL = "" }
+	noURL := func(c *testChooser) { c.chosen.BaseURL = "" }
 	drafted := func(c *testChooser) {
 		c.baseInput.SetValue(" https://new ")
 		c.vkInput.SetValue(" new ")
 		c.worktreeInput.SetValue(" new ")
 	}
-	toSummary := func(s *chooserState) { s.phase, s.returnToSummary, s.focus = phaseSummary, false, "" }
+	toSummary := func(s *chooserState) { s.phase, s.returnTo, s.focus = phaseSummary, phaseNone, "" }
 	runUpdateCases(t, []updateCase{
 		{"URL required", setups(inBaseURL, blank), keys("enter"), func(s *chooserState) { s.urlRejected = true }},
 		{"URL accepted", setups(inBaseURL, drafted), keys("enter"), func(s *chooserState) {
@@ -267,7 +268,7 @@ func TestChooserUpdateHarnessList(t *testing.T) {
 		c.filterInput.SetValue("old")
 	}
 	installs := func(s *chooserState) { leaves(ExitInstall)(s); s.agent = "gemini" }
-	back := func(s *chooserState) { s.phase, s.returnToSummary = phaseSummary, false }
+	back := func(s *chooserState) { s.phase, s.returnTo = phaseSummary, phaseNone }
 	runUpdateCases(t, []updateCase{
 		{"up", setups(inHarness), keys("up", "k"), moved(0)},
 		{"up at the top", setups(inHarness, at(0)), keys("up", "k"), unchanged},
@@ -299,14 +300,14 @@ func TestChooserUpdateModelPicker(t *testing.T) {
 	}
 	manual := func(c *testChooser) { c.modelManualSelected = true }
 	empty := func(c *testChooser) { c.models = nil }
-	role := func(c *testChooser) { c.pickerRole = "opus" }
+	role := func(c *testChooser) { c.pickerRole, c.returnTo = "opus", phaseClaudeModels }
 	moved := func(index int, byHand bool) func(*chooserState) {
 		return func(s *chooserState) { s.modelIdx, s.manual = index, byHand }
 	}
 	closed := func(phase chooserPhase) func(*chooserState) {
 		return func(s *chooserState) {
 			s.phase, s.models, s.modelIdx, s.manual, s.loading = phase, "", 0, false, false
-			s.filtered, s.filter, s.focus, s.returnToSummary, s.pickerRole = "", "", "", false, ""
+			s.filtered, s.filter, s.focus, s.returnTo, s.pickerRole = "", "", "", phaseNone, ""
 		}
 	}
 	picked := func(model string) func(*chooserState) {
@@ -365,7 +366,7 @@ func TestChooserUpdateRoleList(t *testing.T) {
 		{"down", setups(inRoles), keys("down", "j"), moved(1)},
 		{"down wraps", setups(inRoles, at(last)), keys("down", "j"), moved(0)},
 		{"open picker", setups(inRoles, at(1), failed), keys("enter"), func(s *chooserState) {
-			s.phase, s.roleErr, s.pickerRole = phaseModel, "", "sonnet"
+			s.phase, s.roleErr, s.pickerRole, s.returnTo = phaseModel, "", "sonnet", phaseClaudeModels
 			s.loading, s.fetchSeq, s.cmd = true, 1, "other"
 		}},
 		{"clear a role", setups(inRoles, at(1), set), keys("x", "backspace", "delete"), func(s *chooserState) { s.roles = "map[]" }},
@@ -405,7 +406,7 @@ func TestChooserUpdateSummaryShortcuts(t *testing.T) {
 		{"down", nil, keys("down", "j"), moved(1)},
 		{"down wraps", setups(at(10)), keys("down", "j"), moved(0)},
 		{"enter runs the row", setups(at(1)), keys("enter"), func(s *chooserState) {
-			s.phase, s.returnToSummary, s.harness = phaseHarness, true, 1
+			s.phase, s.returnTo, s.harness = phaseHarness, phaseSummary, 1
 		}},
 		{"edit URL", setups(at(3)), keys("u"), func(s *chooserState) {
 			s.summary, s.editing, s.urlDraft, s.focus = 0, fieldBaseURL, "https://gw.example", "base"
@@ -482,7 +483,7 @@ func TestChooserPickerFetchUsesCurrentCredentials(t *testing.T) {
 			return []string{"p/a"}, nil
 		}
 	})
-	c.chosen.baseURL, c.chosen.virtualKey = "https://edited.example", "edited"
+	c.chosen.BaseURL, c.chosen.VirtualKey = "https://edited.example", "edited"
 	_, cmd := c.Update(keyMsg("m"))
 	msg, ok := cmd().(modelsMsg)
 	if !ok || msg.seq != 1 || !slices.Equal(msg.models, []string{"p/a"}) || msg.err != nil {
@@ -494,9 +495,9 @@ func TestChooserPickerFetchUsesCurrentCredentials(t *testing.T) {
 }
 
 func TestChooserPerformSummaryAction(t *testing.T) {
-	noURL := func(c *testChooser) { c.chosen.baseURL = "" }
+	noURL := func(c *testChooser) { c.chosen.BaseURL = "" }
 	plain := func(c *testChooser) { c.cfg.Harnesses[1].SupportsModelOverride = false }
-	opusplan := func(c *testChooser) { c.chosen.model = "opusplan" }
+	opusplan := func(c *testChooser) { c.chosen.Model = "opusplan" }
 	opens := func(s *chooserState) { s.cmd = "other" }
 	for _, test := range []struct {
 		name   string
@@ -517,11 +518,11 @@ func TestChooserPerformSummaryAction(t *testing.T) {
 		}},
 		{"no SSO", nil, summaryActionEnterpriseSSO, unchanged},
 		{"worktree", setups(onClaude), summaryActionWorktree, func(s *chooserState) {
-			s.phase, s.returnToSummary, s.focus, s.treeDraft = phaseWorktree, true, "worktree", "wt"
+			s.phase, s.returnTo, s.focus, s.treeDraft = phaseWorktree, phaseSummary, "worktree", "wt"
 		}},
 		{"no worktree support", nil, summaryActionWorktree, unchanged},
 		{"model", nil, summaryActionModel, func(s *chooserState) {
-			s.phase, s.returnToSummary, s.loading, s.fetchSeq, s.cmd = phaseModel, true, true, 1, "other"
+			s.phase, s.returnTo, s.loading, s.fetchSeq, s.cmd = phaseModel, phaseSummary, true, 1, "other"
 		}},
 		{"own model selection", setups(plain), summaryActionModel, func(s *chooserState) {
 			s.message = "Codex CLI manages its own model selection"

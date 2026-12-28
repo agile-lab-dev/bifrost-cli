@@ -27,7 +27,7 @@ func TestRunKeepsVirtualKeyStoredMeanwhile(t *testing.T) {
 	if got := f.keyringKey(); got != "sk-new" {
 		t.Errorf("keyring virtual key = %q", got)
 	}
-	if got := f.configs[1].VirtualKey; got != "sk-new" {
+	if got := f.configs[1].Saved.VirtualKey; got != "sk-new" {
 		t.Errorf("next chooser virtual key = %q", got)
 	}
 }
@@ -117,7 +117,7 @@ func TestRunReopensWhenEditsCannotBeSaved(t *testing.T) {
 			if !strings.HasPrefix(got.Message, "Changes not saved: ") || !strings.Contains(got.Message, "keyring locked") {
 				t.Errorf("message = %q", got.Message)
 			}
-			if got.Edits.VirtualKey == nil || *got.Edits.VirtualKey != "sk-bf-vk" || got.Edits.Harness == nil || got.VirtualKey != "" || got.Harness != "" {
+			if got.Edits.VirtualKey == nil || *got.Edits.VirtualKey != "sk-bf-vk" || got.Edits.Harness == nil || got.Saved.VirtualKey != "" || got.Saved.Harness != "" {
 				t.Errorf("chooser = %+v", got)
 			}
 		})
@@ -133,7 +133,7 @@ func TestRunReopensWhenEditsCannotBeSaved(t *testing.T) {
 
 			f.wantCalls(checked, "chooser", "chooser")
 			got := f.configs[1]
-			if got.BaseURL != testGateway || got.Harness != "" || len(got.ClaudeModels) != 0 || len(got.Edits.Unsaved()) != 3 {
+			if got.Saved.BaseURL != testGateway || got.Saved.Harness != "" || len(got.Saved.ClaudeModels) != 0 || len(got.Edits.Unsaved()) != 3 {
 				t.Errorf("chooser = %+v", got)
 			}
 		})

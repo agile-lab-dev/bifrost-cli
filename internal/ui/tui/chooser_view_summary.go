@@ -14,73 +14,78 @@ func (m chooserModel) viewSummary(body *strings.Builder, st chooserStyles) (titl
 	return st.accent.Render("Ready to launch"), m.summaryFooter(st)
 }
 
-// writeSummaryRows writes the Ready screen's rows, in summaryActions order.
+// writeSummaryRows writes the Ready screen's rows.
 func (m chooserModel) writeSummaryRows(body *strings.Builder, st chooserStyles) {
-	const summaryLabelWidth = len("Enterprise SSO")
+	const labelWidth = len("Enterprise SSO")
 
-	ho := m.currentHarness()
-	baseURL := m.chosen.baseURL
-	model := m.chosen.model
-	harnessStr := ho.Label
-	if ho.Version != "" {
-		harnessStr += " (" + ho.Version + ")"
-	}
-
-	renderSummaryLine := func(action summaryAction, name, value string) {
-		cursor := "  "
-		nameStyle := st.label
-		valueStyle := lipgloss.NewStyle()
-		if action == m.currentSummaryAction() {
+	current := m.currentSummaryAction()
+	for _, row := range m.visibleRows() {
+		cursor, nameStyle, valueStyle := "  ", st.label, lipgloss.NewStyle()
+		value := row.value(m, st)
+		if row.action == current {
 			cursor = st.accent.Render("> ")
 			nameStyle = lipgloss.NewStyle().Bold(true)
 			valueStyle = lipgloss.NewStyle().Bold(true)
+			if row.accented {
+				value = st.accent.Render(value)
+			}
 		}
-		body.WriteString(cursor + nameStyle.Render(fmt.Sprintf("%-*s", summaryLabelWidth, name)) + " " + valueStyle.Render(value) + "\n")
-	}
-	baseURLValue := baseURL
-	if m.editing == fieldBaseURL {
-		baseURLValue = m.baseInput.View()
-	}
-	renderSummaryLine(summaryActionBaseURL, "Base URL", baseURLValue)
-	renderSummaryLine(summaryActionHarness, "Harness", harnessStr)
-	if ho.SupportsModelOverride {
-		modelValue := model
-		if summaryActionModel == m.currentSummaryAction() {
-			modelValue = st.accent.Render(model)
+		if row.gap {
+			body.WriteString("\n")
 		}
-		renderSummaryLine(summaryActionModel, "Model", modelValue)
-	} else {
-		renderSummaryLine(summaryActionModel, "Model", st.hint.Render("managed by "+ho.Label))
-	}
-	if ho.ID == "claude" && strings.Contains(strings.ToLower(model), "gemini") {
-		warnStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("208"))
-		body.WriteString(st.label.Render("               ") + " " + warnStyle.Render("⚠ Gemini function calling is not compatible with") + "\n")
-		body.WriteString(st.label.Render("               ") + " " + warnStyle.Render("  Claude Code and may not work as intended") + "\n")
-	}
-	if ho.ID == "claude" {
-		renderSummaryLine(summaryActionClaudeModels, "Claude models", m.claudeRolesSummary())
-	}
-	if m.enterpriseSSOVisible() {
-		renderSummaryLine(summaryActionEnterpriseSSO, "Enterprise SSO", m.enterpriseSSOSummary())
-	}
-	renderSummaryLine(summaryActionVirtualKey, "Virtual key", m.virtualKeySummary())
-	if ho.SupportsWorktree {
-		wtState := "no"
-		if wt := m.chosen.worktree; wt != "" {
-			wtState = wt
+		body.WriteString(cursor + nameStyle.Render(fmt.Sprintf("%-*s", labelWidth, row.label)) + " " + valueStyle.Render(value) + "\n")
+		if row.note != nil {
+			body.WriteString(row.note(m, st))
 		}
-		renderSummaryLine(summaryActionWorktree, "Worktree", wtState)
 	}
-	body.WriteString("\n")
-	renderSummaryLine(summaryActionLaunch, "Start", ho.Label)
-	renderSummaryLine(summaryActionDashboard, "Dashboard", baseURL)
-	renderSummaryLine(summaryActionDocs, "Docs", docsURL)
-	renderSummaryLine(summaryActionIssues, "Report issue", issuesURL)
-	renderSummaryLine(summaryActionRepo, "Star", repoURL)
-	renderSummaryLine(summaryActionQuitSave, "Quit & Save", "")
-	renderSummaryLine(summaryActionQuitDiscard, "Quit & Discard", "")
 	m.writeUnsaved(body, st)
 }
+
+// baseURLSummary is the gateway URL, or its input while it is edited.
+func (m chooserModel) baseURLSummary(chooserStyles) string {
+	if m.editing == fieldBaseURL {
+		return m.baseInput.View()
+	}
+	return m.chosen.BaseURL
+}
+
+// harnessSummary names the agent and its version.
+func (m chooserModel) harnessSummary(chooserStyles) string {
+	ho := m.currentHarness()
+	if ho.Version == "" {
+		return ho.Label
+	}
+	return ho.Label + " (" + ho.Version + ")"
+}
+
+// modelSummary is the model, or who manages it.
+func (m chooserModel) modelSummary(st chooserStyles) string {
+	if m.modelManaged() {
+		return st.hint.Render("managed by " + m.currentHarness().Label)
+	}
+	return m.chosen.Model
+}
+
+// modelWarning warns about a model the agent does not work well with.
+func (m chooserModel) modelWarning(st chooserStyles) string {
+	if !m.isClaude() || !strings.Contains(strings.ToLower(m.chosen.Model), "gemini") {
+		return ""
+	}
+	indent := st.label.Render("               ") + " "
+	return indent + st.warnStyle.Render("⚠ Gemini function calling is not compatible with") + "\n" +
+		indent + st.warnStyle.Render("  Claude Code and may not work as intended") + "\n"
+}
+
+func (m chooserModel) worktreeSummary(chooserStyles) string {
+	if m.chosen.Worktree == "" {
+		return "no"
+	}
+	return m.chosen.Worktree
+}
+
+func (m chooserModel) startSummary(chooserStyles) string { return m.currentHarness().Label }
+
+func (m chooserModel) dashboardSummary(chooserStyles) string { return m.chosen.BaseURL }
 
 // writeUnsaved names the edits that Quit & Discard would drop.
 func (m chooserModel) writeUnsaved(body *strings.Builder, st chooserStyles) {
@@ -96,10 +101,10 @@ func (m chooserModel) writeUnsaved(body *strings.Builder, st chooserStyles) {
 }
 
 // claudeRolesSummary counts the Claude role models that are set.
-func (m chooserModel) claudeRolesSummary() string {
+func (m chooserModel) claudeRolesSummary(chooserStyles) string {
 	set := 0
 	for _, role := range harness.ClaudeRoles() {
-		if strings.TrimSpace(m.chosen.claudeModels[role]) != "" {
+		if strings.TrimSpace(m.chosen.ClaudeModels[role]) != "" {
 			set++
 		}
 	}
@@ -110,7 +115,7 @@ func (m chooserModel) claudeRolesSummary() string {
 }
 
 // enterpriseSSOSummary describes the Enterprise SSO session.
-func (m chooserModel) enterpriseSSOSummary() string {
+func (m chooserModel) enterpriseSSOSummary(chooserStyles) string {
 	if !m.enterpriseSignedIn() {
 		return "sign in"
 	}
@@ -121,12 +126,12 @@ func (m chooserModel) enterpriseSSOSummary() string {
 }
 
 // virtualKeySummary is the masked virtual key, or its input while it is edited.
-func (m chooserModel) virtualKeySummary() string {
+func (m chooserModel) virtualKeySummary(chooserStyles) string {
 	if m.editing == fieldVirtualKey {
 		return m.vkInput.View()
 	}
-	if m.chosen.virtualKey != "" {
-		return maskVirtualKey(m.chosen.virtualKey)
+	if m.chosen.VirtualKey != "" {
+		return maskVirtualKey(m.chosen.VirtualKey)
 	}
 	return "none"
 }
@@ -139,12 +144,11 @@ func (m chooserModel) summaryFooter(st chooserStyles) string {
 	if m.currentSummaryAction() == summaryActionEnterpriseSSO && m.enterpriseSignedIn() {
 		return st.hint.Render("Press Enter to sign out")
 	}
-	shortcuts := "u/v/h/m/d/r/i/s/x/q"
-	if m.enterpriseSSOVisible() {
-		shortcuts = "u/a/v/h/m/d/r/i/s/x/q"
+	var shortcuts []string
+	for _, key := range readyKeys() {
+		if key.hinted != nil && key.hinted(m) {
+			shortcuts = append(shortcuts, key.keys[0])
+		}
 	}
-	if m.currentHarness().ID == "claude" {
-		shortcuts = strings.Replace(shortcuts, "/m/", "/m/c/", 1)
-	}
-	return st.hint.Render("up/down: move  enter: select  shortcuts: " + shortcuts)
+	return st.hint.Render("up/down: move  enter: select  shortcuts: " + strings.Join(shortcuts, "/"))
 }

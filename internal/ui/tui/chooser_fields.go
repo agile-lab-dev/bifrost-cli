@@ -21,7 +21,7 @@ const (
 // fieldSpec ties the input of a field to the choice it edits.
 type fieldSpec struct {
 	input    func(*chooserModel) *textInput.Model
-	chosen   func(*selection) *string
+	chosen   func(*Selection) *string
 	required bool
 }
 
@@ -30,16 +30,16 @@ func fieldSpecs() map[textField]fieldSpec {
 	return map[textField]fieldSpec{
 		fieldBaseURL: {
 			input:    func(m *chooserModel) *textInput.Model { return &m.baseInput },
-			chosen:   func(s *selection) *string { return &s.baseURL },
+			chosen:   func(s *Selection) *string { return &s.BaseURL },
 			required: true,
 		},
 		fieldVirtualKey: {
 			input:  func(m *chooserModel) *textInput.Model { return &m.vkInput },
-			chosen: func(s *selection) *string { return &s.virtualKey },
+			chosen: func(s *Selection) *string { return &s.VirtualKey },
 		},
 		fieldWorktree: {
 			input:  func(m *chooserModel) *textInput.Model { return &m.worktreeInput },
-			chosen: func(s *selection) *string { return &s.worktree },
+			chosen: func(s *Selection) *string { return &s.Worktree },
 		},
 	}
 }

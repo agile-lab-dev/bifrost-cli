@@ -29,23 +29,24 @@ type warmupDoneMsg struct{}
 
 // newCommands wraps the callbacks of cfg.
 func newCommands(cfg ChooserConfig) commands {
+	fetch, open := cfg.FetchModels, cfg.OpenBrowser // not the whole config
 	return commands{
 		fetchModels: func(seq int, baseURL, virtualKey string) tea.Cmd {
 			return func() tea.Msg {
-				if cfg.FetchModels == nil {
+				if fetch == nil {
 					return modelsMsg{seq: seq, err: errors.New("model fetcher is not configured")}
 				}
 				ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 				defer cancel()
-				models, err := cfg.FetchModels(ctx, baseURL, virtualKey)
+				models, err := fetch(ctx, baseURL, virtualKey)
 				return modelsMsg{seq: seq, models: models, err: err}
 			}
 		},
 		openURL: func(url, name string) tea.Cmd {
 			return func() tea.Msg {
 				err := errors.New("browser is not configured")
-				if cfg.OpenBrowser != nil {
-					err = cfg.OpenBrowser(url)
+				if open != nil {
+					err = open(url)
 				}
 				if err != nil {
 					return openedMsg{"could not open " + name + ": " + err.Error()}

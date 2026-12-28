@@ -161,22 +161,20 @@ func (l *launcher) chooserConfig(ctx context.Context, request chooserRequest) tu
 	a.reloadClaudeModels()
 	l.virtualKey = a.loadVirtualKey(l.profile.ID, l.virtualKey) // it may have changed outside
 	return tui.ChooserConfig{
-		Version:                a.opts.Version,
-		Commit:                 a.opts.Commit,
-		ConfigSrc:              a.configSource,
-		Message:                request.message,
-		UpdateVersion:          l.updateVersion,
-		BaseURL:                l.profile.BaseURL,
-		VirtualKey:             l.virtualKey,
+		Version:       a.opts.Version,
+		Commit:        a.opts.Commit,
+		ConfigSrc:     a.configSource,
+		Message:       request.message,
+		UpdateVersion: l.updateVersion,
+		Saved: tui.Selection{
+			BaseURL: l.profile.BaseURL, VirtualKey: l.virtualKey, Harness: l.selection.Harness,
+			Model: l.selection.Model, Worktree: l.worktree, ClaudeModels: l.profile.ClaudeModels,
+		},
 		EnterpriseSSOAvailable: enterpriseSSOAvailable,
 		AgentSignedIn:          strings.TrimSpace(agentToken) != "",
 		AgentIdentity:          agentIdentity,
-		Harness:                l.selection.Harness,
-		Model:                  l.selection.Model,
-		Worktree:               l.worktree,
 		AfterSession:           request.afterSession,
 		Harnesses:              harnesses,
-		ClaudeModels:           l.profile.ClaudeModels,
 		Edits:                  request.edits,
 		OpenBrowser:            a.browserAuthClient(l.profile.BaseURL).Open,
 		FetchModels: func(fetchCtx context.Context, requestedBaseURL, requestedVirtualKey string) ([]string, error) {
@@ -199,10 +197,7 @@ func (l *launcher) discoverSSO(ctx context.Context) bool {
 // storedSession returns the profile's Enterprise SSO token and user label,
 // warning about what cannot be read.
 func (a *App) storedSession(profileID string) (agentToken, agentIdentity string) {
-	agentToken, tokenErr := a.agentSessionStore().Get(profileID, secrets.AgentToken)
-	if tokenErr != nil {
-		_, _ = fmt.Fprintf(a.errOut, "warning: load Enterprise SSO session: %v\n", tokenErr)
-	}
+	agentToken = a.agentToken(profileID)
 	if strings.TrimSpace(agentToken) != "" {
 		identity, identityErr := sessionauth.StoredUserLabel(a.agentSessionStore(), profileID)
 		if identityErr != nil {
@@ -214,19 +209,24 @@ func (a *App) storedSession(profileID string) (agentToken, agentIdentity string)
 	return agentToken, agentIdentity
 }
 
+// agentToken returns the profile's Enterprise SSO token, or none with a warning
+// when it cannot be read.
+func (a *App) agentToken(profileID string) string {
+	token, err := a.agentSessionStore().Get(profileID, secrets.AgentToken)
+	if err != nil {
+		_, _ = fmt.Fprintf(a.errOut, "warning: load Enterprise SSO session: %v\n", err)
+		return ""
+	}
+	return token
+}
+
 // changeGateway makes baseURL the profile's gateway. An error means the URL
 // stays as it was; a failed revocation is only warned about.
 func (l *launcher) changeGateway(ctx context.Context, baseURL string) error {
-	previousBaseURL := strings.TrimSpace(l.profile.BaseURL)
-	newBaseURL := strings.TrimSpace(baseURL)
-	if newBaseURL == previousBaseURL {
-		l.profile.BaseURL = newBaseURL
-		return nil
-	}
 	// A session belongs to the origin where it was issued. Revoke it
 	// against the old gateway and clear local state before persisting
 	// the edited URL, so a later chooser cycle cannot reuse it.
-	if logoutErr := l.app.updateProfileBaseURL(ctx, l.profile, newBaseURL); logoutErr != nil {
+	if logoutErr := l.app.updateProfileBaseURL(ctx, l.profile, baseURL); logoutErr != nil {
 		var revocationErr *sessionauth.RevocationError
 		if !errors.As(logoutErr, &revocationErr) {
 			return logoutErr
@@ -291,11 +291,7 @@ func (a *App) installHarness(ctx context.Context, h harness.Harness) (string, er
 func (l *launcher) prepareLaunch(ctx context.Context, h harness.Harness) (*runtime.LaunchSpec, error) {
 	a := l.app
 	a.attachMCP(ctx, a.out, a.errOut, h, l.profile.BaseURL, l.virtualKey)
-	agentToken, tokenErr := a.agentSessionStore().Get(l.profile.ID, secrets.AgentToken)
-	if tokenErr != nil {
-		fmt.Fprintf(a.errOut, "warning: load Enterprise SSO session: %v\n", tokenErr)
-		agentToken = ""
-	}
+	agentToken := a.agentToken(l.profile.ID)
 	tokenHelperCommand, err := runtime.PrepareLaunchAuthentication(h, agentToken, l.virtualKey)
 	if err != nil {
 		return nil, err

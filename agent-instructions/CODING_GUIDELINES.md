@@ -74,7 +74,8 @@ Each rule comes from a defect found in review.
 
 - Inputs and cursors are drafts. Enter copies a draft to `chosen`, and nothing else does, so Esc has nothing to restore.
 - The chooser stores nothing. It returns an `Exit` and the `Edits`, and `app` saves the edits before it acts on the exit.
-- A new choice, exit, prompt or text field is a row in `choices`, `exitRules`, `prompts` or `fieldSpecs`.
+- A new choice, exit, prompt, text field or Ready row is a row in `choices`, `exitRules`, `prompts`, `fieldSpecs` or
+  `summaryRows`.
 - A model reaches the outside only through `commands`, whose functions return a `tea.Cmd`. Never keep a plain callback in a model.
 - `depguard` keeps the Charm packages inside `internal/ui`, and `os/exec` and `net/http` out of it.
 

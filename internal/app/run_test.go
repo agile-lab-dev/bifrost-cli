@@ -56,7 +56,7 @@ func TestRunQuitFromFirstChooser(t *testing.T) {
 	got.Harnesses, got.FetchModels, got.OpenBrowser = nil, nil, nil
 	want := tui.ChooserConfig{
 		Version: "v1.0.0", Commit: "abc123", ConfigSrc: f.configPath(),
-		BaseURL: testGateway, Harness: "codex", Model: "p/m", Worktree: "wt",
+		Saved: tui.Selection{BaseURL: testGateway, Harness: "codex", Model: "p/m", Worktree: "wt"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("chooser config = %+v, want %+v", got, want)
@@ -67,7 +67,7 @@ func TestRunWithoutConfigFile(t *testing.T) {
 	f := newRunFixture(t, Options{})
 	f.run()
 	got := f.configs[0]
-	if got.ConfigSrc != "none" || got.BaseURL != "" || got.Harness != "" || got.Model != "" {
+	if got.ConfigSrc != "none" || got.Saved.BaseURL != "" || got.Saved.Harness != "" || got.Saved.Model != "" {
 		t.Errorf("chooser config = %+v", got)
 	}
 	// Without a gateway URL there is nothing to discover.
@@ -85,7 +85,7 @@ func TestRunMovesConfigVirtualKeyToKeyring(t *testing.T) {
 	if got := f.keyringKey(); got != "sk-bf-config" {
 		t.Errorf("keyring virtual key = %q", got)
 	}
-	if got := f.configs[0].VirtualKey; got != "sk-bf-config" {
+	if got := f.configs[0].Saved.VirtualKey; got != "sk-bf-config" {
 		t.Errorf("chooser virtual key = %q", got)
 	}
 	if got := f.config(); got.VirtualKey != "" || got.BaseURL != testGateway || got.DefaultModel != "p/m" {
@@ -124,7 +124,7 @@ func TestRunKeepsKeyringVirtualKeyOverConfig(t *testing.T) {
 
 	f.run()
 
-	if got := f.configs[0].VirtualKey; got != "sk-bf-keyring" {
+	if got := f.configs[0].Saved.VirtualKey; got != "sk-bf-keyring" {
 		t.Errorf("chooser virtual key = %q", got)
 	}
 	if got := f.config().VirtualKey; got != "sk-bf-config" {
@@ -143,7 +143,7 @@ func TestRunWarnsWhenKeyringFails(t *testing.T) {
 	if got := strings.Count(f.errOut.String(), "warning: "); got != 1 || !strings.Contains(f.errOut.String(), "keyring locked") {
 		t.Errorf("stderr = %q, want one warning: nothing is written over an unread key", f.errOut.String())
 	}
-	if got := f.configs[0].VirtualKey; got != "" {
+	if got := f.configs[0].Saved.VirtualKey; got != "" {
 		t.Errorf("chooser virtual key = %q", got)
 	}
 	if got := f.config().VirtualKey; got != "sk-bf-config" {
@@ -173,7 +173,7 @@ func TestRunResumesSavedSelectionUnlessDisabled(t *testing.T) {
 		if noResume {
 			want = []string{"https://default.example", "gemini", "p/default", ""}
 		}
-		if have := []string{got.BaseURL, got.Harness, got.Model, got.ClaudeModels["opus"]}; !slices.Equal(have, want) {
+		if have := []string{got.Saved.BaseURL, got.Saved.Harness, got.Saved.Model, got.Saved.ClaudeModels["opus"]}; !slices.Equal(have, want) {
 			t.Errorf("noResume=%t: chooser = %v, want %v", noResume, have, want)
 		}
 	}
@@ -241,7 +241,7 @@ func TestRunLaunchesAndReturnsToChooser(t *testing.T) {
 		if index == 0 {
 			continue
 		}
-		if have := []string{got.BaseURL, got.VirtualKey, got.Harness, got.Model, got.Worktree}; !slices.Equal(have, []string{testGateway, "sk-bf-vk", "codex", "p/m", "wt"}) {
+		if have := []string{got.Saved.BaseURL, got.Saved.VirtualKey, got.Saved.Harness, got.Saved.Model, got.Saved.Worktree}; !slices.Equal(have, []string{testGateway, "sk-bf-vk", "codex", "p/m", "wt"}) {
 			t.Errorf("chooser %d = %v", index, have)
 		}
 	}
@@ -277,7 +277,7 @@ func TestRunReloadsClaudeModelsForEachChooser(t *testing.T) {
 
 	f.run()
 
-	if got := f.configs[1].ClaudeModels["opus"]; got != "p/o" {
+	if got := f.configs[1].Saved.ClaudeModels["opus"]; got != "p/o" {
 		t.Errorf("next chooser role = %q", got)
 	}
 }
@@ -325,7 +325,7 @@ func TestRunSavesClaudeModelEdits(t *testing.T) {
 
 	want := map[string]string{"opus": "p/o", "haiku": "p/h"}
 	for place, got := range map[string]map[string]string{
-		"saved": f.state().ProfileByID("default").ClaudeModels, "launch": f.specs[0].ClaudeModels, "next chooser": f.configs[1].ClaudeModels,
+		"saved": f.state().ProfileByID("default").ClaudeModels, "launch": f.specs[0].ClaudeModels, "next chooser": f.configs[1].Saved.ClaudeModels,
 	} {
 		if !maps.Equal(got, want) {
 			t.Errorf("%s roles = %v, want %v", place, got, want)
@@ -501,7 +501,7 @@ func TestRunKeepsChoicesAcrossInstallRequest(t *testing.T) {
 
 // chooserValues are the choices a chooser opens with.
 func chooserValues(c tui.ChooserConfig) []string {
-	return []string{c.BaseURL, c.VirtualKey, c.Harness, c.Model, c.Worktree}
+	return []string{c.Saved.BaseURL, c.Saved.VirtualKey, c.Saved.Harness, c.Saved.Model, c.Saved.Worktree}
 }
 
 // signedIn stores an SSO session for the default profile at testGateway.
@@ -570,7 +570,7 @@ func TestRunKeepsGatewayURLWhenSessionCannotBeCleared(t *testing.T) {
 	if got.Message != "Changes not saved: change gateway URL: keyring delete failed" || got.AfterSession {
 		t.Errorf("message = %q, after session = %t", got.Message, got.AfterSession)
 	}
-	if got.BaseURL != testGateway || got.Harness != "codex" || f.state().ProfileByID("default").BaseURL != testGateway {
+	if got.Saved.BaseURL != testGateway || got.Saved.Harness != "codex" || f.state().ProfileByID("default").BaseURL != testGateway {
 		t.Errorf("chooser = %+v", got)
 	}
 }
@@ -711,7 +711,7 @@ func TestRunLaunchesWithEnterpriseSession(t *testing.T) {
 		"chooser")
 	got := f.configs[2]
 	want := "Gemini CLI cannot use an Enterprise SSO agent token directly; configure a virtual key with 'bifrost auth set-virtual-key'"
-	if got.Message != want || got.AfterSession || got.Harness != "gemini" {
+	if got.Message != want || got.AfterSession || got.Saved.Harness != "gemini" {
 		t.Errorf("chooser = %+v", got)
 	}
 }

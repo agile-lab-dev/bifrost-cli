@@ -25,7 +25,7 @@ The chooser turns the saved choices into an `Exit` and `Edits`, and stores nothi
 - **Failures.** When an edit cannot be stored in the keyring or `state.json`, the exit does not happen.
   The chooser opens again with the edits and the error. `config.json` only mirrors `state.json`, so failing to write it is a warning.
 - **Effects.** The model holds `commands`, whose functions return a `tea.Cmd`. It keeps no plain callback.
-- **Tables.** Choices, exits, prompts and text fields are data. One piece of code handles each table.
+- **Tables.** Choices, exits, prompts, text fields, Ready rows and Ready keys are data. One piece of code handles each table.
 
 `depguard` keeps the Charm packages inside `internal/ui`, and `os/exec` and `net/http` out of it.
 

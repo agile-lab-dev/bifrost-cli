@@ -36,15 +36,8 @@ func (m chooserModel) viewPhase(body *strings.Builder, st chooserStyles, w int) 
 // viewPrompt renders the open prompt over the screen.
 func (m chooserModel) viewPrompt(body *strings.Builder, st chooserStyles, w int) (title, footer string) {
 	p := prompts()[m.prompt]
-	buttons := make([]string, len(p.answers))
-	for i, answer := range p.answers {
-		style := st.label
-		if i == m.promptIdx {
-			style = st.accent
-		}
-		buttons[i] = style.Render("[ " + answer.label + " ]")
-	}
-	body.WriteString(renderChooserPopup(p.title, p.text(m)+"\n\n"+strings.Join(buttons, "  "), w))
+	buttons := p.buttons(m.promptIdx, st.accent, st.label)
+	body.WriteString(renderChooserPopup(p.title, p.text(m)+"\n\n"+buttons, w))
 	return st.accent.Render("Bifrost CLI"), st.hint.Render(p.hint)
 }
 
@@ -53,6 +46,16 @@ func popUp(body *strings.Builder, title string, width int) {
 	content := body.String()
 	body.Reset()
 	body.WriteString(renderChooserPopup(title, content, width))
+}
+
+// popUpOrTitle puts body in a popup named name over the Ready screen, or titles
+// the screen with name. leaving is what esc does there.
+func (m chooserModel) popUpOrTitle(body *strings.Builder, st chooserStyles, w int, name string) (title, leaving string) {
+	if !m.popupOverSummary() {
+		return st.accent.Render(name), "back"
+	}
+	popUp(body, name, w)
+	return st.accent.Render("Bifrost CLI"), "cancel"
 }
 
 // viewBaseURL renders the base URL entry.
@@ -99,11 +102,8 @@ func (m chooserModel) viewHarness(body *strings.Builder, st chooserStyles, w int
 		}
 		fmt.Fprintf(body, "%s%s%s  %s\n", cursor, style.Render(ho.Label), ver, status)
 	}
-	if m.returnToSummary {
-		popUp(body, "Choose Harness", w)
-		return st.accent.Render("Bifrost CLI"), st.hint.Render("up/down: move  enter: select  esc: cancel")
-	}
-	return st.accent.Render("Choose Harness"), st.hint.Render("up/down: move  enter: select  esc: back")
+	title, leaving := m.popUpOrTitle(body, st, w, "Choose Harness")
+	return title, st.hint.Render("up/down: move  enter: select  esc: " + leaving)
 }
 
 // viewModelPicker renders the model search; from the Ready screen it is a popup.
@@ -112,25 +112,20 @@ func (m chooserModel) viewModelPicker(body *strings.Builder, st chooserStyles, w
 	if m.pickerRole != "" {
 		name = "Model: " + m.pickerRole
 	}
+	keys := "type: filter  up/down: move  enter: select  "
 	if m.loading {
 		body.WriteString(st.hint.Render("loading models from /v1/models..."))
-		if m.popupOverSummary() {
-			popUp(body, name, w)
-			return st.accent.Render("Bifrost CLI"), st.hint.Render("esc: cancel")
-		}
-		return st.accent.Render(name), st.hint.Render("esc: back")
+		keys = ""
+	} else {
+		body.WriteString(m.renderModelPicker(st.accent, st.label, st.hint))
 	}
-	body.WriteString(m.renderModelPicker(st.accent, st.label, st.hint))
-	if m.popupOverSummary() {
-		popUp(body, name, w)
-		return st.accent.Render("Bifrost CLI"), st.hint.Render("type: filter  up/down: move  enter: select  esc: cancel")
-	}
-	return st.accent.Render(name), st.hint.Render("type: filter  up/down: move  enter: select  esc: back")
+	title, leaving := m.popUpOrTitle(body, st, w, name)
+	return title, st.hint.Render(keys + "esc: " + leaving)
 }
 
 // viewClaudeModels renders the Claude role models popup.
 func (m chooserModel) viewClaudeModels(body *strings.Builder, st chooserStyles, w int) (title, footer string) {
-	for i, role := range harness.ClaudeRoleValues(m.chosen.model, m.chosen.claudeModels) {
+	for i, role := range harness.ClaudeRoleValues(m.chosen.Model, m.chosen.ClaudeModels) {
 		cursor := "  "
 		style := st.label
 		if i == m.roleIdx {
@@ -159,7 +154,7 @@ func (m chooserModel) viewWorktree(body *strings.Builder, st chooserStyles, w in
 	title = st.accent.Render("Worktree") + st.label.Render(" (optional)")
 	body.WriteString(m.worktreeInput.View())
 	footer = st.hint.Render("enter: update  esc: cancel")
-	if m.returnToSummary {
+	if m.popupOverSummary() {
 		popUp(body, "Worktree", w)
 		title = st.accent.Render("Bifrost CLI")
 	}

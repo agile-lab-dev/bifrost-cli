@@ -17,7 +17,7 @@ func (m chooserModel) openPicker(role string) (chooserModel, tea.Cmd) {
 	m.phase = phaseModel
 	m.loading = true
 	m.fetchSeq++
-	return m, m.commands.fetchModels(m.fetchSeq, m.chosen.baseURL, m.chosen.virtualKey)
+	return m, m.commands.fetchModels(m.fetchSeq, m.chosen.BaseURL, m.chosen.VirtualKey)
 }
 
 // clearPicker drops the list, the search and the highlight.
@@ -43,11 +43,7 @@ func (m chooserModel) clearSearch() chooserModel {
 func (m chooserModel) closePicker(next chooserPhase) chooserModel {
 	m = m.clearPicker()
 	m.filterInput.Blur()
-	if m.pickerRole != "" {
-		m.pickerRole = ""
-		m.phase = phaseClaudeModels
-		return m
-	}
+	m.pickerRole = ""
 	return m.step(next)
 }
 
@@ -87,24 +83,17 @@ func (m chooserModel) updateModelPicker(msg tea.KeyMsg) (chooserModel, tea.Cmd) 
 
 // selectPreviousModel moves up the list, over the manual entry at its end.
 func (m chooserModel) selectPreviousModel() chooserModel {
-	visible := m.visibleModels()
-	if m.modelManualSelected {
+	last := len(m.visibleModels()) - 1
+	switch {
+	case m.modelManualSelected:
 		m.modelManualSelected = false
-		if len(visible) > 0 {
-			m.modelIdx = len(visible) - 1
-		}
-		return m
-	}
-	if m.modelIdx > 0 {
+		m.modelIdx = max(m.modelIdx, last)
+	case m.modelIdx > 0:
 		m.modelIdx--
-	} else if len(visible) > 0 {
-		if m.manualModelName() != "" {
-			m.modelManualSelected = true
-		} else {
-			m.modelIdx = len(visible) - 1
-		}
-	} else if m.manualModelName() != "" {
+	case m.manualModelName() != "":
 		m.modelManualSelected = true
+	case last >= 0:
+		m.modelIdx = last
 	}
 	return m
 }
@@ -146,7 +135,7 @@ func (m chooserModel) pickModel() chooserModel {
 	if m.pickerRole != "" {
 		m.chosen = m.chosen.withClaudeModel(m.pickerRole, model)
 	} else {
-		m.chosen.model = model
+		m.chosen.Model = model
 	}
 	return m.closePicker(phaseSummary)
 }
@@ -156,11 +145,12 @@ func (m chooserModel) updateClaudeModels(s string) (chooserModel, tea.Cmd) {
 	roles := harness.ClaudeRoles()
 	switch s {
 	case "up", "k":
-		m.roleIdx = (m.roleIdx + len(roles) - 1) % len(roles)
+		m.roleIdx = wrap(m.roleIdx, -1, len(roles))
 	case "down", "j":
-		m.roleIdx = (m.roleIdx + 1) % len(roles)
+		m.roleIdx = wrap(m.roleIdx, 1, len(roles))
 	case "enter":
 		m.roleErr = ""
+		m.returnTo = phaseClaudeModels
 		return m.openPicker(roles[m.roleIdx])
 	case "x", "backspace", "delete":
 		m.chosen = m.chosen.withClaudeModel(roles[m.roleIdx], "")

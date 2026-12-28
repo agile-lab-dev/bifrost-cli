@@ -29,11 +29,10 @@ func press(m chooserModel, keys ...string) chooserModel {
 
 func claudeChooser(id, model string, roles map[string]string) chooserModel {
 	return newChooserModel(ChooserConfig{
-		BaseURL:      "http://localhost:8080",
-		Harness:      id,
-		Model:        model,
-		Harnesses:    []HarnessOption{{ID: id, Label: id, Installed: true, SupportsModelOverride: true}},
-		ClaudeModels: roles,
+		Saved: Selection{BaseURL: "http://localhost:8080", Harness: id, Model: model, ClaudeModels: roles},
+
+		Harnesses: []HarnessOption{{ID: id, Label: id, Installed: true, SupportsModelOverride: true}},
+
 		FetchModels: func(context.Context, string, string) ([]string, error) {
 			return []string{"p/a", "p/b"}, nil
 		},
@@ -60,13 +59,13 @@ func TestChooserClaudeModelsOnlyForClaude(t *testing.T) {
 
 func TestChooserClaudeModelsSetAndClearKeepMainModel(t *testing.T) {
 	m := press(claudeChooser("claude", "p/main", nil), "c", "down", "enter", "enter")
-	if m.phase != phaseClaudeModels || m.chosen.claudeModels["sonnet"] != "p/a" || m.chosen.model != "p/main" {
-		t.Fatalf("phase = %v, roles = %v, main = %q", m.phase, m.chosen.claudeModels, m.chosen.model)
+	if m.phase != phaseClaudeModels || m.chosen.ClaudeModels["sonnet"] != "p/a" || m.chosen.Model != "p/main" {
+		t.Fatalf("phase = %v, roles = %v, main = %q", m.phase, m.chosen.ClaudeModels, m.chosen.Model)
 	}
 	for _, key := range []string{"x", "delete", "backspace"} {
 		got := press(m, key)
-		if len(got.chosen.claudeModels) != 0 || got.chosen.model != "p/main" {
-			t.Fatalf("%s: roles = %v, main = %q", key, got.chosen.claudeModels, got.chosen.model)
+		if len(got.chosen.ClaudeModels) != 0 || got.chosen.Model != "p/main" {
+			t.Fatalf("%s: roles = %v, main = %q", key, got.chosen.ClaudeModels, got.chosen.Model)
 		}
 	}
 	if got := press(m, "esc"); got.phase != phaseSummary || !strings.Contains(got.View(), "1 set") {
@@ -83,8 +82,8 @@ func TestChooserPickerEscKeepsMainModel(t *testing.T) {
 		{"c", "enter", "b", "esc", "esc", "esc"},
 	} {
 		m := press(claudeChooser("claude", "p/main", nil), keys...)
-		if m.phase != phaseSummary || m.chosen.model != "p/main" || len(m.chosen.claudeModels) != 0 {
-			t.Errorf("%v: phase = %v, main = %q, roles = %v", keys, m.phase, m.chosen.model, m.chosen.claudeModels)
+		if m.phase != phaseSummary || m.chosen.Model != "p/main" || len(m.chosen.ClaudeModels) != 0 {
+			t.Errorf("%v: phase = %v, main = %q, roles = %v", keys, m.phase, m.chosen.Model, m.chosen.ClaudeModels)
 		}
 	}
 }
@@ -94,8 +93,8 @@ func TestChooserIgnoresLateModelFetch(t *testing.T) {
 	next, fetch := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("m")})
 	m = press(next.(chooserModel), "esc")
 	next, _ = m.Update(fetch())
-	if got := next.(chooserModel); got.phase != phaseSummary || got.chosen.model != "p/main" {
-		t.Fatalf("phase = %v, main = %q", got.phase, got.chosen.model)
+	if got := next.(chooserModel); got.phase != phaseSummary || got.chosen.Model != "p/main" {
+		t.Fatalf("phase = %v, main = %q", got.phase, got.chosen.Model)
 	}
 }
 
@@ -117,7 +116,7 @@ func TestChooserOpusplanBlocksStart(t *testing.T) {
 	if got.exit == ExitLaunch || got.phase != phaseClaudeModels || !strings.Contains(got.roleErr, "requires real opus and sonnet") {
 		t.Fatalf("exit = %v, phase = %v, err = %q", got.exit, got.phase, got.roleErr)
 	}
-	m.chosen.claudeModels = map[string]string{"opus": "p/o", "sonnet": "p/s"}
+	m.chosen.ClaudeModels = map[string]string{"opus": "p/o", "sonnet": "p/s"}
 	if got := press(m, "enter"); got.exit != ExitLaunch {
 		t.Fatal("expected Start with real opus and sonnet")
 	}

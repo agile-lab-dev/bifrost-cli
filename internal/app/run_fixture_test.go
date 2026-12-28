@@ -294,7 +294,7 @@ func pick(c choice) chooserStep {
 		c.exit = tui.ExitLaunch
 	}
 	return func(cfg tui.ChooserConfig) (tui.ChooserResult, error) {
-		if c.baseURL == "" && cfg.BaseURL == "" {
+		if c.baseURL == "" && cfg.Saved.BaseURL == "" {
 			c.baseURL = testGateway
 		}
 		result := tui.ChooserResult{Exit: c.exit, Edits: tui.Edits{ClaudeModels: c.claudeModels}}
@@ -302,11 +302,11 @@ func pick(c choice) chooserStep {
 			shown, picked string
 			edit          **string
 		}{
-			{cfg.BaseURL, c.baseURL, &result.Edits.BaseURL},
-			{cfg.VirtualKey, c.virtualKey, &result.Edits.VirtualKey},
-			{cfg.Harness, c.harness, &result.Edits.Harness},
-			{cfg.Model, c.model, &result.Edits.Model},
-			{cfg.Worktree, c.worktree, &result.Edits.Worktree},
+			{cfg.Saved.BaseURL, c.baseURL, &result.Edits.BaseURL},
+			{cfg.Saved.VirtualKey, c.virtualKey, &result.Edits.VirtualKey},
+			{cfg.Saved.Harness, c.harness, &result.Edits.Harness},
+			{cfg.Saved.Model, c.model, &result.Edits.Model},
+			{cfg.Saved.Worktree, c.worktree, &result.Edits.Worktree},
 		} {
 			if field.picked != "" && field.picked != field.shown {
 				*field.edit = &field.picked

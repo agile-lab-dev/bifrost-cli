@@ -66,12 +66,10 @@ func (m chooserModel) open(phase chooserPhase) chooserModel {
 	return m
 }
 
-// step moves to the first-run phase, or back to the Ready screen when the phase
-// was opened from there.
+// step closes a popup, or moves to the first-run phase.
 func (m chooserModel) step(phase chooserPhase) chooserModel {
-	if m.returnToSummary {
-		m.returnToSummary = false
-		m.phase = phaseSummary
+	if m.returnTo != phaseNone {
+		m.phase, m.returnTo = m.returnTo, phaseNone
 		return m
 	}
 	return m.open(phase)
@@ -155,11 +153,11 @@ func (m chooserModel) updateHarness(s string) (chooserModel, tea.Cmd) {
 		m.harnessIdx = max(0, min(len(m.cfg.Harnesses)-1, m.harnessIdx+1))
 	case "enter":
 		picked := m.harnessAt(m.harnessIdx)
-		m.chosen.harness = picked.ID
+		m.chosen.Harness = picked.ID
 		if !picked.Installed {
 			return m.leave(ExitInstall)
 		}
-		if m.returnToSummary {
+		if m.returnTo != phaseNone {
 			return m.step(phaseSummary), nil
 		}
 		return m.openPicker("")
@@ -186,6 +184,7 @@ func (m chooserModel) applyModels(msg modelsMsg) chooserModel {
 	if m.phase != phaseModel || msg.seq != m.fetchSeq {
 		return m // from a picker closed before its fetch finished
 	}
+	m = m.clearSearch()
 	m.loading = false
 	if msg.err != nil {
 		m.loadErr = msg.err.Error()
@@ -196,10 +195,6 @@ func (m chooserModel) applyModels(msg modelsMsg) chooserModel {
 			m.loadErr = "no models found \u2014 type a model name manually"
 		}
 	}
-	m.modelIdx = 0
-	m.filtered = nil
-	m.modelManualSelected = false
-	m.filterInput.SetValue("")
 	m.filterInput.Focus()
 	return m
 }

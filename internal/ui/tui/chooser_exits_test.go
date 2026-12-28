@@ -23,7 +23,7 @@ func TestChooserCancelKeepsEveryChoice(t *testing.T) {
 		"other drafts": {"u", "x", "esc", "w", "x", "esc", "h", "up", "esc"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			c := newTestChooserWith(func(cfg *ChooserConfig) { cfg.Harness, cfg.Model = "claude", "p/a" })
+			c := newTestChooserWith(func(cfg *ChooserConfig) { cfg.Saved.Harness, cfg.Saved.Model = "claude", "p/a" })
 			if got := press(c.chooserModel, sent...); !reflect.DeepEqual(got.edits(), Edits{}) || got.phase != phaseSummary {
 				t.Errorf("phase = %v, edits = %+v", got.phase, got.edits())
 			}
@@ -50,7 +50,7 @@ func TestChooserEditsHoldWhatChanged(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			c := newTestChooserWith(func(cfg *ChooserConfig) {
-				cfg.Harness, cfg.ClaudeModels = "claude", map[string]string{"sonnet": "p/s"}
+				cfg.Saved.Harness, cfg.Saved.ClaudeModels = "claude", map[string]string{"sonnet": "p/s"}
 			})
 			if got := press(c.chooserModel, test.sent...).edits(); !reflect.DeepEqual(got, test.want) {
 				t.Errorf("edits = %+v, want %+v", got, test.want)

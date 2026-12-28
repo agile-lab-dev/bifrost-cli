@@ -6,10 +6,10 @@ import (
 	"github.com/maximhq/bifrost/cli/internal/harness"
 )
 
-// selection is every choice the chooser holds.
-type selection struct {
-	baseURL, virtualKey, harness, model, worktree string
-	claudeModels                                  map[string]string // by role
+// Selection is every choice the chooser holds.
+type Selection struct {
+	BaseURL, VirtualKey, Harness, Model, Worktree string
+	ClaudeModels                                  map[string]string // by role
 }
 
 // Edits is what the user changed. A nil field is unchanged, which is not the
@@ -23,7 +23,7 @@ type Edits struct {
 // choice ties a value of the selection to its edit.
 type choice struct {
 	name      string
-	value     func(*selection) *string
+	value     func(*Selection) *string
 	edit      func(*Edits) **string
 	perLaunch bool // never stored, so there is nothing to save
 }
@@ -31,11 +31,11 @@ type choice struct {
 // choices lists the single-value choices. Role models are compared by role.
 func choices() []choice {
 	return []choice{
-		{name: "gateway URL", value: func(s *selection) *string { return &s.baseURL }, edit: func(e *Edits) **string { return &e.BaseURL }},
-		{name: "virtual key", value: func(s *selection) *string { return &s.virtualKey }, edit: func(e *Edits) **string { return &e.VirtualKey }},
-		{name: "coding agent", value: func(s *selection) *string { return &s.harness }, edit: func(e *Edits) **string { return &e.Harness }},
-		{name: "model", value: func(s *selection) *string { return &s.model }, edit: func(e *Edits) **string { return &e.Model }},
-		{name: "worktree", value: func(s *selection) *string { return &s.worktree }, edit: func(e *Edits) **string { return &e.Worktree }, perLaunch: true},
+		{name: "gateway URL", value: func(s *Selection) *string { return &s.BaseURL }, edit: func(e *Edits) **string { return &e.BaseURL }},
+		{name: "virtual key", value: func(s *Selection) *string { return &s.VirtualKey }, edit: func(e *Edits) **string { return &e.VirtualKey }},
+		{name: "coding agent", value: func(s *Selection) *string { return &s.Harness }, edit: func(e *Edits) **string { return &e.Harness }},
+		{name: "model", value: func(s *Selection) *string { return &s.Model }, edit: func(e *Edits) **string { return &e.Model }},
+		{name: "worktree", value: func(s *Selection) *string { return &s.Worktree }, edit: func(e *Edits) **string { return &e.Worktree }, perLaunch: true},
 	}
 }
 
@@ -54,7 +54,7 @@ func (e Edits) Unsaved() []string {
 }
 
 // editsTo returns the edits that turn s into target.
-func (s selection) editsTo(target selection) Edits {
+func (s Selection) editsTo(target Selection) Edits {
 	var edits Edits
 	for _, c := range choices() {
 		if value := *c.value(&target); value != *c.value(&s) {
@@ -63,7 +63,7 @@ func (s selection) editsTo(target selection) Edits {
 	}
 	roles := map[string]string{}
 	for _, role := range harness.ClaudeRoles() {
-		if model := target.claudeModels[role]; model != s.claudeModels[role] {
+		if model := target.ClaudeModels[role]; model != s.ClaudeModels[role] {
 			roles[role] = model
 		}
 	}
@@ -74,7 +74,7 @@ func (s selection) editsTo(target selection) Edits {
 }
 
 // with returns s changed by edits.
-func (s selection) with(edits Edits) selection {
+func (s Selection) with(edits Edits) Selection {
 	for _, c := range choices() {
 		if value := *c.edit(&edits); value != nil {
 			*c.value(&s) = strings.TrimSpace(*value)
@@ -87,7 +87,7 @@ func (s selection) with(edits Edits) selection {
 }
 
 // withClaudeModel returns s with the model of role set, or cleared when empty.
-func (s selection) withClaudeModel(role, model string) selection {
-	s.claudeModels = harness.WithClaudeModel(s.claudeModels, role, model)
+func (s Selection) withClaudeModel(role, model string) Selection {
+	s.ClaudeModels = harness.WithClaudeModel(s.ClaudeModels, role, model)
 	return s
 }

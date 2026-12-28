@@ -64,9 +64,8 @@ func TestChooserUpdateShortcutRequestsUpdate(t *testing.T) {
 
 func TestChooserSummaryArrowEnterOpensSelectedOption(t *testing.T) {
 	m := newChooserModel(ChooserConfig{
-		BaseURL: "http://localhost:8080",
-		Harness: "codex",
-		Model:   "gpt-4o-mini",
+		Saved: Selection{BaseURL: "http://localhost:8080", Harness: "codex", Model: "gpt-4o-mini"},
+
 		Harnesses: []HarnessOption{{
 			ID:                    "codex",
 			Label:                 "Codex CLI",
@@ -89,14 +88,13 @@ func TestChooserSummaryArrowEnterOpensSelectedOption(t *testing.T) {
 
 	next, _ = got.Update(tea.KeyMsg{Type: tea.KeyEsc})
 	got = next.(chooserModel)
-	if got.editing != fieldNone || got.chosen.baseURL != "http://localhost:8080" {
-		t.Fatalf("expected esc to cancel inline edit, editing=%v baseURL=%q", got.editing, got.chosen.baseURL)
+	if got.editing != fieldNone || got.chosen.BaseURL != "http://localhost:8080" {
+		t.Fatalf("expected esc to cancel inline edit, editing=%v baseURL=%q", got.editing, got.chosen.BaseURL)
 	}
 
 	m = newChooserModel(ChooserConfig{
-		BaseURL: "http://localhost:8080",
-		Harness: "codex",
-		Model:   "gpt-4o-mini",
+		Saved: Selection{BaseURL: "http://localhost:8080", Harness: "codex", Model: "gpt-4o-mini"},
+
 		Harnesses: []HarnessOption{{
 			ID:                    "codex",
 			Label:                 "Codex CLI",
@@ -113,8 +111,8 @@ func TestChooserSummaryArrowEnterOpensSelectedOption(t *testing.T) {
 	}
 	next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	got = next.(chooserModel)
-	if got.phase != phaseModel || !got.returnToSummary || !got.loading || cmd == nil {
-		t.Fatalf("expected enter on model row to fetch models, phase=%v returnToSummary=%v loading=%v cmdNil=%v", got.phase, got.returnToSummary, got.loading, cmd == nil)
+	if got.phase != phaseModel || got.returnTo != phaseSummary || !got.loading || cmd == nil {
+		t.Fatalf("expected enter on model row to fetch models, phase=%v returnTo=%v loading=%v cmdNil=%v", got.phase, got.returnTo, got.loading, cmd == nil)
 	}
 }
 
@@ -136,8 +134,8 @@ func TestChooserModelManualEntryIsSelectable(t *testing.T) {
 
 	next, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	got := next.(chooserModel)
-	if got.phase != phaseSummary || got.chosen.model != "custom-model" {
-		t.Fatalf("expected manual model to be selected, phase=%v model=%q", got.phase, got.chosen.model)
+	if got.phase != phaseSummary || got.chosen.Model != "custom-model" {
+		t.Fatalf("expected manual model to be selected, phase=%v model=%q", got.phase, got.chosen.Model)
 	}
 }
 
@@ -166,9 +164,8 @@ func TestChooserModelPickerRendersSearchInputAboveResults(t *testing.T) {
 
 func TestChooserModelLoadingRendersInsidePopupWhenOpenedFromSummary(t *testing.T) {
 	m := newChooserModel(ChooserConfig{
-		BaseURL: "http://localhost:8080",
-		Harness: "codex",
-		Model:   "gpt-4o-mini",
+		Saved: Selection{BaseURL: "http://localhost:8080", Harness: "codex", Model: "gpt-4o-mini"},
+
 		Harnesses: []HarnessOption{{
 			ID:                    "codex",
 			Label:                 "Codex CLI",
@@ -177,7 +174,7 @@ func TestChooserModelLoadingRendersInsidePopupWhenOpenedFromSummary(t *testing.T
 		}},
 	})
 	m.phase = phaseModel
-	m.returnToSummary = true
+	m.returnTo = phaseSummary
 	m.loading = true
 
 	view := m.View()
@@ -194,9 +191,8 @@ func TestChooserModelLoadingRendersInsidePopupWhenOpenedFromSummary(t *testing.T
 
 func TestChooserPopupUsesBifrostCLIHeading(t *testing.T) {
 	m := newChooserModel(ChooserConfig{
-		BaseURL: "http://localhost:8080",
-		Harness: "codex",
-		Model:   "gpt-4o-mini",
+		Saved: Selection{BaseURL: "http://localhost:8080", Harness: "codex", Model: "gpt-4o-mini"},
+
 		Harnesses: []HarnessOption{{
 			ID:                    "codex",
 			Label:                 "Codex CLI",
@@ -205,7 +201,7 @@ func TestChooserPopupUsesBifrostCLIHeading(t *testing.T) {
 		}},
 	})
 	m.phase = phaseModel
-	m.returnToSummary = true
+	m.returnTo = phaseSummary
 	m.models = []string{"gpt-4o-mini"}
 
 	view := m.View()
@@ -219,9 +215,8 @@ func TestChooserPopupUsesBifrostCLIHeading(t *testing.T) {
 
 func TestChooserSummaryUsesActionLabels(t *testing.T) {
 	m := newChooserModel(ChooserConfig{
-		BaseURL: "http://localhost:8080",
-		Harness: "codex",
-		Model:   "gpt-4o-mini",
+		Saved: Selection{BaseURL: "http://localhost:8080", Harness: "codex", Model: "gpt-4o-mini"},
+
 		Harnesses: []HarnessOption{{
 			ID:                    "codex",
 			Label:                 "Codex CLI",
@@ -244,10 +239,9 @@ func TestChooserSummaryUsesActionLabels(t *testing.T) {
 
 func TestChooserOffersEnterpriseSSOAction(t *testing.T) {
 	m := newChooserModel(ChooserConfig{
-		BaseURL:                "https://gateway.example",
+		Saved:                  Selection{BaseURL: "https://gateway.example", Harness: "codex", Model: "gpt-4o-mini"},
 		EnterpriseSSOAvailable: true,
-		Harness:                "codex",
-		Model:                  "gpt-4o-mini",
+
 		Harnesses: []HarnessOption{{
 			ID: "codex", Label: "Codex CLI", Installed: true, SupportsModelOverride: true,
 		}},
@@ -261,9 +255,8 @@ func TestChooserOffersEnterpriseSSOAction(t *testing.T) {
 
 func TestChooserHidesEnterpriseSSOWhenGatewayDoesNotSupportIt(t *testing.T) {
 	m := newChooserModel(ChooserConfig{
-		BaseURL: "http://localhost:8080",
-		Harness: "codex",
-		Model:   "gpt-4o-mini",
+		Saved: Selection{BaseURL: "http://localhost:8080", Harness: "codex", Model: "gpt-4o-mini"},
+
 		Harnesses: []HarnessOption{{
 			ID: "codex", Label: "Codex CLI", Installed: true, SupportsModelOverride: true,
 		}},
@@ -293,10 +286,9 @@ func TestChooserHidesEnterpriseSSOWhenGatewayDoesNotSupportIt(t *testing.T) {
 
 func TestChooserSummaryAlignsEnterpriseSSOValue(t *testing.T) {
 	m := newChooserModel(ChooserConfig{
-		BaseURL:                "https://gateway.example",
+		Saved:                  Selection{BaseURL: "https://gateway.example", Harness: "codex", Model: "gpt-4o-mini"},
 		EnterpriseSSOAvailable: true,
-		Harness:                "codex",
-		Model:                  "gpt-4o-mini",
+
 		Harnesses: []HarnessOption{{
 			ID: "codex", Label: "Codex CLI", Installed: true, SupportsModelOverride: true,
 		}},
@@ -324,10 +316,9 @@ func TestChooserSummaryAlignsEnterpriseSSOValue(t *testing.T) {
 
 func TestChooserEnterpriseSSOActionRequestsLoginOrLogout(t *testing.T) {
 	baseConfig := ChooserConfig{
-		BaseURL:                "https://gateway.example",
+		Saved:                  Selection{BaseURL: "https://gateway.example", Harness: "codex", Model: "gpt-4o-mini"},
 		EnterpriseSSOAvailable: true,
-		Harness:                "codex",
-		Model:                  "gpt-4o-mini",
+
 		Harnesses: []HarnessOption{{
 			ID: "codex", Label: "Codex CLI", Installed: true, SupportsModelOverride: true,
 		}},
@@ -411,7 +402,7 @@ func TestChooserEnterpriseSSOActionRequestsLoginOrLogout(t *testing.T) {
 		cfg := baseConfig
 		cfg.AgentSignedIn = true
 		m := newChooserModel(cfg)
-		m.chosen.baseURL = "https://other-gateway.example"
+		m.chosen.BaseURL = "https://other-gateway.example"
 		next, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
 		got := next.(chooserModel)
 		if got.exit != ExitDiscard || got.enterpriseSSOVisible() {
@@ -422,7 +413,7 @@ func TestChooserEnterpriseSSOActionRequestsLoginOrLogout(t *testing.T) {
 
 func TestChooserSignedInF2CancelReturnsToVirtualKeyEntry(t *testing.T) {
 	m := newChooserModel(ChooserConfig{
-		BaseURL:       "https://gateway.example",
+		Saved:         Selection{BaseURL: "https://gateway.example"},
 		AgentSignedIn: true,
 	})
 	m.phase = phaseVirtualKey
@@ -442,7 +433,7 @@ func TestChooserSignedInF2CancelReturnsToVirtualKeyEntry(t *testing.T) {
 }
 
 func TestChooserVirtualKeyEntryKeepsLettersAndUsesF2ForSSO(t *testing.T) {
-	m := newChooserModel(ChooserConfig{BaseURL: "https://gateway.example", EnterpriseSSOAvailable: true})
+	m := newChooserModel(ChooserConfig{Saved: Selection{BaseURL: "https://gateway.example"}, EnterpriseSSOAvailable: true})
 	m.phase = phaseVirtualKey
 	m.vkInput.Focus()
 
@@ -461,10 +452,8 @@ func TestChooserVirtualKeyEntryKeepsLettersAndUsesF2ForSSO(t *testing.T) {
 
 func TestChooserSummaryMasksVirtualKeyAfterSave(t *testing.T) {
 	m := newChooserModel(ChooserConfig{
-		BaseURL:    "http://localhost:8080",
-		VirtualKey: "sk-abcdefxyz",
-		Harness:    "codex",
-		Model:      "gpt-4o-mini",
+		Saved: Selection{BaseURL: "http://localhost:8080", VirtualKey: "sk-abcdefxyz", Harness: "codex", Model: "gpt-4o-mini"},
+
 		Harnesses: []HarnessOption{{
 			ID:                    "codex",
 			Label:                 "Codex CLI",
@@ -489,11 +478,10 @@ func TestChooserSummaryMasksVirtualKeyAfterSave(t *testing.T) {
 // not claim SSO will be used when it won't.
 func TestChooserAuthSummaryReflectsEditedBaseURL(t *testing.T) {
 	m := newChooserModel(ChooserConfig{
-		BaseURL:                "https://gateway.example",
+		Saved:                  Selection{BaseURL: "https://gateway.example", Harness: "codex", Model: "gpt-4o-mini"},
 		EnterpriseSSOAvailable: true,
 		AgentSignedIn:          true,
-		Harness:                "codex",
-		Model:                  "gpt-4o-mini",
+
 		Harnesses: []HarnessOption{{
 			ID: "codex", Label: "Codex CLI", Installed: true, SupportsModelOverride: true,
 		}},
@@ -518,10 +506,8 @@ func TestChooserAuthSummaryReflectsEditedBaseURL(t *testing.T) {
 
 func TestChooserSummaryVirtualKeyVisibleWhileEditing(t *testing.T) {
 	m := newChooserModel(ChooserConfig{
-		BaseURL:    "http://localhost:8080",
-		VirtualKey: "sk-abcdefxyz",
-		Harness:    "codex",
-		Model:      "gpt-4o-mini",
+		Saved: Selection{BaseURL: "http://localhost:8080", VirtualKey: "sk-abcdefxyz", Harness: "codex", Model: "gpt-4o-mini"},
+
 		Harnesses: []HarnessOption{{
 			ID:                    "codex",
 			Label:                 "Codex CLI",
@@ -550,13 +536,8 @@ func TestChooserSummaryVirtualKeyVisibleWhileEditing(t *testing.T) {
 }
 
 func TestUpdateConfirmUsesHomeStylePopup(t *testing.T) {
-	m := confirmModel{
-		prompt:    "Bifrost v1.2.3 is available. Update now?",
-		idx:       1,
-		homeStyle: true,
-		width:     100,
-		height:    30,
-	}
+	m := newConfirm(promptUpdate, "", "Bifrost v1.2.3 is available. Update now?")
+	m.width, m.height = 100, 30
 
 	view := m.View()
 	for _, want := range []string{"Bifrost CLI", "Home", "Update available", "Bifrost v1.2.3 is available"} {
