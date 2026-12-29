@@ -2,6 +2,7 @@ package harness
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -125,6 +126,10 @@ func piLaunchDir(dir string, paths []string, baseURL, model string, models Model
 	if err := os.MkdirAll(filepath.Join(source, "sessions"), 0o700); err != nil {
 		return err
 	}
+	// Only existing files are linked, so a first trust decision needs the file.
+	if err := createIfMissing(filepath.Join(source, "trust.json"), "{}\n"); err != nil {
+		return err
+	}
 	entries, err := os.ReadDir(source)
 	if err != nil && !os.IsNotExist(err) {
 		return err
@@ -155,6 +160,19 @@ func piLaunchDir(dir string, paths []string, baseURL, model string, models Model
 		return err
 	}
 	return piListExtension(tempPaths[1], tempPaths[2])
+}
+
+// createIfMissing writes body to path unless something is already there.
+func createIfMissing(path, body string) error {
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if errors.Is(err, os.ErrExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	_, err = file.WriteString(body)
+	return errors.Join(err, file.Close())
 }
 
 // piListExtension adds extension to the settings, so child Pi processes load it too.

@@ -230,3 +230,24 @@ func TestManualInstallHarnessesNameInstallInstructions(t *testing.T) {
 		t.Fatal("antigravity must point at its manual install instructions")
 	}
 }
+
+// Pi saves trust decisions there; the launch's directory is deleted afterwards.
+func TestPiLaunchKeepsTrustDecisions(t *testing.T) {
+	testenv.SetHome(t, t.TempDir())
+	source := filepath.Join(t.TempDir(), "agent")
+	t.Setenv("PI_CODING_AGENT_DIR", source)
+	for _, saved := range []string{`{"/first":true}`, `{"/second":true}`} {
+		env, cleanup, err := piPreLaunch("https://gateway/openai", "", "provider/model", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		dir := strings.TrimPrefix(env[0], "PI_CODING_AGENT_DIR=")
+		if err := os.WriteFile(filepath.Join(dir, "trust.json"), []byte(saved), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		cleanup()
+		if body, err := os.ReadFile(filepath.Join(source, "trust.json")); err != nil || string(body) != saved {
+			t.Fatalf("trust.json = %q, %v", body, err)
+		}
+	}
+}

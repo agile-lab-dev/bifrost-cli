@@ -1,5 +1,6 @@
 [feat]: Pi no longer stores a credential, and a running session keeps working after the SSO token expires; `configure pi` also works with SSO; it needs Pi 0.81.0 or later and the `bifrost` binary at run time (breaking change); rerun `bifrost configure pi` to remove the key an earlier version saved
 [feat]: `auth print-token --allow-virtual-key` prints the virtual key when there is no SSO session
+[fix]: project trust decisions made in `bifrost pi` are kept
 [fix]: `auth print-token` no longer calls the gateway every time, which delayed each model request of agents that use it as a token helper
 [fix]: Pi models have thinking enabled; rerun `bifrost configure pi` to update a saved configuration
 [fix]: the launcher shows failed worktree commands in red\n[fix]: new worktrees go under `.worktrees/` of the main checkout, also when Bifrost runs in a linked worktree\n[feat]: `Del` in the launcher's Worktree list deletes a worktree after you confirm, without `--force`, and keeps its branch
