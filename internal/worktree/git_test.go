@@ -1,6 +1,7 @@
 package worktree
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -97,17 +98,21 @@ func TestIsValidRefName(t *testing.T) {
 	})
 }
 
-func TestIsWorktree(t *testing.T) {
+func TestWorktreeAt(t *testing.T) {
 	r := newRepo(t)
 	wt := filepath.Join(r.root, "elsewhere")
 	r.git("worktree", "add", "-b", "other", wt, "main")
 	inDir(t, r.path, func() {
 		abs, _ := filepath.EvalSymlinks(wt)
-		if got, err := IsWorktree(abs); err != nil || !got {
-			t.Errorf("IsWorktree(%q) = %v, %v; want true", abs, got, err)
+		list, err := List()
+		if err != nil {
+			t.Fatal(err)
 		}
-		if got, err := IsWorktree(filepath.Join(r.root, "none")); err != nil || got {
-			t.Errorf("IsWorktree(none) = %v, %v; want false", got, err)
+		if _, got, err := worktreeAt(list, abs); err != nil || !got {
+			t.Errorf("WorktreeAt(%q) = %v, %v; want true", abs, got, err)
+		}
+		if _, got, err := worktreeAt(list, filepath.Join(r.root, "none")); err != nil || got {
+			t.Errorf("WorktreeAt(none) = %v, %v; want false", got, err)
 		}
 	})
 }
@@ -216,6 +221,60 @@ func TestCreateWorktree(t *testing.T) {
 	})
 }
 
+// TestReuseWorktreeChecksTheBranchOut checks the reuse path adds a worktree
+// that checks out an existing branch, without a new branch.
+func TestReuseWorktreeChecksTheBranchOut(t *testing.T) {
+	r := newRepo(t)
+	r.git("branch", "feature")
+	inDir(t, r.path, func() {
+		if err := ReuseWorktree("feature", ".worktrees/feature"); err != nil {
+			t.Fatal(err)
+		}
+		out := r.git("worktree", "list", "--porcelain")
+		if !strings.Contains(out, ".worktrees/feature") {
+			t.Errorf("worktree list:\n%s", out)
+		}
+		if branch := r.git("-C", ".worktrees/feature", "rev-parse", "--abbrev-ref", "HEAD"); branch != "feature" {
+			t.Errorf("branch = %q, want feature", branch)
+		}
+		if err := ReuseWorktree("feature", ".worktrees/feature-2"); err == nil {
+			t.Error("ReuseWorktree of a checked-out branch succeeded")
+		}
+	})
+}
+
+// TestCreateWithoutABaseReusesAKnownBranch checks the create flow with no
+// base walks the reuse step for a branch that exists.
+func TestCreateWithoutABaseReusesAKnownBranch(t *testing.T) {
+	r := newRepo(t).withOrigin()
+	r.git("branch", "feature")
+	inDir(t, r.path, func() {
+		if _, err := NewFlow().Create("feature", ""); err != nil {
+			t.Fatal(err)
+		}
+		if branch := r.git("-C", ".worktrees/feature", "rev-parse", "--abbrev-ref", "HEAD"); branch != "feature" {
+			t.Errorf("branch = %q, want feature", branch)
+		}
+	})
+}
+
+// TestCreateWithoutABaseUsesTheDefault checks the create flow with no base
+// forks a new branch from the default base.
+func TestCreateWithoutABaseUsesTheDefault(t *testing.T) {
+	r := newRepo(t).withOrigin()
+	inDir(t, r.path, func() {
+		if _, err := NewFlow().Create("new", ""); err != nil {
+			t.Fatal(err)
+		}
+		if !BranchExists("new") {
+			t.Error("the branch new was not created")
+		}
+		if branch := r.git("-C", ".worktrees/new", "rev-parse", "--abbrev-ref", "HEAD"); branch != "new" {
+			t.Errorf("branch = %q, want new", branch)
+		}
+	})
+}
+
 func TestCopyIncludedCopiesOnlyIgnoredFiles(t *testing.T) {
 	r := newRepo(t)
 	r.write(".worktreeinclude", ".env\nlocal/\nREADME.md\nmissing\n")
@@ -286,6 +345,90 @@ func TestWorktreeListShowsEveryWorktree(t *testing.T) {
 		}
 		if len(paths) != 2 {
 			t.Fatalf("List() = %v, want the project and the outside worktree", paths)
+		}
+	})
+}
+
+// TestLocateCreateWithoutABaseChecksOutAKnownBranch goes through the real
+// Locate, which the launcher and the command line use.
+func TestLocateCreateWithoutABaseChecksOutAKnownBranch(t *testing.T) {
+	r := newRepo(t).withOrigin()
+	r.git("branch", "feature")
+	r.git("push", "origin", "main:remote-only")
+	r.git("fetch", "origin")
+	inDir(t, r.path, func() {
+		for _, name := range []string{"feature", "remote-only"} {
+			if _, _, err := DefaultLocate().ResolveWorktree(name, ""); err != nil {
+				t.Fatal(err)
+			}
+			if branch := r.git("-C", ".worktrees/"+name, "rev-parse", "--abbrev-ref", "HEAD"); branch != name {
+				t.Errorf("branch = %q, want %q", branch, name)
+			}
+		}
+		if upstream := r.git("rev-parse", "--abbrev-ref", "remote-only@{upstream}"); upstream != "origin/remote-only" {
+			t.Errorf("upstream = %q, want origin/remote-only", upstream)
+		}
+	})
+}
+
+// TestCreateReportsWhyGitRefuses checks a checkout git refuses keeps git's
+// reason, and a bad name is told apart.
+func TestCreateReportsWhyGitRefuses(t *testing.T) {
+	r := newRepo(t)
+	inDir(t, r.path, func() {
+		if _, err := NewFlow().Create("main", ""); err == nil || !strings.Contains(err.Error(), "git worktree add") {
+			t.Errorf("err = %v, want git's reason", err)
+		}
+		if _, err := NewFlow().Create("bad name", ""); !errors.Is(err, ErrInvalidName) {
+			t.Errorf("err = %v, want ErrInvalidName", err)
+		}
+	})
+}
+
+// TestDotDotIsNotAnExistingWorktree checks ".." does not resolve to the main
+// checkout.
+func TestDotDotIsNotAnExistingWorktree(t *testing.T) {
+	r := newRepo(t)
+	inDir(t, r.path, func() {
+		if _, exists, err := DefaultLocate().ResolveWorktree("..", ""); exists || !errors.Is(err, ErrInvalidName) {
+			t.Errorf("exists = %v, err = %v; want ErrInvalidName", exists, err)
+		}
+	})
+}
+
+// TestAFolderOfAnotherBranchIsAnError checks feature-x does not move into the
+// worktree of feature/x.
+func TestAFolderOfAnotherBranchIsAnError(t *testing.T) {
+	r := newRepo(t)
+	r.git("branch", "feature/x")
+	inDir(t, r.path, func() {
+		if _, err := NewFlow().Create("feature/x", ""); err != nil {
+			t.Fatal(err)
+		}
+		_, _, err := DefaultLocate().ResolveWorktree("feature-x", "")
+		if err == nil || !strings.Contains(err.Error(), `branch "feature/x"`) {
+			t.Errorf("err = %v, want the other branch named", err)
+		}
+	})
+}
+
+// TestKnownBranchNamesWithRemotes checks an origin branch checks out when a
+// second remote has it too, and its origin/ spelling is refused.
+func TestKnownBranchNamesWithRemotes(t *testing.T) {
+	r := newRepo(t).withOrigin()
+	r.git("push", "origin", "main:feat")
+	r.git("fetch", "origin")
+	r.git("remote", "add", "upstream", r.git("remote", "get-url", "origin"))
+	r.git("fetch", "upstream")
+	inDir(t, r.path, func() {
+		if _, err := Known("origin/feat"); !errors.Is(err, ErrInvalidName) {
+			t.Errorf("err = %v, want origin/feat refused", err)
+		}
+		if _, err := NewFlow().Create("feat", ""); err != nil {
+			t.Fatal(err)
+		}
+		if upstream := r.git("rev-parse", "--abbrev-ref", "feat@{upstream}"); upstream != "origin/feat" {
+			t.Errorf("upstream = %q, want origin/feat", upstream)
 		}
 	})
 }

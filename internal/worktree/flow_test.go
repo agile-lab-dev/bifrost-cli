@@ -99,7 +99,7 @@ func walkRoutes(f *Flow, path []string, name string) []Route {
 func TestEveryRouteEnds(t *testing.T) {
 	f := NewFlow()
 	found := routes(f)
-	if len(found) < 9 {
+	if len(found) < 5 {
 		t.Fatalf("found %d routes, want at least one per screen", len(found))
 	}
 	for _, route := range found {
@@ -139,17 +139,28 @@ func TestStartSplitsIntoExistingAndNew(t *testing.T) {
 	if want := []string{"ready", "there", "agent", "ready"}; !slices.Equal(route.Visited, want) {
 		t.Errorf("visited = %v, want %v", route.Visited, want)
 	}
-	// Choosing a new worktree goes back to the Ready screen with the new
-	// worktree selected; starting it goes through the Start half.
-	route, err = run(t, answers{
-		"ready": "w", "list": "new", "name": "enter", "valid": "yes", "listed": "no", "known": "no",
-		"base": "enter",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := []string{"ready", "list", "name", "valid", "listed", "known", "base", "ready"}; !slices.Equal(route.Visited, want) {
-		t.Errorf("visited = %v, want %v", route.Visited, want)
+	// Choosing creates nothing: a known branch and a chosen base both go back
+	// to Ready, and only a new branch is asked for its base.
+	for _, test := range []struct {
+		answers answers
+		want    []string
+	}{
+		{
+			answers{"ready": "w", "list": "create", "valid": "yes", "listed": "no", "known": "yes"},
+			[]string{"ready", "list", "valid", "listed", "known", "ready"},
+		},
+		{
+			answers{"ready": "w", "list": "create", "valid": "yes", "listed": "no", "known": "no", "base": "enter"},
+			[]string{"ready", "list", "valid", "listed", "known", "base", "ready"},
+		},
+	} {
+		route, err = run(t, test.answers)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(route.Visited, test.want) {
+			t.Errorf("visited = %v, want %v", route.Visited, test.want)
+		}
 	}
 
 	route, err = run(t, answers{

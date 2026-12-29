@@ -59,13 +59,11 @@ func newCommands(cfg ChooserConfig) commands {
 					if flow.List != nil {
 						msg.list, msg.err = flow.List()
 					}
-				case WorktreeValidate:
-					if flow.Validate != nil {
-						msg.err = flow.Validate(request.Name)
-					}
-				case WorktreeCreate:
-					if flow.Create != nil {
-						msg.path, msg.err = flow.Create(request.Name, request.Base)
+				case WorktreeCheck:
+					if flow.Known != nil {
+						var known bool
+						known, msg.err = flow.Known(request.Name)
+						msg.needsBase = msg.err == nil && !known
 					}
 				case WorktreeBases:
 					msg.bases = flow.bases()

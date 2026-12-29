@@ -19,8 +19,18 @@ ways out. The launcher sends its keys through the table, `bifrost run` answers
 it in advance, and the docs diagram is generated from it. The flow runs git
 itself; Bifrost never uses any agent's own worktree option.
 
+The launcher's screens only record the name and the base. The worktree is
+created when the agent starts, after the gateway check, so leaving or changing
+the choice creates nothing. A base that cannot be fetched is reported then, and
+the Base screen reopens.
+
 The worktree lasts until the launcher closes and is never saved. Bifrost never
 removes a worktree or a branch.
+
+In the launcher the flow is driven by typing: the Worktree list filters as the
+user types, and a name that no listed branch has exactly can create a worktree on a branch of
+that name. A branch that exists, locally or on `origin`, is checked out in the
+new worktree; only a new branch asks for its base.
 
 ## Alternatives Considered
 

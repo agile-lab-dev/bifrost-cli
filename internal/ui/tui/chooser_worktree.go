@@ -1,6 +1,9 @@
 package tui
 
 import (
+	"cmp"
+	"errors"
+	"slices"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -13,6 +16,7 @@ type WorktreeOption struct {
 	Name    string // the branch name
 	Path    string
 	Current bool // this is the main checkout
+	Pending bool // chosen, and created when the agent starts
 }
 
 // WorktreeAction is what the chooser asks the worktree flow to do. The
@@ -20,10 +24,10 @@ type WorktreeOption struct {
 type WorktreeAction int
 
 const (
-	// WorktreeValidate asks whether name can be a new branch.
-	WorktreeValidate WorktreeAction = iota
-	// WorktreeCreate asks for the new worktree of name from base.
-	WorktreeCreate
+	// WorktreeCheck asks whether name can be chosen: an existing branch or
+	// worktree is, and a new branch opens the Base screen. Nothing is created
+	// before the launch.
+	WorktreeCheck WorktreeAction = iota
 	// WorktreeList refreshes the worktrees the list screen shows.
 	WorktreeList
 	// WorktreeBases lists the branches a new worktree can branch from,
@@ -50,27 +54,21 @@ const (
 type WorktreeRequest struct {
 	Action WorktreeAction
 	Name   string
-	Base   string
 }
 
 // WorktreeFlow is the worktree package, reached through callbacks so the
 // chooser never runs git itself (ADR-0009).
 type WorktreeFlow struct {
-	// Validate reports whether name is a valid branch name, or why not.
-	Validate func(name string) error
 	// List returns the worktrees git knows.
 	List func() ([]WorktreeOption, error)
-	// Create adds a worktree of name from base and returns its path.
-	Create func(name, base string) (string, error)
+	// Known reports whether a worktree of name needs no base: the branch or
+	// the worktree exists. Nil accepts every name.
+	Known func(name string) (bool, error)
 	// DefaultBase returns the branch to preselect on the Base screen.
 	DefaultBase func() string
 	// Bases returns the branches to offer on the Base screen, the default
 	// first. Nil offers the default alone.
 	Bases func() []string
-	// LocalBase returns the base to preselect when the base the user chose
-	// cannot be fetched: the local counterpart of the remote branch. Nil
-	// keeps the highlight where it was.
-	LocalBase func(base string) string
 }
 
 // worktreeEdge returns the flow step the screen's table key leads to. The
@@ -144,19 +142,13 @@ func (m chooserModel) reopenWorktreeScreen(screen WorktreeScreen) chooserModel {
 	m.returnTo = phaseSummary
 	switch screen {
 	case WorktreeScreenList:
-		m.phase = phaseWorktreeList
-		m.worktreeIdx = 0
+		m = m.open(phaseWorktreeList)
 	case WorktreeScreenName:
 		m.phase = phaseWorktreeName
 		m.worktreeNameInput.SetValue(m.chosen.Worktree)
 		m.worktreeNameInput.Focus()
 	case WorktreeScreenBase:
-		m.phase = phaseWorktreeBase
-		m.worktreeNameInput.SetValue(m.chosen.Worktree)
-		if base := m.chosen.WorktreeBase; base != "" {
-			m.worktreeBases = []string{base}
-			m.worktreeBaseIdx = 0
-		}
+		m = m.showBase(m.chosen.Worktree, cmp.Or(m.cfg.WorktreeFallback, m.chosen.WorktreeBase))
 	}
 	return m
 }
@@ -167,8 +159,7 @@ func (m chooserModel) openWorktreeList() (chooserModel, tea.Cmd) {
 		return m, nil
 	}
 	m.returnTo = phaseSummary
-	m.phase = phaseWorktreeList
-	m.worktreeIdx = 0
+	m = m.open(phaseWorktreeList).clearWorktreeBaseFilter()
 	return m, m.commands.worktrees(WorktreeRequest{Action: WorktreeList})
 }
 
@@ -214,8 +205,10 @@ type worktreesMsg struct {
 	request WorktreeRequest
 	list    []WorktreeOption
 	bases   []string
-	path    string
 	err     error
+	// needsBase says the name is a new branch: the Base screen asks what it
+	// forks from.
+	needsBase bool
 }
 
 // applyWorktrees shows the answer of a worktree flow action.
@@ -227,87 +220,179 @@ func (m chooserModel) applyWorktrees(msg worktreesMsg) (chooserModel, tea.Cmd) {
 			return m, nil
 		}
 		m.worktrees = msg.list
-	case WorktreeCreate:
-		if msg.err != nil {
-			m.message = msg.err.Error()
-			m.phase = phaseWorktreeBase
-			// A base the flow could not fetch preselects its local
-			// counterpart, so retrying needs no fetch.
-			if flow := m.cfg.Worktree; flow != nil && flow.LocalBase != nil {
-				m.worktreeBaseIdx = m.baseIndex(flow.LocalBase(msg.request.Base))
-			}
-			return m, nil
+		if name := m.chosen.Worktree; name != "" && !slices.ContainsFunc(m.worktrees, func(o WorktreeOption) bool { return o.Name == name }) {
+			m.worktrees = append(m.worktrees, WorktreeOption{Name: name, Pending: true})
 		}
-		m.chosen.Worktree = msg.request.Name
-		m.chosen.WorktreeBase = msg.request.Base
-		m.phase = phaseSummary
-		m.returnTo = phaseNone
-		return m, nil
-	case WorktreeValidate:
-		if msg.err != nil {
+		m.worktreeIdx = m.worktreeIdxOf(m.chosen.Worktree)
+	case WorktreeCheck:
+		m.checking = false
+		switch {
+		case errors.Is(msg.err, worktree.ErrInvalidName):
 			m.message = msg.err.Error()
 			m.phase = phaseWorktreeName
-			return m, nil
+			m.worktreeNameInput.SetValue(msg.request.Name)
+			m.worktreeNameInput.Focus()
+		case msg.err != nil:
+			m.message = msg.err.Error()
+			m.phase, m.returnTo = phaseSummary, phaseNone
+		case msg.needsBase:
+			return m.openBase(msg.request.Name)
+		default:
+			m.chosen.Worktree, m.chosen.WorktreeBase = msg.request.Name, ""
+			m.phase, m.returnTo = phaseSummary, phaseNone
 		}
-		m.phase = phaseWorktreeBase
-		return m, m.commands.worktrees(WorktreeRequest{Action: WorktreeBases})
+		return m, nil
 	case WorktreeBases:
 		m.worktreeBases = msg.bases
-		m.worktreeBaseIdx = m.baseIndex(m.chosen.WorktreeBase)
+		m.worktreeBaseIdx = m.baseIndex(m.baseWanted)
 	}
 	return m, nil
 }
 
-// baseIndex returns the row of base in the offered bases, or the first row:
-// the flow lists the default base first.
-func (m chooserModel) baseIndex(base string) int {
-	for i, offered := range m.worktreeBases {
-		if offered == base {
-			return i
-		}
+// openBase opens the Base screen for the new branch name, on the default base,
+// or on the one already chosen for that name.
+func (m chooserModel) openBase(name string) (chooserModel, tea.Cmd) {
+	wanted := ""
+	if name == m.chosen.Worktree {
+		wanted = m.chosen.WorktreeBase
 	}
-	return 0
+	return m.showBase(name, wanted), m.commands.worktrees(WorktreeRequest{Action: WorktreeBases})
+}
+
+// showBase shows the Base screen while its list is still to arrive, with base
+// highlighted when there is one.
+func (m chooserModel) showBase(name, base string) chooserModel {
+	m.phase = phaseWorktreeBase
+	m.worktreeNameInput.SetValue(name)
+	m = m.clearWorktreeBaseFilter()
+	m.baseWanted, m.worktreeBases = base, nil
+	if base != "" {
+		m.worktreeBases = []string{base}
+	}
+	return m
+}
+
+// checkWorktree asks whether name can be chosen. Keys wait for the answer, so
+// it is asked once.
+func (m chooserModel) checkWorktree(name string) (chooserModel, tea.Cmd) {
+	m.checking, m.message = true, ""
+	return m, m.commands.worktrees(WorktreeRequest{Action: WorktreeCheck, Name: name})
+}
+
+// baseIndex returns the row of base in the shown bases, or the first row: the
+// flow lists the default base first.
+func (m chooserModel) baseIndex(base string) int {
+	return max(0, slices.Index(m.baseMatches(), base))
+}
+
+// worktreeIdxOf returns the row of name in the shown worktrees, or the first
+// row. No name is no row: a detached worktree has none either.
+func (m chooserModel) worktreeIdxOf(name string) int {
+	if name == "" {
+		return 0
+	}
+	return max(0, slices.IndexFunc(m.worktreeMatches(), func(o WorktreeOption) bool { return o.Name == name }))
 }
 
 // worktreeBaseDraft is the base the user highlighted, or "" while the list
 // has none.
 func (m chooserModel) worktreeBaseDraft() string {
-	if m.worktreeBaseIdx >= 0 && m.worktreeBaseIdx < len(m.worktreeBases) {
-		return m.worktreeBases[m.worktreeBaseIdx]
+	bases := m.baseMatches()
+	if m.worktreeBaseIdx >= 0 && m.worktreeBaseIdx < len(bases) {
+		return bases[m.worktreeBaseIdx]
 	}
 	return ""
 }
 
-// updateWorktreeList handles a key in the Worktree list.
-func (m chooserModel) updateWorktreeList(s string) (chooserModel, tea.Cmd) {
-	switch s {
-	case "up", "k":
+// updateWorktreeList handles a key in the Worktree list. Every other key
+// filters the list; backspace deletes the last rune.
+func (m chooserModel) updateWorktreeList(msg tea.KeyMsg) (chooserModel, tea.Cmd) {
+	switch s := msg.String(); s {
+	case "up":
 		m.worktreeIdx = max(0, m.worktreeIdx-1)
-	case "down", "j":
-		m.worktreeIdx = min(len(m.worktrees)-1, m.worktreeIdx+1)
+		return m, nil
+	case "down":
+		m.worktreeIdx = max(0, min(m.worktreeRows()-1, m.worktreeIdx+1))
+		return m, nil
 	case "enter":
-		if m.worktreeIdx < len(m.worktrees) {
-			m.chosen.Worktree = m.worktrees[m.worktreeIdx].Name
+		list := m.worktreeMatches()
+		if m.worktreeIdx < len(list) {
+			if name := list[m.worktreeIdx].Name; name != m.chosen.Worktree {
+				m.chosen.Worktree, m.chosen.WorktreeBase = name, ""
+			}
+			return m.worktreeStep("list", "none or existing"), nil
 		}
-		return m.worktreeStep("list", "none or existing"), nil
+		if name := m.createName(); name != "" {
+			return m.checkWorktree(name)
+		}
+		return m, nil
 	case "esc":
+		if m.worktreeFilter.Value() != "" {
+			return m.clearWorktreeFilter(), nil
+		}
 		return m.worktreeStep("list", "esc"), nil
-	case "n":
-		return m.openWorktreeName()
 	}
-	return m, nil
+	return m.filterWorktreeList(msg)
 }
 
-// openWorktreeName opens the Name screen with an empty draft.
-func (m chooserModel) openWorktreeName() (chooserModel, tea.Cmd) {
-	m.phase = phaseWorktreeName
-	m.returnTo = phaseSummary
-	m.worktreeNameInput.SetValue("")
-	m.worktreeNameInput.Focus()
-	return m, nil
+// createName is the branch the create row offers: the filter, unless a listed
+// worktree has exactly that branch, or "" for no row.
+func (m chooserModel) createName() string {
+	name := strings.TrimSpace(m.worktreeFilter.Value())
+	for _, item := range m.worktrees {
+		if item.Name == name {
+			return ""
+		}
+	}
+	return name
 }
 
-// updateWorktreeName handles a key on the Name screen.
+// worktreeRows counts the rows of the list: the matches and the create row.
+func (m chooserModel) worktreeRows() int {
+	rows := len(m.worktreeMatches())
+	if m.createName() != "" {
+		rows++
+	}
+	return rows
+}
+
+// worktreeMatches returns the worktrees whose branch contains the filter.
+func (m chooserModel) worktreeMatches() []WorktreeOption {
+	out := make([]WorktreeOption, 0, len(m.worktrees))
+	for _, item := range m.worktrees {
+		if containsFold(item.Name, m.worktreeFilter.Value()) {
+			out = append(out, item)
+		}
+	}
+	return out
+}
+
+// containsFold reports whether name contains query, ignoring case and the
+// spaces around query. Unlike the model filter it keeps punctuation, which
+// tells branches apart.
+func containsFold(name, query string) bool {
+	return strings.Contains(strings.ToLower(name), strings.ToLower(strings.TrimSpace(query)))
+}
+
+// filterWorktreeList lets the filter input take the key, then recomputes the
+// matches and the cursor.
+func (m chooserModel) filterWorktreeList(msg tea.KeyMsg) (chooserModel, tea.Cmd) {
+	var cmd tea.Cmd
+	m.worktreeFilter, cmd = m.worktreeFilter.Update(msg)
+	m.worktreeIdx = 0
+	m.message = ""
+	return m, cmd
+}
+
+// clearWorktreeFilter drops the worktree filter and the cursor.
+func (m chooserModel) clearWorktreeFilter() chooserModel {
+	m.worktreeFilter.SetValue("")
+	m.worktreeIdx = 0
+	return m
+}
+
+// updateWorktreeName handles a key on the Name screen, where an invalid name
+// is fixed. Enter continues as the create row does.
 func (m chooserModel) updateWorktreeName(msg tea.KeyMsg) (chooserModel, tea.Cmd) {
 	switch msg.String() {
 	case "enter":
@@ -315,7 +400,7 @@ func (m chooserModel) updateWorktreeName(msg tea.KeyMsg) (chooserModel, tea.Cmd)
 		if name == "" {
 			return m, nil
 		}
-		return m, m.commands.worktrees(WorktreeRequest{Action: WorktreeValidate, Name: name})
+		return m.checkWorktree(name)
 	case "esc":
 		return m.openWorktreeList()
 	}
@@ -324,24 +409,53 @@ func (m chooserModel) updateWorktreeName(msg tea.KeyMsg) (chooserModel, tea.Cmd)
 	return m, cmd
 }
 
-// updateWorktreeBase handles a key on the Base screen.
-func (m chooserModel) updateWorktreeBase(s string) (chooserModel, tea.Cmd) {
-	switch s {
-	case "up", "k":
+// updateWorktreeBase handles a key on the Base screen. Every other key
+// filters the list; backspace deletes the last rune.
+func (m chooserModel) updateWorktreeBase(msg tea.KeyMsg) (chooserModel, tea.Cmd) {
+	switch s := msg.String(); s {
+	case "up":
 		m.worktreeBaseIdx = max(0, m.worktreeBaseIdx-1)
-	case "down", "j":
-		if len(m.worktreeBases) > 0 {
-			m.worktreeBaseIdx = min(len(m.worktreeBases)-1, m.worktreeBaseIdx+1)
+		return m, nil
+	case "down":
+		if len(m.baseMatches()) > 0 {
+			m.worktreeBaseIdx = min(len(m.baseMatches())-1, m.worktreeBaseIdx+1)
 		}
+		return m, nil
 	case "enter":
 		base := m.worktreeBaseDraft()
 		if base == "" {
 			return m, nil
 		}
-		name := strings.TrimSpace(m.worktreeNameInput.Value())
-		return m, m.commands.worktrees(WorktreeRequest{Action: WorktreeCreate, Name: name, Base: base})
+		m.chosen.Worktree = strings.TrimSpace(m.worktreeNameInput.Value())
+		m.chosen.WorktreeBase, m.message = base, ""
+		return m.worktreeStep("base", "enter"), nil
 	case "esc":
-		return m.worktreeStep("base", "esc"), nil
+		if m.worktreeBaseFilter.Value() != "" {
+			return m.clearWorktreeBaseFilter(), nil
+		}
+		return m.openWorktreeList() // the table: esc goes to the list
 	}
-	return m, nil
+	var cmd tea.Cmd
+	m.worktreeBaseFilter, cmd = m.worktreeBaseFilter.Update(msg)
+	m.worktreeBaseIdx = 0
+	m.message = ""
+	return m, cmd
+}
+
+// baseMatches returns the bases that contain the filter.
+func (m chooserModel) baseMatches() []string {
+	out := make([]string, 0, len(m.worktreeBases))
+	for _, base := range m.worktreeBases {
+		if containsFold(base, m.worktreeBaseFilter.Value()) {
+			out = append(out, base)
+		}
+	}
+	return out
+}
+
+// clearWorktreeBaseFilter drops the base filter and the cursor.
+func (m chooserModel) clearWorktreeBaseFilter() chooserModel {
+	m.worktreeBaseFilter.SetValue("")
+	m.worktreeBaseIdx = 0
+	return m
 }

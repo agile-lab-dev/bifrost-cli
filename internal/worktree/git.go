@@ -47,15 +47,11 @@ func IsValidRefName(name string) bool {
 	return gitOK("check-ref-format", "refs/heads/"+name)
 }
 
-// IsWorktree reports whether path is a worktree of this repository.
-func IsWorktree(path string) (bool, error) {
+// worktreeAt returns the worktree of list at path, if there is one.
+func worktreeAt(list []Worktree, path string) (Worktree, bool, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
-		return false, err
-	}
-	list, err := List()
-	if err != nil {
-		return false, err
+		return Worktree{}, false, err
 	}
 	for _, item := range list {
 		itemAbs, err := filepath.EvalSymlinks(item.Path)
@@ -63,10 +59,38 @@ func IsWorktree(path string) (bool, error) {
 			itemAbs = item.Path
 		}
 		if itemAbs == abs || item.Path == abs {
-			return true, nil
+			return item, true, nil
 		}
 	}
-	return false, nil
+	return Worktree{}, false, nil
+}
+
+// Known reports whether name is already a branch, here or on origin, so a
+// worktree of it needs no base. A name git does not accept is ErrInvalidName.
+func Known(name string) (bool, error) {
+	if err := checkName(name); err != nil {
+		return false, err
+	}
+	return hasBranch(name), nil
+}
+
+// checkName refuses a name no new worktree can have: one git does not accept,
+// or a remote ref such as origin/main, which would become a local branch of
+// that name.
+func checkName(name string) error {
+	if !IsValidRefName(name) {
+		return fmt.Errorf("%q: %w", name, ErrInvalidName)
+	}
+	if !BranchExists(name) && RemoteRefExists(name) {
+		_, branch, _ := strings.Cut(name, "/")
+		return fmt.Errorf("%q is a remote ref, type %q: %w", name, branch, ErrInvalidName)
+	}
+	return nil
+}
+
+// hasBranch reports whether name is a local branch, or one of origin's.
+func hasBranch(name string) bool {
+	return BranchExists(name) || RemoteRefExists("origin/"+name)
 }
 
 // BranchExists reports whether the repository has a local branch named name.
@@ -177,12 +201,27 @@ func Fetch(branch string) error {
 }
 
 // CreateWorktree adds a worktree at path on a new branch named name, forked
-// from base. A new worktree always gets a new branch.
+// from base. A worktree of an existing branch is ReuseWorktree instead.
 func CreateWorktree(name, path, base string) error {
 	if BranchExists(name) {
 		return fmt.Errorf("a branch named %q already exists", name)
 	}
 	if _, err := git("worktree", "add", "--no-track", "-b", name, path, base); err != nil {
+		return err
+	}
+	return nil
+}
+
+// ReuseWorktree adds a worktree at path that checks out the existing branch
+// name. A branch only origin has gets a local branch tracking it. Git refuses when another worktree already
+// has the branch checked out, and the error says so.
+func ReuseWorktree(name, path string) error {
+	args := []string{"worktree", "add", path, name}
+	if !BranchExists(name) && RemoteRefExists("origin/"+name) {
+		// Said outright: git does not guess when two remotes have the branch.
+		args = []string{"worktree", "add", "--track", "-b", name, path, "origin/" + name}
+	}
+	if _, err := git(args...); err != nil {
 		return err
 	}
 	return nil

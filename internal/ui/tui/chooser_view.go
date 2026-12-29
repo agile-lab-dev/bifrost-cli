@@ -212,15 +212,21 @@ func renderPlainChooserView(title, body, footer string) string {
 	return out.String()
 }
 
+// popupWidth is the width of the popup box on a screen width columns wide.
+func popupWidth(width int) int {
+	const full = 84
+	if width > 0 && width < full+8 {
+		// At least 36 columns where the box and its border fit; narrower panes
+		// clamp instead of overflowing.
+		return max(width-8, min(36, width-2), 1)
+	}
+	return full
+}
+
 // renderChooserPopup wraps chooser content in a bordered box so summary actions
 // can open as overlays instead of visually replacing the Ready screen.
 func renderChooserPopup(title, content string, width int) string {
-	boxWidth := 84
-	if width > 0 && width < boxWidth+8 {
-		// At least 36 columns where the box and its border fit; narrower panes
-		// clamp instead of overflowing.
-		boxWidth = max(width-8, min(36, width-2), 1)
-	}
+	boxWidth := popupWidth(width)
 	box := lipgloss.NewStyle().
 		Width(boxWidth).
 		Padding(0, 1).

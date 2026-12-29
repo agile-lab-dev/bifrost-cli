@@ -70,8 +70,8 @@ update      -> config, envvar
 3. Loop: `tui.RunChooser` returns an `Exit` and the `Edits` -> save the edits (URL change, keyring, state, config) -> act on the exit:
    quit, update, SSO login/logout, install, or `mcp.AttachBestEffort` -> `runtime.LaunchSpec`. The chooser stores nothing, and edits that
    cannot be saved reopen it ([ADR-0009](documents/architecture/adr/0009-model-launcher-choices-as-data.md)).
-   A worktree chosen in the chooser runs the Start half of the `worktree` flow before the launch; the
-   agent runs in that directory, and MCP attaches there.
+   The chooser only records the chosen worktree. The Start half of the `worktree` flow creates it before the
+   launch; the agent runs in that directory, and MCP attaches there.
 4. `runtime.RunInteractive`; on exit, back to the chooser.
 
 **Worktree flow** (`worktree/flow.go`, [ADR-0011](documents/architecture/adr/0011-start-coding-agents-in-git-worktrees.md))

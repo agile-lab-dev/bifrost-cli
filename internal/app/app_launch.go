@@ -39,6 +39,8 @@ type chooserRequest struct {
 	edits        tui.Edits // made in the last chooser and not saved
 	// worktreeScreen is the screen a failed worktree flow reopens on.
 	worktreeScreen tui.WorktreeScreen
+	// worktreeFallback is the local base offered for one that was not fetched.
+	worktreeFallback string
 }
 
 // loop opens choosers and runs sessions until the user quits.
@@ -91,6 +93,7 @@ func (l *launcher) chooseAndPrepare(ctx context.Context, request chooserRequest)
 			_, _ = fmt.Fprintf(a.errOut, "warning: %v\n", err) // nothing of the user's is lost
 		}
 		request.edits = tui.Edits{}
+		request.worktreeScreen, request.worktreeFallback = tui.WorktreeScreenNone, "" // shown once
 
 		switch choice.Exit {
 		case tui.ExitSave:
@@ -115,10 +118,17 @@ func (l *launcher) chooseAndPrepare(ctx context.Context, request chooserRequest)
 			continue
 		}
 		// The Start half of the worktree flow runs after the gateway check,
-		// so a rejected credential creates nothing.
+		// so a rejected credential creates nothing, nor does one the agent
+		// cannot use.
+		if l.worktree != "" {
+			if _, err := runtime.PrepareLaunchAuthentication(h, a.agentToken(l.profile.ID), l.virtualKey); err != nil {
+				request = chooserRequest{message: err.Error()}
+				continue
+			}
+		}
 		dir, flowErr := l.resolveWorktree()
 		if flowErr != nil {
-			request = chooserRequest{message: flowErr.Error(), worktreeScreen: flowErr.screen}
+			request = chooserRequest{message: flowErr.Error(), worktreeScreen: flowErr.screen, worktreeFallback: flowErr.fallback}
 			continue
 		}
 		spec, authErr := l.prepareLaunch(ctx, h, dir)
@@ -152,24 +162,24 @@ func (l *launcher) worktreeFlow() *tui.WorktreeFlow {
 			}
 			return options, nil
 		},
-		Validate: func(name string) error {
-			if worktree.IsValidRefName(name) {
-				return nil
+		Known: func(name string) (bool, error) {
+			_, exists, err := locate.Existing(name)
+			if err != nil || exists {
+				return exists, err
 			}
-			return fmt.Errorf("%q is not a valid branch name", name)
+			return locate.Known(name)
 		},
-		Create:      func(name, base string) (string, error) { return locate.Create(name, base) },
 		DefaultBase: locate.DefaultBase,
 		Bases:       locate.Bases,
-		LocalBase:   worktree.LocalBase,
 	}
 }
 
 // worktreeError is a failed worktree flow: the message, and the screen the
 // chooser reopens on.
 type worktreeError struct {
-	err    error
-	screen tui.WorktreeScreen
+	err      error
+	screen   tui.WorktreeScreen
+	fallback string // the local base offered for one that was not fetched
 }
 
 // Error is the message the chooser shows.
@@ -187,21 +197,36 @@ func (l *launcher) resolveWorktree() (string, *worktreeError) {
 	if a.worktree.Existing == nil {
 		return "", &worktreeError{err: errors.New("worktrees are not available here"), screen: tui.WorktreeScreenList}
 	}
-	base := l.worktreeBase
-	if base == "" && a.worktree.DefaultBase != nil {
-		base = a.worktree.DefaultBase()
-	}
-	_, _, existsErr := a.worktree.Existing(name)
+	path, exists, existsErr := a.worktree.Existing(name)
 	if existsErr != nil {
 		return "", &worktreeError{err: existsErr, screen: tui.WorktreeScreenList}
 	}
 	// The flow's Start half, which the create walks, adds .worktrees/ to the
 	// git exclude when it is not ignored yet.
-	path, _, err := a.worktree.ResolveWorktree(name, base)
-	if err != nil {
-		return "", &worktreeError{err: err, screen: tui.WorktreeScreenBase}
+	if exists {
+		l.worktreeBase = ""
+		return path, nil
 	}
+	_, _ = fmt.Fprintln(a.errOut, "Creating the worktree...") // a fetch takes a while
+	path, err := a.worktree.Create(name, l.worktreeBase)
+	if err != nil {
+		return "", createError(err)
+	}
+	l.worktreeBase = "" // the branch exists now
 	return path, nil
+}
+
+// createError is a failed create, with the screen the flow table gives it. An
+// unfetched base offers its local counterpart.
+func createError(err error) *worktreeError {
+	var unfetched *worktree.UnfetchedBase
+	switch {
+	case errors.As(err, &unfetched):
+		return &worktreeError{err: err, screen: tui.WorktreeScreenBase, fallback: unfetched.Local}
+	case errors.Is(err, worktree.ErrInvalidName):
+		return &worktreeError{err: err, screen: tui.WorktreeScreenName}
+	}
+	return &worktreeError{err: err, screen: tui.WorktreeScreenNone}
 }
 
 // save applies and stores edits. On an error the profile and the selection stay
@@ -272,6 +297,7 @@ func (l *launcher) chooserConfig(ctx context.Context, request chooserRequest) tu
 		Harnesses:              harnesses,
 		Edits:                  request.edits,
 		Worktree:               l.worktreeFlow(),
+		WorktreeFallback:       request.worktreeFallback,
 		WorktreeScreen:         request.worktreeScreen,
 		OpenBrowser:            a.browserAuthClient(l.profile.BaseURL).Open,
 		FetchModels: func(fetchCtx context.Context, requestedBaseURL, requestedVirtualKey string) ([]string, error) {

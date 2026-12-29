@@ -102,8 +102,8 @@ func TestRunNewWorktreeCreatesItBeforeStarting(t *testing.T) {
 
 	f.run()
 
-	if len(flow.created) != 1 || flow.created[0] != "feature/new from origin/main" {
-		t.Fatalf("created = %v, want the new worktree from origin/main", flow.created)
+	if len(flow.created) != 1 || flow.created[0] != "feature/new from " {
+		t.Fatalf("created = %v, want the new worktree with the base left to the flow", flow.created)
 	}
 	want := filepath.Join(f.home, ".worktrees", "feature-new")
 	if len(f.specs) != 1 || f.specs[0].Dir != want {
@@ -135,8 +135,8 @@ func TestRunWorktreeFailureReopensTheChooserWithTheError(t *testing.T) {
 	if !strings.Contains(f.configs[1].Message, "boom") {
 		t.Errorf("message = %q, want the failure", f.configs[1].Message)
 	}
-	if f.configs[1].WorktreeScreen != tui.WorktreeScreenBase {
-		t.Errorf("reopened screen = %v, want the Base screen", f.configs[1].WorktreeScreen)
+	if f.configs[1].WorktreeScreen != tui.WorktreeScreenNone {
+		t.Errorf("reopened screen = %v, want Ready", f.configs[1].WorktreeScreen)
 	}
 }
 
@@ -227,5 +227,50 @@ func TestAttachMCPRunsInTheWorktree(t *testing.T) {
 
 	if gotDir != worktreeDir {
 		t.Errorf("attachMCP dir = %q, want %q", gotDir, worktreeDir)
+	}
+}
+
+// TestRunUnfetchedBaseIsNotAcceptedByItself checks the local base is only
+// offered: the chosen base stays until the user picks another.
+func TestRunUnfetchedBaseIsNotAcceptedByItself(t *testing.T) {
+	f := newRunFixture(t, Options{})
+	f.writeConfig(`{"base_url":"https://gw.example","default_harness":"codex","default_model":"p/m"}`)
+	f.app.worktree = worktree.Locate{
+		Existing: func(string) (string, bool, error) { return "", false, nil },
+		Create: func(string, string) (string, error) {
+			return "", &worktree.UnfetchedBase{Base: "origin/main", Local: "main", Err: errors.New("offline")}
+		},
+	}
+	f.install("codex")
+	name, base := "feature/x", "origin/main"
+	f.choosers = []chooserStep{func(_ tui.ChooserConfig) (tui.ChooserResult, error) {
+		return tui.ChooserResult{Exit: tui.ExitLaunch, Edits: tui.Edits{Worktree: &name, WorktreeBase: &base}}, nil
+	}}
+
+	f.run()
+
+	got := f.configs[1]
+	if got.WorktreeScreen != tui.WorktreeScreenBase || got.WorktreeFallback != "main" || got.Saved.WorktreeBase != base {
+		t.Errorf("screen = %v, fallback = %q, base = %q", got.WorktreeScreen, got.WorktreeFallback, got.Saved.WorktreeBase)
+	}
+}
+
+// TestRunForgetsTheBaseOnceCreated checks a later start of the same worktree
+// does not ask git to create its branch again.
+func TestRunForgetsTheBaseOnceCreated(t *testing.T) {
+	f := newRunFixture(t, Options{})
+	f.writeConfig(`{"base_url":"https://gw.example","default_harness":"codex","default_model":"p/m"}`)
+	flow := &worktreeFlow{}
+	f.withWorktreeFlow(flow)
+	f.install("codex")
+	name, base := "feature/x", "origin/main"
+	f.choosers = []chooserStep{func(_ tui.ChooserConfig) (tui.ChooserResult, error) {
+		return tui.ChooserResult{Exit: tui.ExitLaunch, Edits: tui.Edits{Worktree: &name, WorktreeBase: &base}}, nil
+	}}
+
+	f.run()
+
+	if got := f.configs[len(f.configs)-1].Saved.WorktreeBase; got != "" {
+		t.Errorf("base = %q after the create, want none", got)
 	}
 }

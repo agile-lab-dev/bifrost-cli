@@ -69,8 +69,11 @@ func (m chooserModel) open(phase chooserPhase) chooserModel {
 	if field, ok := phaseFields()[phase]; ok {
 		return m.openField(field)
 	}
-	if phase == phaseHarness {
+	switch phase {
+	case phaseHarness:
 		m.harnessIdx = m.chosenHarnessIdx()
+	case phaseWorktreeList:
+		m = m.clearWorktreeFilter()
 	}
 	return m
 }
@@ -94,11 +97,15 @@ func (m chooserModel) dispatchKey(msg tea.KeyMsg) (chooserModel, tea.Cmd) {
 	if s == "ctrl+c" {
 		return m.leave(ExitDiscard)
 	}
+	if m.checking {
+		return m, nil
+	}
 	if m.prompt != promptNone {
 		return m.updatePrompt(s)
 	}
 	_, textPhase := phaseFields()[m.phase]
-	textPhase = textPhase || m.phase == phaseModel || m.editing != fieldNone
+	textPhase = textPhase || m.phase == phaseModel || m.editing != fieldNone ||
+		m.phase == phaseWorktreeList || m.phase == phaseWorktreeName || m.phase == phaseWorktreeBase
 	canTriggerUpdate := strings.TrimSpace(m.cfg.UpdateVersion) != "" && !textPhase
 	if canTriggerUpdate && (s == "y" || s == "Y") {
 		return m.leave(ExitUpdate)
@@ -116,11 +123,11 @@ func (m chooserModel) dispatchKey(msg tea.KeyMsg) (chooserModel, tea.Cmd) {
 	case phaseClaudeModels:
 		return m.updateClaudeModels(s)
 	case phaseWorktreeList:
-		return m.updateWorktreeList(s)
+		return m.updateWorktreeList(msg)
 	case phaseWorktreeName:
 		return m.updateWorktreeName(msg)
 	case phaseWorktreeBase:
-		return m.updateWorktreeBase(s)
+		return m.updateWorktreeBase(msg)
 	case phaseSummary:
 		return m.updateSummary(msg)
 	}

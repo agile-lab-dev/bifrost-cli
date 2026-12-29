@@ -11,7 +11,7 @@ func defaultTable() Table {
 		},
 		{
 			Name: "list", Kind: KindScreen, Title: "Worktree list",
-			Keys: []Edge{{"none or existing", "ready"}, {"new", "name"}, {"esc", "ready"}},
+			Keys: []Edge{{"none or existing", "ready"}, {"create", "valid"}, {"esc", "ready"}},
 		},
 		{
 			Name: "name", Kind: KindScreen, Title: "Name",
@@ -26,16 +26,19 @@ func defaultTable() Table {
 			Yes: "ready", No: "known",
 		},
 		{
-			Name: "known", Kind: KindQuery, Title: "git show-ref --verify --quiet refs/heads/{name}",
-			Yes: "name", No: "base",
+			// A branch that exists is checked out as it is: no base is asked.
+			Name: "known", Kind: KindQuery, Title: "Is {name} already a local or origin branch?",
+			Yes: "ready", No: "base",
 		},
 		{
+			// The base of a new branch, the default preselected. The command
+			// line answers it in advance.
 			Name: "base", Kind: KindScreen, Title: "Base",
-			Keys: []Edge{{"enter", "ready"}, {"esc", "name"}},
+			Keys: []Edge{{"enter", "ready"}, {"esc", "list"}},
 		},
 
-		// Start
 		{
+			// Start
 			Name: "there", Kind: KindQuery, Title: "Is the chosen directory there?",
 			Yes: "agent", No: "ignored",
 		},
@@ -48,8 +51,19 @@ func defaultTable() Table {
 			OK: "remote", Fails: "ready",
 		},
 		{
+			// With no base chosen, a branch that exists, here or on origin,
+			// checks out; otherwise a new branch is created from the base.
+			Name: "reuse", Kind: KindQuery, Title: "No base chosen, and {name} a local or origin branch?",
+			Yes: "checkout", No: "create",
+		},
+		{
+			// A worktree of an existing branch: no new branch, no base.
+			Name: "checkout", Kind: KindAction, Title: "git worktree add {name} {path}",
+			OK: "copy", Fails: "ready",
+		},
+		{
 			Name: "remote", Kind: KindQuery, Title: "git show-ref --verify --quiet refs/remotes/{base}",
-			Yes: "fetch", No: "create",
+			Yes: "fetch", No: "reuse",
 		},
 		{
 			Name: "fetch", Kind: KindAction, Title: "git fetch origin {branch}",

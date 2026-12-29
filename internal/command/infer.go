@@ -312,15 +312,15 @@ func (r *Runner) runHarness(ctx context.Context, env *environment, args []string
 			return fmt.Errorf("gateway preflight failed: %w", err)
 		}
 	}
-	// The flow runs after the gateway check: a rejected credential creates
-	// nothing.
-	dir, err := r.worktreeDir(flags)
-	if err != nil {
-		return err
-	}
 	credentials := env.Client.CredentialsSnapshot()
 	agentToken := strings.TrimSpace(credentials.AgentToken)
 	tokenHelperCommand, err := runtime.PrepareLaunchAuthentication(agent, agentToken, credentials.VirtualKey)
+	if err != nil {
+		return err
+	}
+	// The flow runs after the credential checks: a rejected credential creates
+	// nothing.
+	dir, err := r.worktreeDir(flags)
 	if err != nil {
 		return err
 	}

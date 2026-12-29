@@ -24,14 +24,22 @@ the worktree stays, and the next start reuses it as it is.
 ## In the launcher
 
 The Ready screen has a **Worktree** row and a `w` key, inside a git repository.
-The list shows every worktree git knows, wherever it is. Choose an existing one
-to start there, or `n` to name a new one.
+The list shows every worktree git knows, wherever it is. Typing filters the
+list; `Esc` clears the filter, or leaves the list when it is empty. Choose an
+existing worktree to start there.
 
-A new worktree always gets a new branch. An invalid name, or the name of an
-existing branch, keeps the Name screen open with the reason.
+Typing a name no listed branch has adds a row that creates a worktree of that
+branch. A branch that exists, locally or on `origin`, is checked out. For a new
+branch the Base screen asks what it forks from: the default first, then the
+other local and `origin` branches, filtered as you type. An invalid name opens
+the Name screen with the reason. A name whose folder under `.worktrees/` holds
+another branch (`feature-x` and `feature/x`) is an error.
 
-The Base screen lists the branches the new worktree can branch from: the
-default first, then the other local and `origin` branches. Move with up/down.
+The screens only record your choice. Bifrost creates the worktree when you start
+the agent, so quitting or changing your mind first creates nothing. Until then
+the list shows it as "created at start". When the
+chosen base cannot be fetched at that point, the Base screen reopens with the
+local branch preselected; choose it and start the agent again.
 
 The chosen worktree lasts until the launcher closes. It is never saved.
 Outside a git repository there is no Worktree row and no `w`.
@@ -45,7 +53,9 @@ bifrost --worktree feature/x codex
 ```
 
 `--worktree NAME` answers the Worktree screen in advance: an existing worktree
-of that name is reused, and a new one is created when there is none.
+of that name is reused, and a new one is created when there is none. Without
+`--worktree-base`, a new worktree forks from the default base, and the name of
+an existing local or `origin` branch checks that branch out.
 `--worktree-base BRANCH` chooses the base of a new worktree; it is an error
 without `--worktree`, or for a worktree that already exists.
 
@@ -61,7 +71,7 @@ flowchart TD
     ready -->|w| list
     ready -->|start| there
     list -->|none or existing| ready
-    list -->|new| name
+    list -->|create| valid
     list -->|esc| ready
     name -->|enter| valid
     name -->|esc| list
@@ -69,17 +79,20 @@ flowchart TD
     valid -->|no| name
     listed -->|yes| ready
     listed -->|no| known
-    known -->|yes| name
+    known -->|yes| ready
     known -->|no| base
     base -->|enter| ready
-    base -->|esc| name
+    base -->|esc| list
     there -->|yes| agent
     there -->|no| ignored
     ignored -->|yes| remote
     ignored -->|no| exclude
     exclude -->|ok| remote
+    reuse -->|yes| checkout
+    reuse -->|no| create
+    checkout -->|ok| copy
     remote -->|yes| fetch
-    remote -->|no| create
+    remote -->|no| reuse
     fetch -->|ok| create
     local -->|ok| base
     create -->|ok| copy
@@ -94,6 +107,9 @@ Any other failure returns to Ready with the error.
 
 - On the command line, the gateway check runs before the flow, so a rejected
   credential creates nothing.
+- A new worktree gets a new branch, forked from the base. The name of a branch
+  that exists checks that branch out instead, in the launcher and on the
+  command line.
 - The default base is the first that exists of `origin/main`, `origin/master`,
   `origin/develop` and `origin/dev`, then the alphabetically first `origin`
   branch. With no `origin` branches, it is the current branch. The chosen base

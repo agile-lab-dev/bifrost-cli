@@ -1,5 +1,7 @@
 package worktree
 
+import "fmt"
+
 // Locate resolves a worktree name for the command line: it reports whether
 // the worktree exists, and where it is, and creates a new one from base when
 // it does not exist. It is the command-line counterpart of the flow's Choose
@@ -10,6 +12,8 @@ type Locate struct {
 	// Create adds a new worktree named name from base and returns its path. It
 	// walks the flow table's start half: exclude, fetch, create, copy.
 	Create func(name, base string) (string, error)
+	// Known reports whether name is already a branch, which needs no base.
+	Known func(name string) (bool, error)
 	// DefaultBase returns the branch a new worktree branches from, when the
 	// user does not choose one.
 	DefaultBase func() string
@@ -30,19 +34,24 @@ func DefaultLocate() Locate {
 					return item.Path, true, nil
 				}
 			}
+			if !IsValidRefName(name) {
+				return "", false, nil // ".." would be the main checkout; Create rejects it
+			}
 			path, err := Path(name)
 			if err != nil {
 				return "", false, err
 			}
-			ok, err := IsWorktree(path)
+			item, ok, err := worktreeAt(list, path)
+			if err == nil && ok && item.Branch != "" { // detached: mid-rebase, say
+				// Slashes become dashes, so two branches can share a folder.
+				return "", false, fmt.Errorf("%s already holds the worktree of branch %q", path, item.Branch)
+			}
 			return path, ok, err
 		},
+		Known:       Known,
 		DefaultBase: DefaultBase,
 		Bases:       Bases,
 		Create: func(name, base string) (string, error) {
-			if base == "" {
-				base = DefaultBase()
-			}
 			return NewFlow().Create(name, base)
 		},
 	}

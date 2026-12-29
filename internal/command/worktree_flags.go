@@ -56,7 +56,7 @@ func (r *Runner) harnessFlagSet(agentID string, args []string) (*flag.FlagSet, r
 
 // validateWorktreeFlags checks the two worktree flags before anything starts.
 // exists reports whether the worktree already exists: --worktree-base belongs
-// to a new worktree only, and a new worktree always gets a new branch.
+// to a new worktree only.
 func validateWorktreeFlags(name, base string, exists bool) error {
 	if base != "" && name == "" {
 		return fmt.Errorf("--worktree-base requires --worktree")

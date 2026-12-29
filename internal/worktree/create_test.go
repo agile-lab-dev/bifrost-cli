@@ -57,6 +57,9 @@ func TestCreateReportsAnUnfetchedBase(t *testing.T) {
 		if unfetched.Base != "origin/main" || unfetched.Local != "main" {
 			t.Errorf("unfetched = %q, %q; want origin/main, main", unfetched.Base, unfetched.Local)
 		}
+		if unfetched.Err == nil {
+			t.Error("the fetch error is lost")
+		}
 		if _, statErr := os.Stat(filepath.Join(r.path, ".worktrees", "new")); !os.IsNotExist(statErr) {
 			t.Error("the worktree was created anyway")
 		}

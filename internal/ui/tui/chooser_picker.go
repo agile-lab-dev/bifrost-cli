@@ -185,23 +185,12 @@ func (m chooserModel) renderModelPicker(accent, label, hint lipgloss.Style) stri
 		}
 		content.WriteString("\n")
 	} else {
-		start, end := scrollWindow(m.modelIdx, len(visible), maxShow)
-		if start > 0 {
-			content.WriteString(hint.Render(fmt.Sprintf("  ... %d more above", start)))
-			content.WriteString("\n")
-		}
-		for i := start; i < end; i++ {
+		writeScrolled(&content, hint, m.modelIdx, len(visible), maxShow, func(i int) string {
 			if i == m.modelIdx && !m.modelManualSelected {
-				content.WriteString(accent.Render("> " + visible[i]))
-			} else {
-				content.WriteString("  " + visible[i])
+				return accent.Render("> " + visible[i])
 			}
-			content.WriteString("\n")
-		}
-		if end < len(visible) {
-			content.WriteString(hint.Render(fmt.Sprintf("  ... %d more below", len(visible)-end)))
-			content.WriteString("\n")
-		}
+			return "  " + visible[i]
+		})
 		content.WriteString(hint.Render(fmt.Sprintf("  %d/%d models", len(visible), len(m.models))))
 		content.WriteString("\n")
 	}
@@ -287,6 +276,21 @@ func normalizeModelSearchText(value string) string {
 		}
 	}
 	return b.String()
+}
+
+// writeScrolled writes the rows of a list that fit in maxRows around cursor,
+// with a hint for those above and below.
+func writeScrolled(b *strings.Builder, hint lipgloss.Style, cursor, total, maxRows int, row func(i int) string) {
+	start, end := scrollWindow(cursor, total, maxRows)
+	if start > 0 {
+		b.WriteString(hint.Render(fmt.Sprintf("  ... %d more above", start)) + "\n")
+	}
+	for i := start; i < end; i++ {
+		b.WriteString(row(i) + "\n")
+	}
+	if end < total {
+		b.WriteString(hint.Render(fmt.Sprintf("  ... %d more below", total-end)) + "\n")
+	}
 }
 
 // scrollWindow calculates the visible range [start, end) for a scrollable list,
