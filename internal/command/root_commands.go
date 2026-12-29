@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"strings"
+
+	"github.com/maximhq/bifrost/cli/internal/harness"
 )
 
 type commandHandler func(*Runner, context.Context, *environment, []string) error
@@ -119,11 +121,15 @@ var commandSpecs = map[string]commandSpec{
 	},
 }
 
-// configureCredentialRequirements lets vscode list models with an SSO session;
-// every other agent persists the virtual key itself.
+// configureCredentialRequirements lets vscode, and the agents that store no
+// credential, list models with an SSO session; the others persist the virtual
+// key itself.
 func configureCredentialRequirements(args []string) credentialRequirements {
-	if len(args) > 0 && args[0] == vscodeAgent {
-		return credentialsInference
+	if len(args) > 0 {
+		agent, _ := harness.Get(args[0])
+		if args[0] == vscodeAgent || agent.WriteCommandConfig != nil {
+			return credentialsInference
+		}
 	}
 	return credentialVirtualKey
 }

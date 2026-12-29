@@ -71,9 +71,18 @@ func TestConfigurePiStoresNoCredential(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			f := newPiFixture(t)
 			f.secrets[stored.kind] = stored.value
+			var sent []string
+			f.runner.HTTPClient.Transport = testRoundTripFunc(func(request *http.Request) (*http.Response, error) {
+				sent = append(sent, request.Header.Get("Authorization")+request.Header.Get("x-bf-vk"))
+				return modelsOnly(t)(request)
+			})
 			const auth = `{"other":{"type":"api_key","key":"keep"}}`
 			f.write(f.auth, auth)
 			f.must("configure", "pi", "--model", "p/m")
+			// The model list needs the credential.
+			if len(sent) != 1 || !strings.Contains(sent[0], stored.value) {
+				t.Fatalf("model list sent %q", sent)
+			}
 			if f.read(f.auth) != auth {
 				t.Fatalf("auth.json = %s", f.read(f.auth))
 			}
