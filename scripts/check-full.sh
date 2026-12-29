@@ -25,7 +25,14 @@ licenses=MIT,MIT-0,BSD-2-Clause,BSD-3-Clause,Apache-2.0,ISC,PSF-2.0,Unlicense,MP
 for os in linux darwin windows; do
   go run -exec "env GOOS=$os" "$lint" run --allow-parallel-runners
   # deadcode exits 0 even with findings.
-  dead=$(go run -exec "env GOOS=$os" golang.org/x/tools/cmd/deadcode@v0.54.0 -test ./...)
+  # Without -test, deadcode measures production reachability only, so a
+  # function kept alive just by its own tests is reported. Every finding
+  # must be wired or deleted (ADR-0002: no accepted findings).
+  # internal/testenv is declared test-only by docs/ARCHITECTURE.md
+  # § Dependencies, and the architecture test holds that rule, so it is
+  # filtered here. Nothing else is filtered.
+  raw=$(go run -exec "env GOOS=$os" golang.org/x/tools/cmd/deadcode@v0.54.0 ./...)
+  dead=$(printf '%s\n' "$raw" | grep -v 'internal/testenv/' || true)
   if [[ -n $dead ]]; then
     printf 'dead code (%s):\n%s\n' "$os" "$dead" >&2
     exit 1

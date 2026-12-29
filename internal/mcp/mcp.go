@@ -16,7 +16,8 @@ import (
 
 // AttachBestEffort attempts to register the Bifrost MCP server with the harness.
 // For Claude Code it auto-attaches via the CLI; for other harnesses it prints manual instructions.
-func AttachBestEffort(ctx context.Context, stdout, stderr io.Writer, h harness.Harness, baseURL, vk string) {
+// dir is where the harness runs: the worktree, when the agent starts in one.
+func AttachBestEffort(ctx context.Context, stdout, stderr io.Writer, h harness.Harness, baseURL, vk, dir string) {
 	mcpURL, err := apis.BuildEndpoint(baseURL, "/mcp")
 	if err != nil {
 		fmt.Fprintf(stderr, "warning: invalid MCP URL: %v\n", err)
@@ -40,6 +41,7 @@ func AttachBestEffort(ctx context.Context, stdout, stderr io.Writer, h harness.H
 		tCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 		defer cancel()
 		cmd := exec.CommandContext(tCtx, "claude", "mcp", "add", "--transport", "http", "bifrost", mcpURL)
+		cmd.Dir = dir
 		if err := cmd.Run(); err != nil {
 			fmt.Fprintf(stderr, "warning: auto MCP add failed. Run: claude mcp add --transport http bifrost %s\n", mcpURL)
 			return
@@ -64,6 +66,7 @@ func AttachBestEffort(ctx context.Context, stdout, stderr io.Writer, h harness.H
 	tCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(tCtx, "claude", "mcp", "add-json", "bifrost", payload)
+	cmd.Dir = dir
 	if err := cmd.Run(); err != nil {
 		fmt.Fprintf(stderr, "warning: auto MCP add failed. Run: claude mcp add-json bifrost '<payload>' (with your Authorization header)\n")
 		return

@@ -68,6 +68,7 @@ const (
 	promptSignOut
 	promptInstall // a dialog of its own, before the installation
 	promptUpdate  // a dialog of its own, before the chooser
+	promptRemoveWorktree
 )
 
 // answer is one button of a prompt.
@@ -85,6 +86,8 @@ type prompt struct {
 	hint    string
 	start   int // the answer highlighted first
 	answers []answer
+	// then, when set, is what accepting does instead of leaving the chooser.
+	then func(chooserModel) (chooserModel, tea.Cmd)
 }
 
 // yesNo are the answers of a prompt; exit is where yes leads from the chooser.
@@ -102,6 +105,11 @@ func prompts() map[promptKind]prompt {
 			title: "Sign out", text: chooserModel.signOutText, start: 1,
 			hint:    "left/right: choose  enter: confirm  y/n: quick choice  esc: cancel",
 			answers: yesNo(ExitLogout),
+		},
+		promptRemoveWorktree: {
+			title: "Delete worktree", text: chooserModel.removeWorktreeText, start: 1,
+			hint:    "left/right: choose  enter: confirm  y/n: quick choice  esc: cancel",
+			answers: yesNo(ExitDiscard), then: chooserModel.removeWorktree,
 		},
 		promptInstall: {
 			title: "Install coding agent",
@@ -158,6 +166,9 @@ func (m chooserModel) updatePrompt(key string) (chooserModel, tea.Cmd) {
 	m.prompt, m.promptIdx = promptNone, 0
 	if !p.answers[picked].accepts {
 		return m, nil
+	}
+	if p.then != nil {
+		return p.then(m)
 	}
 	return m.leave(p.answers[picked].exit)
 }

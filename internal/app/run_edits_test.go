@@ -151,7 +151,7 @@ func TestRunLaunchesUneditedDespiteSaveFailure(t *testing.T) {
 
 	f.run()
 
-	f.wantCalls(checked, "chooser", `attachMCP codex https://gw.example ""`, "run codex", "chooser")
+	f.wantCalls(checked, "chooser", `attachMCP codex https://gw.example "" `, "run codex", "chooser")
 	if !strings.HasPrefix(f.errOut.String(), "warning: ") {
 		t.Errorf("stderr = %q", f.errOut.String())
 	}

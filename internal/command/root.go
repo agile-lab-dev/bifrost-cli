@@ -18,6 +18,7 @@ import (
 	"github.com/maximhq/bifrost/cli/internal/output"
 	"github.com/maximhq/bifrost/cli/internal/secrets"
 	"github.com/maximhq/bifrost/cli/internal/update"
+	"github.com/maximhq/bifrost/cli/internal/worktree"
 )
 
 // BuildInfo contains version metadata injected while building the CLI.
@@ -93,6 +94,9 @@ type Runner struct {
 	OpenBrowser func(string) error
 	// checkOnly stops an invocation once its syntax is validated; see check.go.
 	checkOnly bool
+	// worktrees locates and creates worktrees for `bifrost run --worktree`;
+	// nil means the real git commands.
+	worktrees worktree.Locate
 }
 
 // New creates a command runner backed by the system keyring.
@@ -113,6 +117,9 @@ func (r *Runner) setDefaults() {
 	}
 	if r.Secrets == nil {
 		r.Secrets = secrets.Keyring{}
+	}
+	if r.worktrees.Existing == nil && r.worktrees.Create == nil {
+		r.worktrees = worktree.DefaultLocate()
 	}
 }
 
@@ -184,11 +191,7 @@ func (r *Runner) Run(ctx context.Context, args []string) error {
 		return ignoreFlagHelp(spec.handler(r, ctx, env, commandArgs))
 	}
 	if _, ok := harness.Get(name); ok {
-		env, envErr := r.resolveEnvironment(globals, credentialsInference)
-		if envErr != nil {
-			return envErr
-		}
-		return ignoreFlagHelp(r.runHarness(ctx, env, append([]string{name}, normalizeHarnessAliasArgs(commandArgs)...)))
+		return r.dispatchHarness(ctx, globals, name, commandArgs)
 	}
 	if _, ok := resourceRegistry[name]; ok {
 		env, envErr := r.resolveEnvironment(globals, resourceCredentialRequirements(name, commandArgs))
@@ -198,6 +201,19 @@ func (r *Runner) Run(ctx context.Context, args []string) error {
 		return ignoreFlagHelp(r.runResource(ctx, env, name, commandArgs))
 	}
 	return unknownName(name)
+}
+
+// dispatchHarness runs an agent named directly, as an alias or after \`run\`.
+func (r *Runner) dispatchHarness(ctx context.Context, globals globalOptions, name string, commandArgs []string) error {
+	normalized := append([]string{name}, normalizeHarnessAliasArgs(commandArgs)...)
+	if err := r.checkWorktreeFlagsEarly(normalized); err != nil {
+		return err
+	}
+	env, envErr := r.resolveEnvironment(globals, credentialsInference)
+	if envErr != nil {
+		return envErr
+	}
+	return ignoreFlagHelp(r.runHarness(ctx, env, normalized))
 }
 
 // unknownName rejects a first argument that is neither a command nor a flag.
@@ -213,6 +229,7 @@ func launcherFlags(options *app.Options) *flag.FlagSet {
 	fs := flag.NewFlagSet("bifrost launch", flag.ContinueOnError)
 	fs.StringVar(&options.Config, "config", "", "path to config.json")
 	fs.BoolVar(&options.NoResume, "no-resume", false, "skip resume flow and open setup")
+	fs.StringVar(&options.Worktree, "worktree", "", "start the agent in a worktree named NAME")
 	return fs
 }
 
@@ -221,16 +238,48 @@ func (r *Runner) runLauncher(ctx context.Context, args []string) error {
 	var options app.Options
 	fs := launcherFlags(&options)
 	fs.SetOutput(r.ErrOut)
-	if err := r.parse(fs, args); err != nil {
+	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return nil
 		}
 		return err
 	}
-	if len(fs.Args()) > 0 {
-		return fmt.Errorf("unexpected launcher arguments: %s", strings.Join(fs.Args(), " "))
+	if r.checkOnly && fs.NArg() == 0 {
+		return errParsed
+	}
+	// "bifrost --worktree NAME codex" answers the flow in advance and starts
+	// the agent directly; the flags before the agent name belong to Bifrost.
+	if rest := fs.Args(); len(rest) > 0 {
+		if _, ok := harness.Get(rest[0]); ok {
+			return r.runHarnessFromLauncher(ctx, options, rest)
+		}
+		return fmt.Errorf("unexpected launcher arguments: %s", strings.Join(rest, " "))
 	}
 	options.Version, options.Commit = r.Build.Version, r.Build.Commit
 	application := app.New(r.In, r.Out, r.ErrOut, options)
 	return application.Run(ctx)
+}
+
+// runHarnessFromLauncher runs an agent named after launcher flags. The
+// launcher's worktree flag is the run flag of the same name.
+func (r *Runner) runHarnessFromLauncher(ctx context.Context, options app.Options, rest []string) error {
+	globals, remaining, err := r.parseGlobals([]string{"--worktree", options.Worktree, rest[0]})
+	if err != nil {
+		return err
+	}
+	if len(remaining) == 0 {
+		return fmt.Errorf("unexpected launcher arguments: %s", strings.Join(rest, " "))
+	}
+	env, envErr := r.resolveEnvironment(globals, credentialsInference)
+	if envErr != nil {
+		return envErr
+	}
+	// The checkOnly runner validates the flags and stops before any effect.
+	if r.checkOnly {
+		if _, _, err := r.harnessFlagSet(remaining[0], append([]string{"--worktree", options.Worktree}, remaining[1:]...)); err != nil {
+			return err
+		}
+		return errParsed
+	}
+	return ignoreFlagHelp(r.runHarness(ctx, env, remaining))
 }

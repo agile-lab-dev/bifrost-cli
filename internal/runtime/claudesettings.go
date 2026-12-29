@@ -18,7 +18,7 @@ import (
 // argument, which is removed from the returned agent arguments.
 func claudeLaunchSettings(spec LaunchSpec, env, managed []string) (rest []string, path string, cleanup func(), err error) {
 	rest, flag := cutSettingsFlag(spec.Args)
-	settings := carriedSettings(rest)
+	settings := carriedSettings(spec.Dir, rest)
 	if flag != "" {
 		own, err := readSettingsValue(flag)
 		if err != nil {
@@ -53,17 +53,24 @@ func claudeLaunchSettings(spec LaunchSpec, env, managed []string) (rest []string
 // settings.json: nothing when --setting-sources leaves it out, and nothing the
 // project sets, because --settings would outrank it. Claude reads the user file
 // itself, so leaving a value out loses none.
-func carriedSettings(args []string) map[string]any {
+func carriedSettings(launchDir string, args []string) map[string]any {
 	if sources, ok := flagValue(args, "--setting-sources"); ok && !slices.Contains(strings.Split(sources, ","), "user") {
 		return map[string]any{}
 	}
 	settings := savedClaudeSettings()
-	dropSettings(settings, settingsFile(filepath.Join(".claude", "settings.json")))
-	// Claude also reads settings.local.json from parent directories.
-	dir, err := os.Getwd()
+	dir := launchDir
+	if dir == "" {
+		var err error
+		if dir, err = os.Getwd(); err != nil {
+			return settings
+		}
+	}
+	dir, err := filepath.Abs(dir)
 	if err != nil {
 		return settings
 	}
+	dropSettings(settings, settingsFile(filepath.Join(dir, ".claude", "settings.json")))
+	// Claude also reads settings.local.json from parent directories.
 	for {
 		dropSettings(settings, settingsFile(filepath.Join(dir, ".claude", "settings.local.json")))
 		parent := filepath.Dir(dir)

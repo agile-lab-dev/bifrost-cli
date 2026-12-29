@@ -83,7 +83,7 @@ List flags: --limit N | --offset N | --search TERM | --sort-by FIELD | --order O
 $ bifrost request --help
 Usage: bifrost request <METHOD> <PATH> [--query key=value] [--header 'Name: value'] [--body VALUE|--file PATH] [--auth auto|none|management|inference|agent] [--project-id ID|--project-name NAME] [--stream]
 $ bifrost run --help
-Usage: bifrost run <antigravity|claude|codex|copilot|opencode|pi> [--model MODEL] [--project-id ID|--project-name NAME] [--skip-verify] [-- agent arguments]
+Usage: bifrost run <antigravity|claude|codex|copilot|opencode|pi> [--model MODEL] [--project-id ID|--project-name NAME] [--worktree NAME [--worktree-base BRANCH]] [--skip-verify] [-- agent arguments]
 $ bifrost status --help
 Usage: bifrost status
 $ bifrost unconfigure --help
@@ -105,6 +105,8 @@ Usage of bifrost launch:
     	path to config.json
   -no-resume
     	skip resume flow and open setup
+  -worktree string
+    	start the agent in a worktree named NAME
 $ bifrost claude --help
 Usage: bifrost claude [--model MODEL] [--project-id ID|--project-name NAME] [--skip-verify] [-- agent arguments]
 $ bifrost auth clear-management-key --help

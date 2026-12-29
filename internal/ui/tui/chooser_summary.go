@@ -17,6 +17,7 @@ const (
 	summaryActionHarness
 	summaryActionModel
 	summaryActionClaudeModels
+	summaryActionWorktree
 	summaryActionDashboard
 	summaryActionDocs
 	summaryActionIssues
@@ -62,6 +63,10 @@ func summaryRows() []summaryRow {
 			value: chooserModel.enterpriseSSOSummary, run: chooserModel.requestEnterpriseAuth,
 		},
 		{action: summaryActionVirtualKey, label: "Virtual key", value: chooserModel.virtualKeySummary, run: editRow(fieldVirtualKey)},
+		{
+			action: summaryActionWorktree, label: "Worktree", requires: gateway, shown: chooserModel.showsWorktreeRow,
+			value: chooserModel.worktreeSummary, run: chooserModel.openWorktreeList,
+		},
 		{action: summaryActionLaunch, label: "Start", requires: gateway, gap: true, value: chooserModel.startSummary, run: chooserModel.launch},
 		{
 			action: summaryActionDashboard, label: "Dashboard", value: chooserModel.dashboardSummary,
@@ -175,12 +180,6 @@ func (m chooserModel) showClaudeModels() (chooserModel, tea.Cmd) {
 func (m chooserModel) isClaude() bool { return m.currentHarness().ID == "claude" }
 
 func (m chooserModel) modelManaged() bool { return !m.currentHarness().SupportsModelOverride }
-
-// editInPlace edits a field on its Ready-screen row.
-func (m chooserModel) editInPlace(field textField) chooserModel {
-	m.editing = field
-	return m.openField(field)
-}
 
 // openDashboard opens the gateway's web UI, if there is a base URL.
 func (m chooserModel) openDashboard() tea.Cmd {

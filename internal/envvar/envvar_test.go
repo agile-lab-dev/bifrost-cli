@@ -22,7 +22,8 @@ func TestNamesAreDeclaredOnlyHere(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if entry.IsDir() && entry.Name() == "node_modules" {
+		// Hidden directories hold no code of this module: .worktrees has whole checkouts.
+		if name := entry.Name(); entry.IsDir() && (name == "node_modules" || name != ".." && strings.HasPrefix(name, ".")) {
 			return filepath.SkipDir
 		}
 		if entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {

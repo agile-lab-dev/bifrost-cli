@@ -38,6 +38,7 @@ export default defineConfig({
             'guides/vscode',
             'guides/enterprise-sso',
             'guides/projects',
+            'guides/worktrees',
             'guides/management',
           ],
         },

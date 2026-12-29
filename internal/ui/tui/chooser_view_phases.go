@@ -25,6 +25,12 @@ func (m chooserModel) viewPhase(body *strings.Builder, st chooserStyles, w int) 
 		return m.viewModelPicker(body, st, w)
 	case phaseClaudeModels:
 		return m.viewClaudeModels(body, st, w)
+	case phaseWorktreeList:
+		return m.viewWorktreeList(body, st, w)
+	case phaseWorktreeName:
+		return m.viewWorktreeName(body, st, w)
+	case phaseWorktreeBase:
+		return m.viewWorktreeBase(body, st, w)
 	case phaseSummary:
 		return m.viewSummary(body, st)
 	}

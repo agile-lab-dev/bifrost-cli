@@ -49,6 +49,17 @@ bifrost claude --resume
 bifrost codex exec "summarize this repository" --json
 ```
 
+Start an agent in a git worktree with `--worktree`:
+
+```bash
+bifrost run codex --worktree feature/x --worktree-base main
+bifrost --worktree feature/x codex
+```
+
+After an agent alias, `--worktree` belongs to the agent: `bifrost codex --worktree x`
+passes the flag to Codex. Put Bifrost flags before the agent name. See
+[Worktrees](/bifrost-cli/guides/worktrees/).
+
 Launcher sessions use temporary configuration where required. Persistent native
 configuration is explicit and reversible:
 

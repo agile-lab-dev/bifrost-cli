@@ -25,7 +25,8 @@ import (
 const docsRoot = "../../website/src/content/docs/"
 
 // checkGeneratedBlock keeps a generated block of a site page current.
-// 'go test ./internal/command ./internal/ui/tui -run Docs -update' rewrites it.
+// 'go test ./internal/command ./internal/ui/tui ./internal/worktree -run Docs -update'
+// rewrites it.
 func checkGeneratedBlock(t *testing.T, page, name, want string) {
 	t.Helper()
 	testenv.CheckGenerated(t, docsRoot+page, name, want, *updateGolden)
@@ -320,7 +321,7 @@ func TestDocsEnvironmentVariables(t *testing.T) {
 
 func TestDocsLauncherFlags(t *testing.T) {
 	var rows [][]string
-	values := map[string]string{"config": "PATH"}
+	values := map[string]string{"config": "PATH", "worktree": "NAME"}
 	var options app.Options
 	launcherFlags(&options).VisitAll(func(f *flag.Flag) {
 		name := strings.TrimSpace("--" + f.Name + " " + values[f.Name])

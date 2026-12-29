@@ -32,6 +32,10 @@ func (m chooserModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case modelsMsg:
 		return m.applyModels(msg), nil
 
+	case worktreesMsg:
+		next, cmd := m.applyWorktrees(msg)
+		return next, cmd
+
 	case openedMsg:
 		m.message = msg.notice
 		return m, nil
@@ -45,7 +49,7 @@ func (m chooserModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (m chooserModel) updateKey(msg tea.KeyMsg) (chooserModel, tea.Cmd) {
 	next, cmd := m.dispatchKey(msg)
 	if next.phase != m.phase {
-		next.message, next.loadErr, next.urlRejected = "", "", false
+		next.message, next.failure, next.loadErr, next.urlRejected = "", "", "", false
 	}
 	if next.chosen.BaseURL != m.chosen.BaseURL || next.chosen.VirtualKey != m.chosen.VirtualKey {
 		checked, check := next.startCheck()
@@ -65,8 +69,11 @@ func (m chooserModel) open(phase chooserPhase) chooserModel {
 	if field, ok := phaseFields()[phase]; ok {
 		return m.openField(field)
 	}
-	if phase == phaseHarness {
+	switch phase {
+	case phaseHarness:
 		m.harnessIdx = m.chosenHarnessIdx()
+	case phaseWorktreeList:
+		m = m.clearWorktreeFilter()
 	}
 	return m
 }
@@ -90,11 +97,15 @@ func (m chooserModel) dispatchKey(msg tea.KeyMsg) (chooserModel, tea.Cmd) {
 	if s == "ctrl+c" {
 		return m.leave(ExitDiscard)
 	}
+	if m.checking {
+		return m, nil
+	}
 	if m.prompt != promptNone {
 		return m.updatePrompt(s)
 	}
 	_, textPhase := phaseFields()[m.phase]
-	textPhase = textPhase || m.phase == phaseModel || m.editing != fieldNone
+	textPhase = textPhase || m.phase == phaseModel || m.editing != fieldNone ||
+		m.phase == phaseWorktreeList || m.phase == phaseWorktreeName || m.phase == phaseWorktreeBase
 	canTriggerUpdate := strings.TrimSpace(m.cfg.UpdateVersion) != "" && !textPhase
 	if canTriggerUpdate && (s == "y" || s == "Y") {
 		return m.leave(ExitUpdate)
@@ -111,6 +122,12 @@ func (m chooserModel) dispatchKey(msg tea.KeyMsg) (chooserModel, tea.Cmd) {
 		return m.updateModelPicker(msg)
 	case phaseClaudeModels:
 		return m.updateClaudeModels(s)
+	case phaseWorktreeList:
+		return m.updateWorktreeList(msg)
+	case phaseWorktreeName:
+		return m.updateWorktreeName(msg)
+	case phaseWorktreeBase:
+		return m.updateWorktreeBase(msg)
 	case phaseSummary:
 		return m.updateSummary(msg)
 	}

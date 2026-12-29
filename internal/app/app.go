@@ -19,6 +19,7 @@ import (
 	"github.com/maximhq/bifrost/cli/internal/sessionauth"
 	"github.com/maximhq/bifrost/cli/internal/ui/tui"
 	"github.com/maximhq/bifrost/cli/internal/update"
+	"github.com/maximhq/bifrost/cli/internal/worktree"
 )
 
 // Options holds the CLI flags and build metadata passed to the application.
@@ -27,6 +28,8 @@ type Options struct {
 	Commit   string
 	NoResume bool
 	Config   string
+	// Worktree is the worktree the launcher starts in, from --worktree.
+	Worktree string
 }
 
 // App is the main Bifrost CLI application. It manages configuration, state,
@@ -44,6 +47,8 @@ type App struct {
 	httpClient   *http.Client
 	openBrowser  func(string) error
 	collaborators
+	// worktree locates and creates the worktrees the launcher starts agents in.
+	worktree worktree.Locate
 
 	statePath    string
 	configPath   string
@@ -59,6 +64,7 @@ func New(in io.Reader, out, errOut io.Writer, opts Options) *App {
 		opts:   opts,
 
 		collaborators: realCollaborators(),
+		worktree:      worktree.DefaultLocate(),
 	}
 }
 
@@ -95,7 +101,7 @@ func (a *App) Run(ctx context.Context) error {
 
 	l := &launcher{
 		app: a, profile: activeProfile, selection: selection,
-		updateVersion: updateVersion,
+		updateVersion: updateVersion, worktree: strings.TrimSpace(a.opts.Worktree),
 	}
 	return l.loop(ctx)
 }

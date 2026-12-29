@@ -34,7 +34,9 @@ type LaunchSpec struct {
 	TokenHelperCommand string
 	Model              string
 	ClaudeModels       map[string]string // per-role models; Claude only
-	Args               []string
+	// Dir is where the agent runs; empty means the current directory.
+	Dir  string
+	Args []string
 	// Models tells the harnesses that list models what the gateway offers.
 	Models harness.ModelLookup
 }
@@ -194,6 +196,7 @@ func PrepareCommand(ctx context.Context, spec LaunchSpec) (*PreparedCmd, error) 
 
 	cmd := exec.CommandContext(ctx, spec.Harness.Binary, args...)
 	cmd.Env = env
+	cmd.Dir = spec.Dir
 
 	return &PreparedCmd{Cmd: cmd, Cleanup: func() { runCleanup(cleanupFunctions) }}, nil
 }
