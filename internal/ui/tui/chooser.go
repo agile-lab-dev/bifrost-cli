@@ -52,6 +52,12 @@ type ChooserConfig struct {
 	// Edits were made in an earlier chooser and could not be saved. Saved does
 	// not hold them.
 	Edits Edits
+	// Worktree is the worktree flow; nil outside a git repository, which hides
+	// the Worktree row and the w key.
+	Worktree *WorktreeFlow
+	// WorktreeScreen is the screen to reopen on, after a failed flow. The
+	// message says why.
+	WorktreeScreen WorktreeScreen
 }
 
 // ChooserResult is how the user left the chooser, and what to save.
@@ -70,6 +76,9 @@ const (
 	phaseModel
 	phaseSummary
 	phaseClaudeModels
+	phaseWorktreeList
+	phaseWorktreeName
+	phaseWorktreeBase
 )
 
 type chooserModel struct {
@@ -98,6 +107,12 @@ type chooserModel struct {
 	modelIdx            int
 	models              []string
 	modelManualSelected bool
+
+	worktreeNameInput textInput.Model
+	worktrees         []WorktreeOption
+	worktreeIdx       int
+	worktreeBases     []string
+	worktreeBaseIdx   int
 
 	filterInput textInput.Model
 	filtered    []int // indices into models
@@ -165,6 +180,11 @@ func newChooserModel(cfg ChooserConfig) chooserModel {
 	vk.Prompt = ""
 	vk.CharLimit = 512
 
+	wtName := textInput.New()
+	wtName.Placeholder = "new branch name"
+	wtName.Prompt = ""
+	wtName.CharLimit = 256
+
 	filter := textInput.New()
 	filter.Placeholder = "type to search models..."
 	filter.Prompt = "> "
@@ -176,15 +196,17 @@ func newChooserModel(cfg ChooserConfig) chooserModel {
 		*value = strings.TrimSpace(*value)
 	}
 	m := chooserModel{
-		cfg:         cfg,
-		commands:    newCommands(cfg),
-		saved:       saved,
-		chosen:      saved.with(cfg.Edits),
-		baseInput:   base,
-		vkInput:     vk,
-		filterInput: filter,
-		message:     strings.TrimSpace(cfg.Message),
-		plainLayout: prefersPlainChooserLayout(),
+		cfg:               cfg,
+		commands:          newCommands(cfg),
+		saved:             saved,
+		chosen:            saved.with(cfg.Edits),
+		baseInput:         base,
+		vkInput:           vk,
+		worktreeNameInput: wtName,
+		worktreeBaseIdx:   -1,
+		filterInput:       filter,
+		message:           strings.TrimSpace(cfg.Message),
+		plainLayout:       prefersPlainChooserLayout(),
 	}
 	m.cfg.FetchModels, m.cfg.OpenBrowser, m.cfg.CheckGateway = nil, nil, nil // reached through commands only
 	if m.chosen.Harness != "" {
@@ -199,6 +221,9 @@ func newChooserModel(cfg ChooserConfig) chooserModel {
 	default:
 		m.phase = phaseSummary
 	}
+	if cfg.WorktreeScreen != WorktreeScreenNone && cfg.Worktree != nil && m.phase == phaseSummary {
+		m = m.reopenWorktreeScreen(cfg.WorktreeScreen)
+	}
 
 	if cfg.AfterSession {
 		m.warming = true
@@ -210,12 +235,26 @@ func newChooserModel(cfg ChooserConfig) chooserModel {
 
 // Init implements tea.Model.
 func (m chooserModel) Init() tea.Cmd {
-	if !m.warming {
-		return m.checkCmd()
+	var cmds []tea.Cmd
+	if worktree := m.initialWorktreesCmd(); worktree != nil {
+		cmds = append(cmds, worktree)
 	}
-	return tea.Batch(m.checkCmd(), tea.Tick(10*time.Millisecond, func(time.Time) tea.Msg {
-		return warmupDoneMsg{}
-	}))
+	if check := m.checkCmd(); check != nil {
+		cmds = append(cmds, check)
+	}
+	if m.warming {
+		cmds = append(cmds, tea.Tick(10*time.Millisecond, func(time.Time) tea.Msg {
+			return warmupDoneMsg{}
+		}))
+	}
+	switch len(cmds) {
+	case 0:
+		return nil
+	case 1:
+		return cmds[0]
+	default:
+		return tea.Batch(cmds...)
+	}
 }
 
 // currentHarness returns the chosen harness, or the first one when there is none.

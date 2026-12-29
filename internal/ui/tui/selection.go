@@ -10,12 +10,20 @@ import (
 type Selection struct {
 	BaseURL, VirtualKey, Harness, Model string
 	ClaudeModels                        map[string]string // by role
+	Worktree                            string            // the worktree name; never saved
+	WorktreeBase                        string            // the base for a new worktree; never saved
 }
 
 // Edits is what the user changed. A nil field is unchanged, which is not the
 // same as an empty one: only an edit may clear a stored value.
 type Edits struct {
 	BaseURL, VirtualKey, Harness, Model *string
+	// Worktree is the chosen worktree. It lasts until the launcher closes and
+	// is never saved, so it is not in Unsaved.
+	Worktree *string
+	// WorktreeBase is the base chosen for a new worktree. It lasts until the
+	// launcher closes and is never saved.
+	WorktreeBase *string
 	// ClaudeModels holds the changed roles only; "" clears one.
 	ClaudeModels map[string]string
 }
@@ -34,6 +42,15 @@ func choices() []choice {
 		{name: "virtual key", value: func(s *Selection) *string { return &s.VirtualKey }, edit: func(e *Edits) **string { return &e.VirtualKey }},
 		{name: "coding agent", value: func(s *Selection) *string { return &s.Harness }, edit: func(e *Edits) **string { return &e.Harness }},
 		{name: "model", value: func(s *Selection) *string { return &s.Model }, edit: func(e *Edits) **string { return &e.Model }},
+	}
+}
+
+// transientChoices are the choices that last until the launcher closes and
+// are never saved: they are not in Unsaved or in the saved edits.
+func transientChoices() []choice {
+	return []choice{
+		{name: "worktree", value: func(s *Selection) *string { return &s.Worktree }, edit: func(e *Edits) **string { return &e.Worktree }},
+		{name: "worktree base", value: func(s *Selection) *string { return &s.WorktreeBase }, edit: func(e *Edits) **string { return &e.WorktreeBase }},
 	}
 }
 
@@ -59,6 +76,11 @@ func (s Selection) editsTo(target Selection) Edits {
 			*c.edit(&edits) = &value
 		}
 	}
+	for _, c := range transientChoices() {
+		if value := *c.value(&target); value != *c.value(&s) {
+			*c.edit(&edits) = &value
+		}
+	}
 	roles := map[string]string{}
 	for _, role := range harness.ClaudeRoles() {
 		if model := target.ClaudeModels[role]; model != s.ClaudeModels[role] {
@@ -73,7 +95,7 @@ func (s Selection) editsTo(target Selection) Edits {
 
 // with returns s changed by edits.
 func (s Selection) with(edits Edits) Selection {
-	for _, c := range choices() {
+	for _, c := range append(choices(), transientChoices()...) {
 		if value := *c.edit(&edits); value != nil {
 			*c.value(&s) = strings.TrimSpace(*value)
 		}

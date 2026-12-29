@@ -32,6 +32,10 @@ func (m chooserModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case modelsMsg:
 		return m.applyModels(msg), nil
 
+	case worktreesMsg:
+		next, cmd := m.applyWorktrees(msg)
+		return next, cmd
+
 	case openedMsg:
 		m.message = msg.notice
 		return m, nil
@@ -111,6 +115,12 @@ func (m chooserModel) dispatchKey(msg tea.KeyMsg) (chooserModel, tea.Cmd) {
 		return m.updateModelPicker(msg)
 	case phaseClaudeModels:
 		return m.updateClaudeModels(s)
+	case phaseWorktreeList:
+		return m.updateWorktreeList(s)
+	case phaseWorktreeName:
+		return m.updateWorktreeName(msg)
+	case phaseWorktreeBase:
+		return m.updateWorktreeBase(s)
 	case phaseSummary:
 		return m.updateSummary(msg)
 	}

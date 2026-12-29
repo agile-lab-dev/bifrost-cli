@@ -70,6 +70,13 @@ Each rule comes from a defect found in review.
 - **Enums over booleans.** A state or a condition is a named type, so flags cannot contradict each other and a new case
   needs no new field. Name what is required, not one boolean per cause: `requires []prerequisite`, not `gated bool`.
   A `bool` is only for an independent yes/no fact.
+- **The test is the linter.** A defect that escapes every stock gate — `staticcheck`, `depguard`, `deadcode`, review —
+  because no linter can see its shape, becomes a named invariant with a test that reads the sources (`go/ast`, or a
+  regexp where that is enough), next to [architecture_test.go](../architecture_test.go). Keep the rule in a test, not in
+  a custom lint plugin or a new CI tool: it runs in `go test ./...`, needs no pinned build, and fails in the package that
+  owns the invariant. `TestMsgClosuresAreCentralizedAndDoWork` is the example: a command closure that packages its inputs
+  and never calls the capability it captured is invisible to every gate, because tests assert a command was sent and
+  never run it.
 
 ### Terminal UI (Bubble Tea)
 
@@ -80,6 +87,8 @@ Each rule comes from a defect found in review.
 - A new choice, exit, prompt, text field or Ready row is a row in `choices`, `exitRules`, `prompts`, `fieldSpecs` or
   `summaryRows`.
 - A model reaches the outside only through `commands`, whose functions return a `tea.Cmd`. Never keep a plain callback in a model.
+- Every `func() tea.Msg` lives in `chooser_commands.go` and its body calls something. A test reads the sources and fails
+  on a closure built elsewhere or on a wrapper that runs nothing (`TestMsgClosuresAreCentralizedAndDoWork`).
 - `depguard` keeps the Charm packages inside `internal/ui`, and `os/exec` and `net/http` out of it.
 
 ## Tests

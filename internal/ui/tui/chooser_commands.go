@@ -10,6 +10,8 @@ import (
 
 // commands are the only effects of the chooser. Each returns a tea.Cmd, so
 // Update cannot run one: a command does nothing until Bubble Tea gets it.
+// Every func() tea.Msg in the package lives in this file, where each wrapper
+// visibly calls what it asks; a test fails on one built anywhere else.
 type commands struct {
 	// fetchModels answers with a modelsMsg that carries seq.
 	fetchModels func(seq int, baseURL, virtualKey string) tea.Cmd
@@ -17,6 +19,9 @@ type commands struct {
 	openURL func(url, name string) tea.Cmd
 	// checkGateway answers with a gatewayMsg that carries seq; nil when there is no check.
 	checkGateway func(seq int, baseURL, virtualKey string) tea.Cmd
+	// worktrees asks the worktree flow to do request and answers with a
+	// worktreesMsg. It returns a nil command without a flow.
+	worktrees func(request WorktreeRequest) tea.Cmd
 }
 
 type modelsMsg struct {
@@ -32,6 +37,7 @@ type warmupDoneMsg struct{}
 // newCommands wraps the callbacks of cfg.
 func newCommands(cfg ChooserConfig) commands {
 	fetch, open := cfg.FetchModels, cfg.OpenBrowser // not the whole config
+	flow := cfg.Worktree
 	var check func(int, string, string) tea.Cmd
 	if ask := cfg.CheckGateway; ask != nil {
 		check = func(seq int, baseURL, virtualKey string) tea.Cmd {
@@ -42,6 +48,31 @@ func newCommands(cfg ChooserConfig) commands {
 	}
 	return commands{
 		checkGateway: check,
+		worktrees: func(request WorktreeRequest) tea.Cmd {
+			if flow == nil {
+				return nil
+			}
+			return func() tea.Msg {
+				msg := worktreesMsg{request: request}
+				switch request.Action {
+				case WorktreeList:
+					if flow.List != nil {
+						msg.list, msg.err = flow.List()
+					}
+				case WorktreeValidate:
+					if flow.Validate != nil {
+						msg.err = flow.Validate(request.Name)
+					}
+				case WorktreeCreate:
+					if flow.Create != nil {
+						msg.path, msg.err = flow.Create(request.Name, request.Base)
+					}
+				case WorktreeBases:
+					msg.bases = flow.bases()
+				}
+				return msg
+			}
+		},
 		fetchModels: func(seq int, baseURL, virtualKey string) tea.Cmd {
 			return func() tea.Msg {
 				if fetch == nil {

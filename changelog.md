@@ -1,3 +1,4 @@
+[feat]: start any coding agent in a git worktree, new or existing, from the launcher's Worktree row (`w`) or `bifrost run <agent> --worktree NAME [--worktree-base BRANCH]`; `--worktree` after an agent alias still goes to the agent
 [feat]: worktree support is removed (breaking change): the launcher's `w` key and the `--worktree` flag are gone; `bifrost claude --worktree NAME` still works because the flag now goes to Claude Code, so put Bifrost flags before it
 [feat]: Gemini CLI is no longer supported (breaking change); if you ran `bifrost configure gemini`, run `bifrost unconfigure gemini` before you upgrade
 [feat]: the launcher does not start an agent while the gateway rejects your credentials, and tells you to add a virtual key or sign in (breaking change for wrong or missing keys); `bifrost run` names both ways in its error

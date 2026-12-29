@@ -19,6 +19,7 @@ import (
 	"github.com/maximhq/bifrost/cli/internal/sessionauth"
 	"github.com/maximhq/bifrost/cli/internal/ui/tui"
 	"github.com/maximhq/bifrost/cli/internal/update"
+	"github.com/maximhq/bifrost/cli/internal/worktree"
 )
 
 // Options holds the CLI flags and build metadata passed to the application.
@@ -27,6 +28,8 @@ type Options struct {
 	Commit   string
 	NoResume bool
 	Config   string
+	// Worktree is the worktree the launcher starts in, from --worktree.
+	Worktree string
 }
 
 // App is the main Bifrost CLI application. It manages configuration, state,
@@ -44,10 +47,24 @@ type App struct {
 	httpClient   *http.Client
 	openBrowser  func(string) error
 	collaborators
+	// worktree locates and creates the worktrees the launcher starts agents in.
+	worktree worktree.Locate
+	// excludeWorktrees adds .worktrees/ to .git/info/exclude before a new
+	// worktree is created; a test seam.
+	excludeWorktrees func() error
 
 	statePath    string
 	configPath   string
 	configSource string
+}
+
+// excludeWorktreesDefault adds .worktrees/ to .git/info/exclude when New did
+// not inject one.
+func (a *App) excludeWorktreesDefault() error {
+	if a.excludeWorktrees != nil {
+		return a.excludeWorktrees()
+	}
+	return worktree.Exclude()
 }
 
 // New creates a new App instance with the given I/O streams and options.
@@ -58,7 +75,9 @@ func New(in io.Reader, out, errOut io.Writer, opts Options) *App {
 		errOut: errOut,
 		opts:   opts,
 
-		collaborators: realCollaborators(),
+		collaborators:    realCollaborators(),
+		worktree:         worktree.DefaultLocate(),
+		excludeWorktrees: nil,
 	}
 }
 
@@ -95,7 +114,7 @@ func (a *App) Run(ctx context.Context) error {
 
 	l := &launcher{
 		app: a, profile: activeProfile, selection: selection,
-		updateVersion: updateVersion,
+		updateVersion: updateVersion, worktree: strings.TrimSpace(a.opts.Worktree),
 	}
 	return l.loop(ctx)
 }

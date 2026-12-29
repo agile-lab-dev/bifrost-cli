@@ -264,7 +264,7 @@ func (r *Runner) runInfer(ctx context.Context, env *environment, args []string) 
 // runHarness launches one coding agent directly with argument passthrough.
 func (r *Runner) runHarness(ctx context.Context, env *environment, args []string) error {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-		_, err := fmt.Fprintf(r.Out, "Usage: bifrost run <%s> [--model MODEL] [--project-id ID|--project-name NAME] [--skip-verify] [-- agent arguments]\n", strings.Join(harness.IDs(), "|"))
+		_, err := fmt.Fprintf(r.Out, "Usage: bifrost run <%s> [--model MODEL] [--project-id ID|--project-name NAME] [--worktree NAME [--worktree-base BRANCH]] [--skip-verify] [-- agent arguments]\n", strings.Join(harness.IDs(), "|"))
 		return err
 	}
 	agent, ok := harness.Get(args[0])
@@ -275,10 +275,11 @@ func (r *Runner) runHarness(ctx context.Context, env *environment, args []string
 	fs.SetOutput(r.ErrOut)
 	var project config.Project
 	project.BindFlags(fs)
-	var model string
-	var skipVerify bool
-	fs.StringVar(&model, "model", defaultModel(env), "model identifier")
-	fs.BoolVar(&skipVerify, "skip-verify", false, "skip binary and gateway preflight")
+	flags := runFlags{model: defaultModel(env)}
+	fs.StringVar(&flags.model, "model", flags.model, "model identifier")
+	fs.BoolVar(&flags.skipVerify, "skip-verify", false, "skip binary and gateway preflight")
+	fs.StringVar(&flags.worktree, "worktree", "", "start the agent in a new worktree named NAME, or reuse an existing one")
+	fs.StringVar(&flags.base, "worktree-base", "", "branch the new worktree branches from")
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
 	}
@@ -291,6 +292,12 @@ func (r *Runner) runHarness(ctx context.Context, env *environment, args []string
 	if err := harness.ValidateProject(agent.ID, project); err != nil {
 		return err
 	}
+	// The one flag that needs no git is checked before the gateway, so a bad
+	// combination fails before anything else does.
+	if flags.base != "" && flags.worktree == "" {
+		return fmt.Errorf("--worktree-base requires --worktree")
+	}
+	model, skipVerify := flags.model, flags.skipVerify
 	var models []byte // the preflight response, reused for prices
 	if !skipVerify {
 		if _, err := exec.LookPath(agent.Binary); err != nil {
@@ -305,6 +312,12 @@ func (r *Runner) runHarness(ctx context.Context, env *environment, args []string
 			return fmt.Errorf("gateway preflight failed: %w", err)
 		}
 	}
+	// The flow runs after the gateway check: a rejected credential creates
+	// nothing.
+	dir, err := r.worktreeDir(flags)
+	if err != nil {
+		return err
+	}
 	credentials := env.Client.CredentialsSnapshot()
 	agentToken := strings.TrimSpace(credentials.AgentToken)
 	tokenHelperCommand, err := runtime.PrepareLaunchAuthentication(agent, agentToken, credentials.VirtualKey)
@@ -315,9 +328,26 @@ func (r *Runner) runHarness(ctx context.Context, env *environment, args []string
 		ClaudeModels: claudeModels(env),
 		Harness:      agent, BaseURL: env.Client.BaseURL, VirtualKey: env.VirtualKey, AgentToken: agentToken,
 		Context: env.ProfileID, StatePath: env.StatePath, TokenHelperCommand: tokenHelperCommand,
-		Project: project, Model: strings.TrimSpace(model), Args: fs.Args(),
+		Project: project, Model: strings.TrimSpace(model), Dir: dir, Args: fs.Args(),
 		Models: r.modelLookup(ctx, env, project, models),
 	})
+}
+
+// worktreeDir resolves the --worktree flags to the directory the agent runs
+// in: the worktree path, or "" for the current directory. The gateway check
+// has already run, so a rejected credential creates nothing.
+func (r *Runner) worktreeDir(flags runFlags) (string, error) {
+	if flags.worktree == "" {
+		return "", nil
+	}
+	path, exists, err := r.worktrees.ResolveWorktree(flags.worktree, flags.base)
+	if err != nil {
+		return "", err
+	}
+	if err := validateWorktreeFlags(flags.worktree, flags.base, exists); err != nil {
+		return "", err
+	}
+	return path, nil
 }
 
 // modelLookup looks up the gateway's models, for a launch or configure.

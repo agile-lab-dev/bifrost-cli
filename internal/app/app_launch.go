@@ -15,15 +15,20 @@ import (
 	"github.com/maximhq/bifrost/cli/internal/secrets"
 	"github.com/maximhq/bifrost/cli/internal/sessionauth"
 	"github.com/maximhq/bifrost/cli/internal/ui/tui"
+	"github.com/maximhq/bifrost/cli/internal/worktree"
 )
 
 // launcher is what Run carries from one chooser to the next.
 type launcher struct {
-	app             *App
-	profile         *config.Profile
-	virtualKey      string
-	selection       config.Selection
-	updateVersion   string
+	app           *App
+	profile       *config.Profile
+	virtualKey    string
+	selection     config.Selection
+	updateVersion string
+	// worktree is the chosen worktree name; it lasts until the launcher closes
+	// and is never saved.
+	worktree        string
+	worktreeBase    string
 	ssoAvailability sync.Map // bool by gateway URL, each asked once
 }
 
@@ -32,6 +37,8 @@ type chooserRequest struct {
 	message      string // what the chooser says first
 	afterSession bool
 	edits        tui.Edits // made in the last chooser and not saved
+	// worktreeScreen is the screen a failed worktree flow reopens on.
+	worktreeScreen tui.WorktreeScreen
 }
 
 // loop opens choosers and runs sessions until the user quits.
@@ -107,13 +114,96 @@ func (l *launcher) chooseAndPrepare(ctx context.Context, request chooserRequest)
 			}
 			continue
 		}
-		spec, authErr := l.prepareLaunch(ctx, h)
+		// The Start half of the worktree flow runs after the gateway check,
+		// so a rejected credential creates nothing.
+		dir, flowErr := l.resolveWorktree()
+		if flowErr != nil {
+			request = chooserRequest{message: flowErr.Error(), worktreeScreen: flowErr.screen}
+			continue
+		}
+		spec, authErr := l.prepareLaunch(ctx, h, dir)
 		if authErr != nil {
 			request = chooserRequest{message: authErr.Error()}
 			continue
 		}
 		return spec, nil
 	}
+}
+
+// worktreeFlow is the flow the chooser sends its keys through, or nil outside
+// a git repository.
+func (l *launcher) worktreeFlow() *tui.WorktreeFlow {
+	locate := l.app.worktree
+	if locate.Existing == nil {
+		return nil
+	}
+	return &tui.WorktreeFlow{
+		List: func() ([]tui.WorktreeOption, error) {
+			list, err := worktree.List()
+			if err != nil {
+				return nil, err
+			}
+			root, _ := worktree.Root()
+			options := make([]tui.WorktreeOption, 0, len(list))
+			for _, item := range list {
+				options = append(options, tui.WorktreeOption{
+					Name: item.Branch, Path: item.Path, Current: item.Path == root,
+				})
+			}
+			return options, nil
+		},
+		Validate: func(name string) error {
+			if worktree.IsValidRefName(name) {
+				return nil
+			}
+			return fmt.Errorf("%q is not a valid branch name", name)
+		},
+		Create:      func(name, base string) (string, error) { return locate.Create(name, base) },
+		DefaultBase: locate.DefaultBase,
+		Bases:       locate.Bases,
+	}
+}
+
+// worktreeError is a failed worktree flow: the message, and the screen the
+// chooser reopens on.
+type worktreeError struct {
+	err    error
+	screen tui.WorktreeScreen
+}
+
+// Error is the message the chooser shows.
+func (e *worktreeError) Error() string { return e.err.Error() }
+
+// resolveWorktree is the Start half of the flow: the chosen worktree is
+// reused, or a new one is created from the base. It returns the directory the
+// agent runs in, or "" for the current directory.
+func (l *launcher) resolveWorktree() (string, *worktreeError) {
+	a := l.app
+	name := strings.TrimSpace(l.worktree)
+	if name == "" {
+		return "", nil
+	}
+	if a.worktree.Existing == nil {
+		return "", &worktreeError{err: errors.New("worktrees are not available here"), screen: tui.WorktreeScreenList}
+	}
+	base := l.worktreeBase
+	if base == "" && a.worktree.DefaultBase != nil {
+		base = a.worktree.DefaultBase()
+	}
+	_, exists, existsErr := a.worktree.Existing(name)
+	if existsErr != nil {
+		return "", &worktreeError{err: existsErr, screen: tui.WorktreeScreenList}
+	}
+	if !exists {
+		if err := a.excludeWorktreesDefault(); err != nil {
+			return "", &worktreeError{err: err, screen: tui.WorktreeScreenList}
+		}
+	}
+	path, _, err := a.worktree.ResolveWorktree(name, base)
+	if err != nil {
+		return "", &worktreeError{err: err, screen: tui.WorktreeScreenBase}
+	}
+	return path, nil
 }
 
 // save applies and stores edits. On an error the profile and the selection stay
@@ -145,6 +235,15 @@ func (l *launcher) apply(ctx context.Context, edits tui.Edits) error {
 	if edits.Model != nil {
 		l.selection.Model = *edits.Model
 	}
+	if edits.Worktree != nil {
+		l.worktree = *edits.Worktree
+	}
+	if edits.WorktreeBase != nil {
+		l.worktreeBase = *edits.WorktreeBase
+	}
+	if l.worktree == "" {
+		l.worktreeBase = ""
+	}
 	return l.app.persistChooserPreferences(l.profile, l.selection, edits.ClaudeModels)
 }
 
@@ -165,7 +264,8 @@ func (l *launcher) chooserConfig(ctx context.Context, request chooserRequest) tu
 		UpdateVersion: l.updateVersion,
 		Saved: tui.Selection{
 			BaseURL: l.profile.BaseURL, VirtualKey: l.virtualKey, Harness: l.selection.Harness,
-			Model: l.selection.Model, ClaudeModels: l.profile.ClaudeModels,
+			Model: l.selection.Model, ClaudeModels: l.profile.ClaudeModels, Worktree: l.worktree,
+			WorktreeBase: l.worktreeBase,
 		},
 		EnterpriseSSOAvailable: enterpriseSSOAvailable,
 		AgentSignedIn:          strings.TrimSpace(agentToken) != "",
@@ -173,6 +273,8 @@ func (l *launcher) chooserConfig(ctx context.Context, request chooserRequest) tu
 		AfterSession:           request.afterSession,
 		Harnesses:              harnesses,
 		Edits:                  request.edits,
+		Worktree:               l.worktreeFlow(),
+		WorktreeScreen:         request.worktreeScreen,
 		OpenBrowser:            a.browserAuthClient(l.profile.BaseURL).Open,
 		FetchModels: func(fetchCtx context.Context, requestedBaseURL, requestedVirtualKey string) ([]string, error) {
 			return a.listModels(fetchCtx, l.profile.ID, l.profile.BaseURL, requestedBaseURL, requestedVirtualKey)
@@ -285,10 +387,11 @@ func (a *App) installHarness(ctx context.Context, h harness.Harness) (string, er
 	return h.Label + " installed successfully", nil
 }
 
-// prepareLaunch attaches the MCP server and builds the spec for h.
-func (l *launcher) prepareLaunch(ctx context.Context, h harness.Harness) (*runtime.LaunchSpec, error) {
+// prepareLaunch attaches the MCP server in dir, the worktree the agent runs
+// in, and builds the spec for h.
+func (l *launcher) prepareLaunch(ctx context.Context, h harness.Harness, dir string) (*runtime.LaunchSpec, error) {
 	a := l.app
-	a.attachMCP(ctx, a.out, a.errOut, h, l.profile.BaseURL, l.virtualKey)
+	a.attachMCP(ctx, a.out, a.errOut, h, l.profile.BaseURL, l.virtualKey, dir)
 	agentToken := a.agentToken(l.profile.ID)
 	tokenHelperCommand, err := runtime.PrepareLaunchAuthentication(h, agentToken, l.virtualKey)
 	if err != nil {
@@ -303,6 +406,6 @@ func (l *launcher) prepareLaunch(ctx context.Context, h harness.Harness) (*runti
 		Harness: h, BaseURL: l.profile.BaseURL, VirtualKey: l.virtualKey, AgentToken: agentToken,
 		Context: l.profile.ID, StatePath: a.statePath, TokenHelperCommand: tokenHelperCommand,
 		Model: l.selection.Model, ClaudeModels: l.profile.ClaudeModels,
-		Models: models,
+		Dir: dir, Models: models,
 	}, nil
 }

@@ -29,6 +29,7 @@ func readyKeys() []readyKey {
 		{[]string{"h"}, "Change the coding agent", perform(summaryActionHarness), whenEnabled(summaryActionHarness)},
 		{[]string{"m"}, "Change the model", perform(summaryActionModel), whenEnabled(summaryActionModel)},
 		{[]string{"c"}, "Claude Code models per role", selectRow(summaryActionClaudeModels), whenEnabled(summaryActionClaudeModels)},
+		{[]string{"w"}, "Choose a worktree", selectRow(summaryActionWorktree), whenEnabled(summaryActionWorktree)},
 		{[]string{"d"}, "Open the gateway dashboard", perform(summaryActionDashboard), always},
 		{[]string{"r"}, "Open these docs", perform(summaryActionDocs), always},
 		{[]string{"i"}, "Report an issue", perform(summaryActionIssues), always},

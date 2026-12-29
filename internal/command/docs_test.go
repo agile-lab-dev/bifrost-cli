@@ -320,7 +320,7 @@ func TestDocsEnvironmentVariables(t *testing.T) {
 
 func TestDocsLauncherFlags(t *testing.T) {
 	var rows [][]string
-	values := map[string]string{"config": "PATH"}
+	values := map[string]string{"config": "PATH", "worktree": "NAME"}
 	var options app.Options
 	launcherFlags(&options).VisitAll(func(f *flag.Flag) {
 		name := strings.TrimSpace("--" + f.Name + " " + values[f.Name])

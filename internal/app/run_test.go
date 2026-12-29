@@ -53,7 +53,7 @@ func TestRunQuitFromFirstChooser(t *testing.T) {
 	if !slices.Equal(ids, harness.IDs()) {
 		t.Errorf("harnesses = %v", ids)
 	}
-	got.Harnesses, got.FetchModels, got.OpenBrowser, got.CheckGateway = nil, nil, nil, nil
+	got.Harnesses, got.FetchModels, got.OpenBrowser, got.CheckGateway, got.Worktree = nil, nil, nil, nil, nil
 	want := tui.ChooserConfig{
 		Version: "v1.0.0", Commit: "abc123", ConfigSrc: f.configPath(),
 		Saved: tui.Selection{BaseURL: testGateway, Harness: "codex", Model: "p/m"},
@@ -187,12 +187,12 @@ func TestRunLaunchesAndReturnsToChooser(t *testing.T) {
 	f.choosers = []chooserStep{step, step}
 	var saved config.Selection
 	attach := f.app.attachMCP
-	f.app.attachMCP = func(ctx context.Context, out, errOut io.Writer, h harness.Harness, baseURL, vk string) {
+	f.app.attachMCP = func(ctx context.Context, out, errOut io.Writer, h harness.Harness, baseURL, vk, dir string) {
 		// Preferences are saved first, so a slow or failing attach cannot lose them.
 		if f.state().Selections["default"].Harness != h.ID {
 			t.Error("MCP attached before the selection was saved")
 		}
-		attach(ctx, out, errOut, h, baseURL, vk)
+		attach(ctx, out, errOut, h, baseURL, vk, dir)
 	}
 	run := f.app.runInteractive
 	f.app.runInteractive = func(ctx context.Context, out, errOut io.Writer, spec cliruntime.LaunchSpec) error {
@@ -203,8 +203,8 @@ func TestRunLaunchesAndReturnsToChooser(t *testing.T) {
 	f.run()
 
 	f.wantCalls(checked,
-		"chooser", `attachMCP codex https://gw.example "sk-bf-vk"`, "run codex",
-		"chooser", `attachMCP codex https://gw.example "sk-bf-vk"`, "run codex",
+		"chooser", `attachMCP codex https://gw.example "sk-bf-vk" `, "run codex",
+		"chooser", `attachMCP codex https://gw.example "sk-bf-vk" `, "run codex",
 		"chooser")
 	codex, _ := harness.Get("codex")
 	spec := f.specs[0]
@@ -377,7 +377,7 @@ func TestRunRejectsUnknownHarness(t *testing.T) {
 
 	f.run()
 
-	f.wantCalls(checked, "chooser", `attachMCP codex https://gw.example ""`, "run codex", "chooser", "chooser")
+	f.wantCalls(checked, "chooser", `attachMCP codex https://gw.example "" `, "run codex", "chooser", "chooser")
 	if got := f.configs[2]; got.Message != "invalid harness selected" || got.AfterSession {
 		t.Errorf("message = %q, after session = %t", got.Message, got.AfterSession)
 	}
@@ -450,7 +450,7 @@ func TestRunInstallsMissingHarness(t *testing.T) {
 
 			f.run()
 
-			want := append([]string{checked, "chooser", `attachMCP codex https://gw.example ""`, "run codex", "chooser"}, test.calls...)
+			want := append([]string{checked, "chooser", `attachMCP codex https://gw.example "" `, "run codex", "chooser"}, test.calls...)
 			f.wantCalls(append(want, "chooser")...)
 			got := f.configs[2]
 			if got.Message != test.message || !got.AfterSession {
@@ -531,7 +531,7 @@ func TestRunChangesGatewayURL(t *testing.T) {
 
 			f.run()
 
-			f.wantCalls(checked, "chooser", `attachMCP codex https://new.example ""`, "run codex", "chooser")
+			f.wantCalls(checked, "chooser", `attachMCP codex https://new.example "" `, "run codex", "chooser")
 			if !slices.Contains(f.requests, logout) {
 				t.Errorf("requests = %v", f.requests)
 			}
@@ -565,7 +565,7 @@ func TestRunKeepsGatewayURLWhenSessionCannotBeCleared(t *testing.T) {
 
 	f.run()
 
-	f.wantCalls(checked, "chooser", `attachMCP codex https://gw.example ""`, "run codex", "chooser", "chooser")
+	f.wantCalls(checked, "chooser", `attachMCP codex https://gw.example "" `, "run codex", "chooser", "chooser")
 	got := f.configs[2]
 	if got.Message != "Changes not saved: change gateway URL: keyring delete failed" || got.AfterSession {
 		t.Errorf("message = %q, after session = %t", got.Message, got.AfterSession)
@@ -706,8 +706,8 @@ func TestRunLaunchesWithEnterpriseSession(t *testing.T) {
 	}
 	// Antigravity cannot use the session without a virtual key, so it is not launched.
 	f.wantCalls(checked,
-		"chooser", `attachMCP claude https://gw.example ""`, "run claude",
-		"chooser", `attachMCP antigravity https://gw.example ""`,
+		"chooser", `attachMCP claude https://gw.example "" `, "run claude",
+		"chooser", `attachMCP antigravity https://gw.example "" `,
 		"chooser")
 	got := f.configs[2]
 	want := "Antigravity CLI cannot use an Enterprise SSO agent token directly; configure a virtual key with 'bifrost auth set-virtual-key'"

@@ -25,6 +25,7 @@ Bifrost CLI (`github.com/maximhq/bifrost/cli`, binary `bifrost`): an interactive
 | `installer` | npm install of harnesses |
 | `mcp` | Best-effort registration of the gateway MCP server |
 | `update` | Version check and checksum-verified self-update from GitHub Releases |
+| `worktree` | The worktree flow table, its engine and the git commands |
 | `envvar` | Names and descriptions of the `BIFROST_` environment variables |
 | `testenv` | Test-only: temporary home, caller variables cleared, generated doc blocks |
 
@@ -33,11 +34,11 @@ Bifrost CLI (`github.com/maximhq/bifrost/cli`, binary `bifrost`): an interactive
 ```
 main        -> command
 command     -> app, runtime, harness, client, browserauth, sessionauth, secrets, config,
-               agentapi, apis, operations, output, update, envvar
+               agentapi, apis, operations, output, update, envvar, worktree
 app         -> runtime, harness, client, browserauth, sessionauth, secrets, config,
-               apis, ui/tui, installer, mcp, update, envvar
+               apis, ui/tui, installer, mcp, update, envvar, worktree
 runtime     -> harness, config, apis, envvar
-ui/tui      -> harness, ui/logo
+ui/tui      -> harness, ui/logo, worktree
 mcp         -> harness, apis
 installer   -> harness
 harness     -> config
@@ -48,7 +49,7 @@ sessionauth -> browserauth, config, secrets
 update      -> config, envvar
 ```
 
-`apis`, `config`, `secrets`, `operations`, `operations/gen`, `output`, `ui/logo`, `testenv`, `envvar` import no internal package.
+`apis`, `config`, `secrets`, `operations`, `operations/gen`, `output`, `ui/logo`, `testenv`, `envvar`, `worktree` import no internal package.
 `architecture_test.go` fails when an import on any OS and this graph differ.
 
 ## Main flows
@@ -69,7 +70,15 @@ update      -> config, envvar
 3. Loop: `tui.RunChooser` returns an `Exit` and the `Edits` -> save the edits (URL change, keyring, state, config) -> act on the exit:
    quit, update, SSO login/logout, install, or `mcp.AttachBestEffort` -> `runtime.LaunchSpec`. The chooser stores nothing, and edits that
    cannot be saved reopen it ([ADR-0009](documents/architecture/adr/0009-model-launcher-choices-as-data.md)).
+   A worktree chosen in the chooser runs the Start half of the `worktree` flow before the launch; the
+   agent runs in that directory, and MCP attaches there.
 4. `runtime.RunInteractive`; on exit, back to the chooser.
+
+**Worktree flow** (`worktree/flow.go`, [ADR-0011](documents/architecture/adr/0011-start-coding-agents-in-git-worktrees.md))
+- A table of screens, queries and actions. The launcher sends its keys through it, `bifrost run <agent> --worktree`
+  answers it in advance, and the [docs diagram](../website/src/content/docs/guides/worktrees.md) is generated from it.
+- The chosen worktree lasts until the launcher closes and is never saved. On the command line, the gateway
+  check runs before the flow.
 
 **Harness launch** (`bifrost run X` / `bifrost X`, and the launcher)
 1. Direct only: unless `--skip-verify`, check the binary and `GET /v1/models`.

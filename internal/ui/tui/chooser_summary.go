@@ -17,6 +17,7 @@ const (
 	summaryActionHarness
 	summaryActionModel
 	summaryActionClaudeModels
+	summaryActionWorktree
 	summaryActionDashboard
 	summaryActionDocs
 	summaryActionIssues
@@ -62,6 +63,10 @@ func summaryRows() []summaryRow {
 			value: chooserModel.enterpriseSSOSummary, run: chooserModel.requestEnterpriseAuth,
 		},
 		{action: summaryActionVirtualKey, label: "Virtual key", value: chooserModel.virtualKeySummary, run: editRow(fieldVirtualKey)},
+		{
+			action: summaryActionWorktree, label: "Worktree", requires: gateway, shown: chooserModel.showsWorktreeRow,
+			value: chooserModel.worktreeSummary, run: chooserModel.openWorktreeList,
+		},
 		{action: summaryActionLaunch, label: "Start", requires: gateway, gap: true, value: chooserModel.startSummary, run: chooserModel.launch},
 		{
 			action: summaryActionDashboard, label: "Dashboard", value: chooserModel.dashboardSummary,

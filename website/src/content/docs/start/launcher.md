@@ -17,6 +17,7 @@ Run `bifrost` without a command. The launcher asks for the gateway URL, a creden
 | `h` | Change the coding agent |
 | `m` | Change the model |
 | `c` | Claude Code models per role |
+| `w` | Choose a worktree |
 | `d` | Open the gateway dashboard |
 | `r` | Open these docs |
 | `i` | Report an issue |
@@ -25,6 +26,13 @@ Run `bifrost` without a command. The launcher asks for the gateway URL, a creden
 | `x` | Quit & Save |
 | `q`, `Esc` | Highlight Quit & Discard |
 <!-- /generated -->
+
+## Worktrees
+
+Inside a git repository the Ready screen has a **Worktree** row and a `w` key.
+Choose an existing worktree or name a new one; the agent starts there. Outside a
+repository the row and the key are absent. See [Worktrees](/bifrost-cli/guides/worktrees/)
+for the flow.
 
 ## Gateway check
 
@@ -61,4 +69,5 @@ your changes and the error.
 |---|---|
 | `--config PATH` | Path to config.json |
 | `--no-resume` | Skip resume flow and open setup |
+| `--worktree NAME` | Start the agent in a worktree named NAME |
 <!-- /generated -->

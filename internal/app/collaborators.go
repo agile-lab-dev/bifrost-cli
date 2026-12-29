@@ -19,7 +19,7 @@ type collaborators struct {
 	confirmInstall func(harnessLabel, command string) (bool, error)
 	confirmUpdate  func(version string, in io.Reader, out io.Writer) (bool, error)
 	runInteractive interactiveSessionRunner
-	attachMCP      func(ctx context.Context, stdout, stderr io.Writer, h harness.Harness, baseURL, vk string)
+	attachMCP      func(ctx context.Context, stdout, stderr io.Writer, h harness.Harness, baseURL, vk, dir string)
 	ensureNPM      func() error
 	runInstall     func(ctx context.Context, stdout, stderr io.Writer, h harness.Harness) error
 	checkUpdate    func(currentVersion, statePath string) <-chan *update.CheckResult
