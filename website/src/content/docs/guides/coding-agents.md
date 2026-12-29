@@ -105,7 +105,8 @@ MCP servers, project trust entries and preferences remain available, while
 authentication files and session history stay isolated. Changes made inside it
 are discarded when Codex exits.
 
-Pi preserves other providers. Launches with `bifrost pi` can use the saved model
+Pi preserves other providers, and declares every Bifrost model as able to think;
+`/thinking` picks the level. Launches with `bifrost pi` can use the saved model
 without `--model`. Temporary launch configuration is removed on exit while
 sessions and existing resources remain available. The
 [model lists](/bifrost-cli/guides/models-and-pricing/#model-lists) say which

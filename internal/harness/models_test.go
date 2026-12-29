@@ -163,8 +163,8 @@ func TestOpencodeConfigureUpdatesCostOfExistingModel(t *testing.T) {
 // wantPi and wantOpencode are the entries for gateway() with p/a selected.
 var (
 	wantPi = []any{
-		map[string]any{"id": "p/a", "name": "p/a", "contextWindow": 100.0, "maxTokens": 10.0},
-		map[string]any{"id": "p/b", "name": "p/b", "contextWindow": 200.0},
+		map[string]any{"id": "p/a", "name": "p/a", "reasoning": true, "contextWindow": 100.0, "maxTokens": 10.0},
+		map[string]any{"id": "p/b", "name": "p/b", "reasoning": true, "contextWindow": 200.0},
 	}
 	wantOpencode = map[string]any{
 		"p/a": map[string]any{"name": "p/a", "limit": map[string]any{"context": 100.0, "output": 10.0}},
@@ -279,7 +279,7 @@ func TestPiKeepsModelsWithoutList(t *testing.T) {
 		model string
 		want  []any
 	}{
-		"new model":        {"p/z", append(slices.Clone(wantPi), map[string]any{"id": "p/z", "name": "p/z"})},
+		"new model":        {"p/z", append(slices.Clone(wantPi), map[string]any{"id": "p/z", "name": "p/z", "reasoning": true})},
 		"configured model": {"p/a", wantPi},
 	} {
 		t.Run(name, func(t *testing.T) {

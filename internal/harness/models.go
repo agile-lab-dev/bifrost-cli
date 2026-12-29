@@ -24,7 +24,8 @@ type ModelLookup func(selected string) []Model
 
 // piEntry is the model as a Pi provider lists it.
 func (m Model) piEntry() map[string]any {
-	entry := map[string]any{"id": m.ID, "name": m.ID}
+	// Pi turns thinking off for a model that does not declare reasoning.
+	entry := map[string]any{"id": m.ID, "name": m.ID, "reasoning": true}
 	if m.Price != nil {
 		entry["cost"] = m.Price.piCost()
 	}

@@ -82,6 +82,11 @@ replaces the reference, deletes the old secret and rewrites the file with a new 
 order. Per-model choices live under the provider's `settings`. VS Code watches the
 file, so no reload is needed.
 
+## Pi thinking
+
+Checked December 29, 2026, Pi 1.12.0: `providers.bifrost.models[].reasoning: true`
+enables thinking levels. Without it, thinking is off.
+
 ## Model lists and limits
 
 Checked December 26, 2026.
