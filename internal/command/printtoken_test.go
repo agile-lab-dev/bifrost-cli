@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -128,5 +129,37 @@ func TestConcurrentPrintTokenRefreshesOnce(t *testing.T) {
 	group.Wait()
 	if got := refreshes.Load(); got != 1 {
 		t.Fatalf("refreshes = %d", got)
+	}
+}
+
+func TestPrintTokenFallsBackToTheVirtualKey(t *testing.T) {
+	runner, out, secretStore := newTestRunner(t, testRoundTripFunc(func(request *http.Request) (*http.Response, error) {
+		t.Errorf("unexpected request to %s", request.URL.Path)
+		return jsonResponse(request, `{}`), nil
+	}))
+	secretStore["test:virtual-key"] = "sk-bf-stored"
+	if err := runner.Run(context.Background(), []string{"auth", "print-token"}); err == nil || out.Len() != 0 {
+		t.Fatalf("without the flag: err = %v, stdout = %q", err, out.String())
+	}
+	if err := runner.Run(context.Background(), []string{"auth", "print-token", "--allow-virtual-key"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := out.String(); got != "sk-bf-stored\n" {
+		t.Fatalf("stdout = %q", got)
+	}
+}
+
+func TestEndedSessionDoesNotFallBackToTheVirtualKey(t *testing.T) {
+	runner, out, secretStore := newTestRunner(t, testRoundTripFunc(func(request *http.Request) (*http.Response, error) {
+		response := jsonResponse(request, `{}`)
+		response.StatusCode = http.StatusUnauthorized
+		return response, nil
+	}))
+	secretStore["test:agent-token"] = "ck-bf-agent-old"
+	secretStore["test:agent-refresh-token"] = "refresh-old"
+	secretStore["test:virtual-key"] = "sk-bf-stored"
+	err := runner.Run(context.Background(), []string{"auth", "print-token", "--allow-virtual-key"})
+	if err == nil || !strings.Contains(err.Error(), "bifrost auth login") || out.Len() != 0 {
+		t.Fatalf("err = %v, stdout = %q", err, out.String())
 	}
 }

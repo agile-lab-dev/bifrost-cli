@@ -2,7 +2,7 @@
 
 Issues [#65](https://github.com/agile-lab-dev/bifrost-cli/issues/65) and [#39](https://github.com/agile-lab-dev/bifrost-cli/issues/39).
 
-Proposed plan, not yet approved. It replaces the `oauth` proposal in the description: Pi would save the access token in `auth.json`.
+Approved on 2026-12-29. It replaces the `oauth` proposal in the description: Pi would save the access token in `auth.json`.
 
 Covers #65 and #39. Part of #40.
 
@@ -205,14 +205,14 @@ The receipt no longer holds `auth.json`.
 Test first in each. T1 and T2 block the rest.
 
 - [x] T1: store and read the expiry entry at sign-in, refresh and logout; use it in `print-token` (AC-1, 2, 3)
-- [ ] T2: `--allow-virtual-key` (AC-4, 5)
-- [ ] T3: the embedded extension and the Pi config writer without a credential (depends on T2; AC-6, 10)
-- [ ] T4: launch: command variable, temporary settings, `-e`, linked `auth.json`, no context for ad hoc URLs
+- [x] T2: `--allow-virtual-key` (AC-4, 5)
+- [x] T3: the embedded extension and the Pi config writer without a credential (depends on T2; AC-6, 10)
+- [x] T4: launch: command variable, temporary settings, `-e`, linked `auth.json`, no context for ad hoc URLs
   (depends on T3; AC-6, 7, 8, 9)
-- [ ] T5: configure, receipts and migration (depends on T3; AC-10, 11, 12, 13)
-- [ ] T6: extend `scripts/testconfigure.py`, including the opt-in test with a real Pi (AC-7, 8)
+- [x] T5: configure, receipts and migration (depends on T3; AC-10, 11, 12, 13)
+- [x] T6: extend `scripts/testconfigure.py`, including the opt-in test with a real Pi (AC-7, 8)
 - [ ] T7: check launch, configure and an expired token by hand on a real SSO gateway
-- [ ] T8: docs, generated blocks, changelog, ADR-0012
+- [x] T8: docs, generated blocks, changelog, ADR-0012
 
 ## Out of scope
 

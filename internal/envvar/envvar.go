@@ -18,6 +18,7 @@ const (
 	Session           = "BIFROST_SESSION"
 	StatePath         = "BIFROST_STATE_PATH"
 	ClaudeRoleEnv     = "BIFROST_CLAUDE_ROLE_ENV"
+	PiAuthCommand     = "BIFROST_PI_AUTH_COMMAND" //nolint:gosec // G101: the name of a variable, not a credential
 )
 
 // Variable describes one of them. An internal one is set by Bifrost itself or
@@ -45,4 +46,5 @@ var All = []Variable{
 	{Name: Session, Description: "Marks a process started by Bifrost", Internal: true},
 	{Name: StatePath, Description: "State file handed to nested runs", Internal: true},
 	{Name: ClaudeRoleEnv, Description: "Claude role variables that nested launches drop", Internal: true},
+	{Name: PiAuthCommand, Description: "Command that prints the credential of a launched Pi", Internal: true},
 }

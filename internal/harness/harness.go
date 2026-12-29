@@ -36,6 +36,9 @@ type Harness struct {
 	// harness CLI's own config file so the same configuration is available
 	// when users launch the CLI directly outside bifrost.
 	WriteNativeConfig func(baseURL, apiKey, model string, models ModelLookup) error
+	// WriteCommandConfig persists the connection with the arguments of a command
+	// that prints the current credential, so that none is stored.
+	WriteCommandConfig func(baseURL string, command []string, model string, models ModelLookup) error
 	// WriteHelperConfig persists the connection with a command that prints a
 	// current SSO token instead of a key. Empty means configure needs a
 	// virtual key.
@@ -46,12 +49,15 @@ type Harness struct {
 	// TokenHelper means a launch hands the agent a command that prints a
 	// current SSO token, so the session can refresh it.
 	TokenHelper bool
+	// AuthCommand means a launch hands the agent the arguments of a command that
+	// prints the current credential, instead of the credential.
+	AuthCommand bool
 }
 
 // SupportsConfigure reports whether configure can persist a connection for the
 // agent. Copilot has its own per-entry writer instead of WriteNativeConfig.
 func (h Harness) SupportsConfigure() bool {
-	return h.WriteNativeConfig != nil || h.PerEntryConfigure
+	return h.WriteNativeConfig != nil || h.WriteCommandConfig != nil || h.PerEntryConfigure
 }
 
 // Environment variables through which harnesses receive credentials. The constant
@@ -146,7 +152,7 @@ var all = map[string]Harness{
 			}
 			return []string{"--provider", "bifrost", "--model", model}
 		},
-		PreLaunch: piPreLaunch, WriteNativeConfig: piWriteNativeConfig,
+		PreLaunch: piPreLaunch, WriteCommandConfig: piWriteCommandConfig, AuthCommand: true,
 	},
 	"antigravity": {
 		ID: "antigravity", Label: "Antigravity CLI", Binary: "agy", InstallURL: "https://antigravity.google/docs/cli/install/", VersionArgs: []string{"--version"},

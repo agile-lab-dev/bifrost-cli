@@ -327,7 +327,7 @@ func (r *Runner) runHarness(ctx context.Context, env *environment, args []string
 	return runtime.RunInteractive(ctx, r.Out, r.ErrOut, runtime.LaunchSpec{
 		ClaudeModels: claudeModels(env),
 		Harness:      agent, BaseURL: env.Client.BaseURL, VirtualKey: env.VirtualKey, AgentToken: agentToken,
-		Context: env.ProfileID, StatePath: env.StatePath, TokenHelperCommand: tokenHelperCommand,
+		Context: launchContext(env), StatePath: env.StatePath, TokenHelperCommand: tokenHelperCommand,
 		Project: project, Model: strings.TrimSpace(model), Dir: dir, Args: fs.Args(),
 		Models: r.modelLookup(ctx, env, project, models),
 	})
@@ -369,6 +369,15 @@ func fetchModels(ctx context.Context, env *environment, project config.Project) 
 		return nil, authErrorHint(env, request, err)
 	}
 	return response.Body, nil
+}
+
+// launchContext returns the ID of the selected context, or "" for an ad hoc
+// gateway, whose nested commands must not load stored credentials.
+func launchContext(env *environment) string {
+	if env.Profile == nil {
+		return ""
+	}
+	return env.ProfileID
 }
 
 // claudeModels returns the selected context's per-role Claude models.

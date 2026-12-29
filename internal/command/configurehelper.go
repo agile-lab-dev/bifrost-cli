@@ -11,6 +11,51 @@ import (
 	"github.com/maximhq/bifrost/cli/internal/secrets"
 )
 
+// configureCredential returns how configure lets agent authenticate: a token
+// helper command, a credential command, or neither to store the virtual key.
+func (r *Runner) configureCredential(env *environment, agent harness.Harness) (string, []string, error) {
+	if agent.WriteCommandConfig != nil {
+		command, err := r.configureCommand(env, agent)
+		return "", command, err
+	}
+	helper, err := r.configureHelper(env, agent)
+	return helper, nil, err
+}
+
+// configureCommand returns the credential command that configure stores. It
+// fails without a session or a virtual key.
+func (r *Runner) configureCommand(env *environment, agent harness.Harness) ([]string, error) {
+	// The command prints the context's credential, which must only reach the
+	// context's gateway.
+	if env.Profile != nil && !sameURL(env.Client.BaseURL, env.Profile.BaseURL) {
+		return nil, fmt.Errorf("%s cannot be configured with --base-url other than the URL of context %q; omit --context or --base-url", agent.Label, env.ProfileID)
+	}
+	signedIn, err := r.hasContextSession(env)
+	if err != nil {
+		return nil, err
+	}
+	if !signedIn && requireVirtualKey(env) != nil {
+		return nil, errNoInferenceCredential
+	}
+	executable, err := os.Executable()
+	if err != nil {
+		return nil, fmt.Errorf("resolve Bifrost executable for %s authentication: %w", agent.Label, err)
+	}
+	if env.Profile == nil {
+		// Pinning the URL keeps the command away from stored credentials.
+		return runtime.AuthCommand(executable, "--base-url", env.Client.BaseURL), nil
+	}
+	return runtime.AuthCommand(executable, "--context", env.ProfileID), nil
+}
+
+// sameURL reports whether two gateway URLs differ only in trailing slashes.
+func sameURL(a, b string) bool {
+	return strings.TrimRight(a, "/") == strings.TrimRight(b, "/")
+}
+
+// errNoInferenceCredential names both ways to get a credential.
+var errNoInferenceCredential = errors.New("a credential is required; run 'bifrost auth login' or 'bifrost auth set-virtual-key'")
+
 // configureHelper returns the token helper that configure stores for agent, or
 // "" when it stores the virtual key. It fails when there is neither.
 func (r *Runner) configureHelper(env *environment, agent harness.Harness) (string, error) {
@@ -23,7 +68,7 @@ func (r *Runner) configureHelper(env *environment, agent harness.Harness) (strin
 	}
 	if !signedIn {
 		if requireVirtualKey(env) != nil {
-			return "", errors.New("a credential is required; run 'bifrost auth login' or 'bifrost auth set-virtual-key'")
+			return "", errNoInferenceCredential
 		}
 		return "", nil
 	}
@@ -38,7 +83,7 @@ func (r *Runner) configureHelper(env *environment, agent harness.Harness) (strin
 // gateway being configured. A helper reads that session later, so a token from
 // the environment does not count.
 func (r *Runner) hasContextSession(env *environment) (bool, error) {
-	if env.Profile == nil || strings.TrimRight(env.Client.BaseURL, "/") != strings.TrimRight(env.Profile.BaseURL, "/") {
+	if env.Profile == nil || !sameURL(env.Client.BaseURL, env.Profile.BaseURL) {
 		return false, nil
 	}
 	token, err := r.Secrets.Get(env.ProfileID, secrets.AgentToken)

@@ -34,14 +34,14 @@ func (r *Runner) configureHarness(ctx context.Context, env *environment, args []
 		lookup = harness.Get
 	}
 	agent, ok := lookup(args[0])
-	if !ok || agent.WriteNativeConfig == nil {
+	if !ok || (agent.WriteNativeConfig == nil && agent.WriteCommandConfig == nil) {
 		return fmt.Errorf("agent %q does not support persistent Bifrost configuration", args[0])
 	}
 	options, err := r.parseConfigureFlags(env, agent.ID, args[1:])
 	if err != nil {
 		return err
 	}
-	helper, err := r.configureHelper(env, agent)
+	helper, command, err := r.configureCredential(env, agent)
 	if err != nil {
 		return err
 	}
@@ -60,7 +60,18 @@ func (r *Runner) configureHarness(ctx context.Context, env *environment, args []
 	}
 	paths = receiptConfigPaths(agent.ID, paths, receipt)
 	reconfiguring := receipt != nil && !receipt.Pending
-	receipt, err = prepareConfigReceipt(receipt, receiptPath, env.ProfileID, agent, paths, options.force)
+	// A receipt of an earlier Pi setup covers auth.json: it is migrated, and a
+	// failure rolls back to the files as they were.
+	var attemptSnapshot *configReceipt
+	if legacyPiReceipt(agent.ID, receipt) {
+		reconfiguring = true
+		receipt, attemptSnapshot, err = migratePiReceipt(receipt, env.ProfileID, options.force)
+		if err == nil {
+			paths, err = nativeConfigPaths(agent.ID)
+		}
+	} else {
+		receipt, err = prepareConfigReceipt(receipt, receiptPath, env.ProfileID, agent, paths, options.force)
+	}
 	if err != nil {
 		return err
 	}
@@ -70,8 +81,7 @@ func (r *Runner) configureHarness(ctx context.Context, env *environment, args []
 	// one. Otherwise a failed reconfigure would revert all the way back to
 	// pre-Bifrost and delete the canonical receipt, losing a prior working
 	// configuration and its own restore path.
-	var attemptSnapshot *configReceipt
-	if reconfiguring {
+	if reconfiguring && attemptSnapshot == nil {
 		attemptSnapshot, err = snapshotConfigFiles(env.ProfileID, agent.ID, paths)
 		if err != nil {
 			return err
@@ -84,7 +94,7 @@ func (r *Runner) configureHarness(ctx context.Context, env *environment, args []
 		}
 	}
 	write := nativeWrite{
-		env: env, agent: agent, options: options, endpoint: endpoint, helper: helper,
+		env: env, agent: agent, options: options, endpoint: endpoint, helper: helper, command: command,
 		receiptPath: receiptPath, paths: paths, receipt: receipt, managed: managed,
 		models: r.modelLookup(ctx, env, options.project, nil),
 	}
@@ -161,7 +171,8 @@ type nativeWrite struct {
 	agent       harness.Harness
 	options     configureOptions
 	endpoint    string
-	helper      string // token helper command, instead of the virtual key
+	helper      string   // token helper command, instead of the virtual key
+	command     []string // credential command, for an agent that runs one
 	receiptPath string
 	paths       []string
 	receipt     *configReceipt
@@ -198,6 +209,9 @@ func (w nativeWrite) run() error {
 // writeNative stores the connection with the token helper or the virtual key.
 func (w nativeWrite) writeNative() error {
 	model := strings.TrimSpace(w.options.model)
+	if w.agent.WriteCommandConfig != nil {
+		return w.agent.WriteCommandConfig(w.endpoint, w.command, model, w.models)
+	}
 	if w.helper != "" {
 		return w.agent.WriteHelperConfig(w.endpoint, w.helper, model)
 	}

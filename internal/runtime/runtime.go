@@ -3,11 +3,13 @@ package runtime
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"maps"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -54,7 +56,11 @@ func BuildEnv(spec LaunchSpec) ([]string, error) {
 	env = unsetEnv(env, spec.Harness.APIKeyEnv, spec.Harness.AuthTokenEnv, spec.Harness.AgentTokenEnv)
 	env = setEnv(env, spec.Harness.BaseURLEnv, endpoint)
 
-	if strings.TrimSpace(spec.TokenHelperCommand) == "" {
+	if spec.Harness.AuthCommand {
+		if env, err = setAuthCommand(spec, env); err != nil {
+			return nil, err
+		}
+	} else if strings.TrimSpace(spec.TokenHelperCommand) == "" {
 		agentToken := strings.TrimSpace(spec.AgentToken)
 		if agentToken != "" && spec.Harness.AgentTokenEnv != "" {
 			env = setEnv(env, spec.Harness.AgentTokenEnv, agentToken)
@@ -84,6 +90,35 @@ func BuildEnv(spec LaunchSpec) ([]string, error) {
 		env = setEnv(env, envvar.StatePath, spec.StatePath)
 	}
 	return env, nil
+}
+
+// AuthCommand returns the arguments that make executable print the current
+// credential: the context's SSO token, otherwise its virtual key. selector
+// chooses the gateway, such as "--context" and its ID.
+func AuthCommand(executable string, selector ...string) []string {
+	return slices.Concat([]string{executable}, selector, []string{"auth", "print-token", "--allow-virtual-key"})
+}
+
+// setAuthCommand passes the credential command of this launch to the agent. It
+// is empty without a credential, for a gateway that needs none.
+func setAuthCommand(spec LaunchSpec, env []string) ([]string, error) {
+	command := []string{}
+	if strings.TrimSpace(spec.AgentToken) != "" || strings.TrimSpace(spec.VirtualKey) != "" {
+		executable, err := os.Executable()
+		if err != nil {
+			return nil, fmt.Errorf("resolve Bifrost executable for %s authentication: %w", spec.Harness.Label, err)
+		}
+		var selector []string
+		if id := strings.TrimSpace(spec.Context); id != "" {
+			selector = []string{"--context", id}
+		}
+		command = AuthCommand(executable, selector...)
+	}
+	encoded, err := json.Marshal(command)
+	if err != nil {
+		return nil, err
+	}
+	return setEnv(env, envvar.PiAuthCommand, string(encoded)), nil
 }
 
 // setEnv replaces an environment entry instead of appending a duplicate whose
@@ -289,6 +324,9 @@ func prepareSettings(spec LaunchSpec, env, managed []string) (settingsArgs, user
 			return nil, nil, nil, err
 		}
 		return []string{"--settings", path}, userArgs, cleanup, nil
+	case spec.Harness.ID == "pi":
+		// -e loads the extension even with --no-extensions.
+		return []string{"-e", filepath.Join(envValue(env, "PI_CODING_AGENT_DIR"), harness.PiExtensionName)}, spec.Args, nil, nil
 	case spec.Harness.ID == "copilot":
 		return nil, spec.Args, nil, setCopilotTokenHelper(spec, env) // its providers file holds the helper
 	case strings.TrimSpace(spec.TokenHelperCommand) != "":
@@ -309,6 +347,16 @@ func setCopilotTokenHelper(spec LaunchSpec, env []string) error {
 		}
 	}
 	return fmt.Errorf("missing temporary Copilot providers file")
+}
+
+// envValue returns the value setEnv gave name, or "".
+func envValue(env []string, name string) string {
+	for _, entry := range env {
+		if value, ok := strings.CutPrefix(entry, name+"="); ok {
+			return value
+		}
+	}
+	return ""
 }
 
 func runCleanup(functions []func()) {

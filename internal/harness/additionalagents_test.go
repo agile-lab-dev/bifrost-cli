@@ -25,23 +25,30 @@ func readAgentObject(t *testing.T, path string) map[string]any {
 	return value
 }
 
-func TestPiConfigPreservesOtherProvidersAndOverridesSavedCredential(t *testing.T) {
+func TestPiWritesNoCredential(t *testing.T) {
 	testenv.SetHome(t, t.TempDir())
 	t.Setenv("PI_CODING_AGENT_DIR", filepath.Join(t.TempDir(), "agent"))
 	paths, err := NativeConfigPaths("pi")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Dir(paths[0]), 0o700); err != nil {
+	dir := filepath.Dir(paths[0])
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	originals := []string{`{"providers":{"other":{"baseUrl":"keep"},"bifrost":{"headers":{"Authorization":"stale"}}}}`, `{"theme":"keep"}`, `{"other":{"type":"api_key","key":"keep"},"bifrost":{"type":"oauth","access":"stale"}}`}
-	for i, path := range paths {
-		if err := os.WriteFile(path, []byte(originals[i]), 0o640); err != nil {
+	auth := filepath.Join(dir, "auth.json")
+	const saved = `{"other":{"type":"api_key","key":"keep"},"bifrost":{"type":"oauth","access":"stale"}}`
+	for path, body := range map[string]string{
+		paths[0]: `{"providers":{"other":{"baseUrl":"keep"},"bifrost":{"headers":{"Authorization":"stale"}}}}`,
+		paths[1]: `{"theme":"keep","extensions":["mine.ts"]}`,
+		auth:     saved,
+	} {
+		if err := os.WriteFile(path, []byte(body), 0o640); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := piWriteNativeConfig("https://gateway/openai/v1", "selected-key", "provider/model", nil); err != nil {
+	command := []string{"/bin/bifrost", "auth", "print-token"}
+	if err := piWriteCommandConfig("https://gateway/openai/v1", command, "provider/model", nil); err != nil {
 		t.Fatal(err)
 	}
 	models := readAgentObject(t, paths[0])["providers"].(map[string]any)
@@ -49,30 +56,38 @@ func TestPiConfigPreservesOtherProvidersAndOverridesSavedCredential(t *testing.T
 		t.Fatal("lost other provider")
 	}
 	provider := models["bifrost"].(map[string]any)
-	if provider["baseUrl"] != "https://gateway/openai/v1" || provider["api"] != "openai-completions" || provider["headers"] != nil {
+	if provider["baseUrl"] != "https://gateway/openai/v1" || provider["apiKey"] != "bifrost-extension" || provider["headers"] != nil {
 		t.Fatalf("bad provider: %v", provider)
 	}
-	auth := readAgentObject(t, paths[2])
-	if auth["bifrost"].(map[string]any)["key"] != "selected-key" || auth["other"] == nil {
-		t.Fatal("wrong auth")
+	if body, err := os.ReadFile(paths[2]); err != nil || !strings.Contains(string(body), `const configured: string[] = ["/bin/bifrost","auth","print-token"];`) {
+		t.Fatalf("extension = %s (%v)", body, err)
 	}
-	if err := piWriteNativeConfig("https://gateway/openai", "replacement", "", nil); err != nil {
-		t.Fatal(err)
-	}
+
 	env, cleanup, err := piPreLaunch("https://runtime/openai", "runtime-key", "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	temp := strings.TrimPrefix(env[0], "PI_CODING_AGENT_DIR=")
-	if readAgentObject(t, filepath.Join(temp, "auth.json"))["bifrost"].(map[string]any)["key"] != "runtime-key" {
-		t.Fatal("runtime key not selected")
+	extension := filepath.Join(temp, PiExtensionName)
+	listed := readAgentObject(t, filepath.Join(temp, "settings.json"))["extensions"].([]any)
+	if len(listed) != 2 || listed[0] != extension || listed[1] != "mine.ts" {
+		t.Fatalf("extensions = %v", listed)
 	}
-	if readAgentObject(t, paths[2])["bifrost"].(map[string]any)["key"] != "replacement" {
-		t.Fatal("launch changed native credentials")
+	if target, err := os.Readlink(filepath.Join(temp, "auth.json")); err != nil || target != auth {
+		t.Fatalf("auth.json link = %q (%v)", target, err)
+	}
+	for _, name := range []string{"models.json", "settings.json", PiExtensionName} {
+		body, err := os.ReadFile(filepath.Join(temp, name))
+		if err != nil || strings.Contains(string(body), "runtime-key") {
+			t.Fatalf("%s = %s (%v)", name, body, err)
+		}
 	}
 	cleanup()
 	if _, err := os.Stat(temp); !os.IsNotExist(err) {
-		t.Fatal("temporary credentials retained")
+		t.Fatal("temporary directory retained")
+	}
+	if body, err := os.ReadFile(auth); err != nil || string(body) != saved {
+		t.Fatalf("auth.json changed: %s (%v)", body, err)
 	}
 }
 
@@ -92,7 +107,7 @@ func TestPiReconfigureKeepsSavedProjectSelector(t *testing.T) {
 	if err := os.WriteFile(paths[0], []byte(`{"providers":{"bifrost":{"headers":{"Authorization":"stale","X-BF-Project-Name":"alpha"}}}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := piWriteNativeConfig("https://gateway/openai", "key", "provider/model", nil); err != nil {
+	if err := piWriteCommandConfig("https://gateway/openai", []string{"bifrost"}, "provider/model", nil); err != nil {
 		t.Fatal(err)
 	}
 	headers, _ := readAgentObject(t, paths[0])["providers"].(map[string]any)["bifrost"].(map[string]any)["headers"].(map[string]any)

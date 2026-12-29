@@ -59,10 +59,12 @@ Use --username for the OSS dashboard password flow.
 
 // authPrintToken emits a currently valid Enterprise agent credential for
 // coding-agent token helpers, optionally with Desktop project headers as JSON.
+// With --allow-virtual-key, a context without a session emits its virtual key.
 func (r *Runner) authPrintToken(ctx context.Context, env *environment, args []string) error {
 	fs := flag.NewFlagSet("bifrost auth print-token", flag.ContinueOnError)
 	fs.SetOutput(r.ErrOut)
 	browserLogin := fs.Bool("browser-login", false, "sign in using your browser if no agent token is available")
+	allowVirtualKey := fs.Bool("allow-virtual-key", false, "print the virtual key if there is no Enterprise SSO session")
 	format := fs.String("format", "text", "helper output: text or claude-desktop")
 	var project config.Project
 	project.BindFlags(fs)
@@ -70,7 +72,7 @@ func (r *Runner) authPrintToken(ctx context.Context, env *environment, args []st
 		return err
 	}
 	if fs.NArg() != 0 {
-		return fmt.Errorf("usage: bifrost auth print-token [--browser-login] [--format text|claude-desktop] [--project-id ID|--project-name NAME]")
+		return fmt.Errorf("usage: bifrost auth print-token [--browser-login] [--allow-virtual-key] [--format text|claude-desktop] [--project-id ID|--project-name NAME]")
 	}
 	if err := project.ValidateFlags(fs); err != nil {
 		return err
@@ -81,8 +83,17 @@ func (r *Runner) authPrintToken(ctx context.Context, env *environment, args []st
 	if *format == "text" && project != (config.Project{}) {
 		return fmt.Errorf("project headers require --format claude-desktop")
 	}
-	if strings.TrimSpace(env.Client.CredentialsSnapshot().AgentToken) == "" {
+	credentials := env.Client.CredentialsSnapshot()
+	signedOut := strings.TrimSpace(credentials.AgentToken) == ""
+	virtualKey := ""
+	if signedOut && *allowVirtualKey {
+		virtualKey = strings.TrimSpace(credentials.VirtualKey)
+	}
+	if signedOut && virtualKey == "" {
 		if !*browserLogin {
+			if *allowVirtualKey {
+				return fmt.Errorf("no Enterprise SSO session or virtual key is available; run 'bifrost auth login' or 'bifrost auth set-virtual-key'")
+			}
 			return fmt.Errorf("no Enterprise SSO session is available; run 'bifrost auth login'")
 		}
 		loginRunner := *r
@@ -91,9 +102,12 @@ func (r *Runner) authPrintToken(ctx context.Context, env *environment, args []st
 			return err
 		}
 	}
-	token, err := r.currentAgentToken(ctx, env, project)
-	if err != nil {
-		return err
+	token := virtualKey
+	if token == "" {
+		var err error
+		if token, err = r.currentAgentToken(ctx, env, project); err != nil {
+			return err
+		}
 	}
 	if *format == "claude-desktop" {
 		headers := map[string]string{}
@@ -105,7 +119,7 @@ func (r *Runner) authPrintToken(ctx context.Context, env *environment, args []st
 		}
 		return json.NewEncoder(r.Out).Encode(map[string]any{"token": token, "headers": headers})
 	}
-	_, err = fmt.Fprintln(r.Out, token)
+	_, err := fmt.Fprintln(r.Out, token)
 	return err
 }
 
@@ -123,6 +137,9 @@ func (r *Runner) currentAgentToken(ctx context.Context, env *environment, projec
 		}
 	}
 	if _, err := env.Client.Do(ctx, client.Request{Path: "/v1/models", Headers: project.Apply(nil), Auth: client.AuthInference}); err != nil {
+		if client.IsAuthRejection(err) && !strings.Contains(err.Error(), signInHint) {
+			err = fmt.Errorf("%w; %s", err, signInHint)
+		}
 		return "", fmt.Errorf("validate Enterprise SSO session: %w", err)
 	}
 	token = strings.TrimSpace(env.Client.CredentialsSnapshot().AgentToken)

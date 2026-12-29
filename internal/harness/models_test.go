@@ -61,7 +61,7 @@ func piHome(t *testing.T) string {
 func TestPiWritesModelPrices(t *testing.T) {
 	path := piHome(t)
 	for _, model := range []string{"p/m", ""} {
-		if err := piWriteNativeConfig("https://gateway/openai", "key", model, testPrices); err != nil {
+		if err := piWriteCommandConfig("https://gateway/openai", []string{"bifrost"}, model, testPrices); err != nil {
 			t.Fatal(err)
 		}
 		if got := piModel(t, path, "p/m")["cost"]; !reflect.DeepEqual(got, wantPiCost) {
@@ -83,7 +83,7 @@ func TestPiWritesModelPrices(t *testing.T) {
 func TestPiWritesNoCostWithoutPrice(t *testing.T) {
 	path := piHome(t)
 	for _, prices := range []ModelLookup{testPrices, nil} {
-		if err := piWriteNativeConfig("https://gateway/openai", "key", "p/other", prices); err != nil {
+		if err := piWriteCommandConfig("https://gateway/openai", []string{"bifrost"}, "p/other", prices); err != nil {
 			t.Fatal(err)
 		}
 		if cost, ok := piModel(t, path, "p/other")["cost"]; ok {
@@ -186,7 +186,7 @@ func opencodeList(t *testing.T, path string) any {
 // native files alone.
 func TestPiWritesEveryGatewayModel(t *testing.T) {
 	path := piHome(t)
-	if err := piWriteNativeConfig("https://gateway/openai", "key", "p/a", gateway); err != nil {
+	if err := piWriteCommandConfig("https://gateway/openai", []string{"bifrost"}, "p/a", gateway); err != nil {
 		t.Fatal(err)
 	}
 	native, err := os.ReadFile(path)
@@ -228,7 +228,7 @@ func TestOpencodeWritesEveryGatewayModel(t *testing.T) {
 // TestWritesUnlistedSelectedModel keeps a selected model the gateway omits.
 func TestWritesUnlistedSelectedModel(t *testing.T) {
 	path := piHome(t)
-	if err := piWriteNativeConfig("https://gateway/openai", "key", "p/z", gateway); err != nil {
+	if err := piWriteCommandConfig("https://gateway/openai", []string{"bifrost"}, "p/z", gateway); err != nil {
 		t.Fatal(err)
 	}
 	piModel(t, path, "p/a")
@@ -284,7 +284,7 @@ func TestPiKeepsModelsWithoutList(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			path := piHome(t)
-			if err := piWriteNativeConfig("https://gateway/openai", "key", "p/a", gateway); err != nil {
+			if err := piWriteCommandConfig("https://gateway/openai", []string{"bifrost"}, "p/a", gateway); err != nil {
 				t.Fatal(err)
 			}
 			native, err := os.ReadFile(path)
@@ -303,7 +303,7 @@ func TestPiKeepsModelsWithoutList(t *testing.T) {
 			if after, err := os.ReadFile(path); err != nil || string(after) != string(native) {
 				t.Errorf("launch changed the native file: %v", err)
 			}
-			if err := piWriteNativeConfig("https://gateway/openai", "key", tc.model, nil); err != nil {
+			if err := piWriteCommandConfig("https://gateway/openai", []string{"bifrost"}, tc.model, nil); err != nil {
 				t.Fatal(err)
 			}
 			if got := piList(t, path); !reflect.DeepEqual(got, tc.want) {
@@ -320,10 +320,10 @@ func TestPiKeepsModelsWithoutList(t *testing.T) {
 // TestPiConfigureReplacesModelsWithList removes a model the gateway no longer lists.
 func TestPiConfigureReplacesModelsWithList(t *testing.T) {
 	path := piHome(t)
-	if err := piWriteNativeConfig("https://gateway/openai", "key", "p/stale", nil); err != nil {
+	if err := piWriteCommandConfig("https://gateway/openai", []string{"bifrost"}, "p/stale", nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := piWriteNativeConfig("https://gateway/openai", "key", "p/a", gateway); err != nil {
+	if err := piWriteCommandConfig("https://gateway/openai", []string{"bifrost"}, "p/a", gateway); err != nil {
 		t.Fatal(err)
 	}
 	if got := piList(t, path); !reflect.DeepEqual(got, wantPi) {
