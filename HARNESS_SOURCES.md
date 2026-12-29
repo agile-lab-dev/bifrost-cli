@@ -63,10 +63,20 @@ and Windows are not verified.
 `COPILOT_PROVIDERS_CONFIG`) holds `providers[]` and `models[]`. Bifrost owns the
 provider named `bifrost` (`type: openai`, base URL `/openai/v1`, `apiKey` or
 `apiKeyCommand`, `headers`) and the models with `provider: bifrost` (`id`,
-`maxPromptTokens`, `maxOutputTokens`, `capabilities.supports`). A model is selected
+`maxPromptTokens`, `maxOutputTokens`, `capabilities.supports`). Bifrost writes only
+`apiKeyCommand`. A model is selected
 as `bifrost/<id>`, by `--model` or `model` in `settings.json`. A file named by
 `COPILOT_PROVIDERS_CONFIG` beats `COPILOT_PROVIDER_*` variables. `COPILOT_MODEL`
 beats `model` in `settings.json`, and `--model` beats both.
+
+`apiKeyCommand`, checked December 29, 2026, with `-p` runs on the same version:
+
+- It runs before every model request, and its output is sent as
+  `Authorization: Bearer`, as `apiKey` is.
+- After a 401, Copilot runs it again and retries.
+- It inherits Copilot's environment.
+- An 8 s command works. With a 35 s one, no request reached the gateway.
+- On failure Copilot prints only `COPILOT_PROVIDER_API_KEY_COMMAND exited with status 1`.
 
 ## VS Code (Copilot Chat)
 

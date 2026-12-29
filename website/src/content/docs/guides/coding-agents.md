@@ -27,7 +27,7 @@ SSO is a signed-in [Enterprise session](/bifrost-cli/guides/enterprise-sso/).
 | Antigravity CLI | No | Yes | No | Yes |
 | Claude Code | Yes | Yes | Yes | Yes |
 | Codex CLI | Yes | Yes | No | Yes |
-| GitHub Copilot CLI | Yes | Yes | No | Yes |
+| GitHub Copilot CLI | Yes | Yes | Yes | Yes |
 | Opencode | Yes | Yes | No | Yes |
 | Pi | Yes | Yes | Yes | Yes |
 | VS Code (Copilot Chat) | — | — | Yes, then paste a virtual key in VS Code | Yes |
@@ -140,8 +140,18 @@ Copilot cannot fall back to a GitHub model.
   set to the gateway model.
 - Headers of the `bifrost` provider, including the project, are kept only while
   its gateway URL stays the same.
-- `configure` stores the virtual key in `providers.json` (owner-only) and sets
-  `model` to `bifrost/<id>` in `settings.json`.
+- No credential is written. Copilot runs
+  `bifrost auth print-token --allow-virtual-key` as its `apiKeyCommand` before
+  each model request: it prints the SSO token, otherwise the virtual key.
+- So Copilot needs that `bifrost` binary, and an unlocked keyring or
+  `BIFROST_VIRTUAL_KEY`. Rerun `configure copilot` after moving the binary.
+- `configure` sets `model` to `bifrost/<id>` in `settings.json`. It refuses a
+  `--base-url` other than the selected context's URL.
+- When the command fails, Copilot shows only
+  `COPILOT_PROVIDER_API_KEY_COMMAND exited with status 1`. Run
+  `bifrost auth status`.
+- A Copilot configured by an earlier version keeps its key in `providers.json`
+  until you rerun `configure copilot` or `unconfigure copilot`.
 - `unconfigure` restores only the `bifrost` provider, its models and `model`; a
   `model` you moved to another provider is kept.
 

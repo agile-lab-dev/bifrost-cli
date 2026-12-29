@@ -83,7 +83,9 @@ update      -> config, envvar
 
 **Harness launch** (`bifrost run X` / `bifrost X`, and the launcher)
 1. Direct only: unless `--skip-verify`, check the binary and `GET /v1/models`.
-2. `PrepareLaunchAuthentication`: for Claude and Copilot with an SSO token, a `print-token` helper command.
+2. `PrepareLaunchAuthentication`: for Claude with an SSO token, a `print-token` helper command.
+   Copilot gets `AuthCommand` as `apiKeyCommand` in its temporary `providers.json`, for an SSO token or a virtual key
+   ([ADR-0013](documents/architecture/adr/0013-supply-copilot-credentials-from-a-command.md)).
    Pi gets the command's arguments in `BIFROST_PI_AUTH_COMMAND`, for an SSO token or a virtual key; `BIFROST_PI_AUTH_DIR`
    limits them to the launch's agent directory
    ([ADR-0012](documents/architecture/adr/0012-supply-pi-credentials-from-an-extension.md)).
@@ -106,9 +108,10 @@ update      -> config, envvar
    `apiKey` and `settings` ([ADR-0001](documents/architecture/adr/0001-restore-vscode-configuration-per-entry.md)).
 4. No credential is written: the user sets the key in VS Code.
 
-**Copilot configure** (`command/copilot.go`, writer `harness/copilot.go`; virtual key required)
+**Copilot configure** (`command/copilot.go`, writer `harness/copilot.go`; SSO session or virtual key)
 1. Copilot is in the harness registry, but has no `WriteNativeConfig`.
-2. Rewrite the `bifrost` provider and its models in `providers.json`, and `model` in `settings.json`.
+2. Rewrite the `bifrost` provider and its models in `providers.json`, and `model` in `settings.json`. The provider
+   holds `apiKeyCommand`, never a credential.
 3. The receipt holds only the original entry and model. `unconfigure` restores them
    ([ADR-0006](documents/architecture/adr/0006-restore-copilot-cli-configuration-per-entry.md)).
 
@@ -120,7 +123,8 @@ update      -> config, envvar
 - `PreLaunch` returns extra env plus cleanup; `WriteNativeConfig` needs a matching case in `NativeConfigPaths`.
 - Project support: `ValidateProject`, `WriteProjectConfig`, `runtime/project.go`.
 - Empty `AgentTokenEnv` means a virtual key is required. `WriteHelperConfig` lets `configure` use an SSO session.
-  `TokenHelper` gives a launch a token helper; `PerEntryConfigure` marks a `configure` with its own writer.
+  `TokenHelper` gives a launch a token helper; `CredentialCommand` stores a credential command in the providers file, at
+  `configure` and launch; `PerEntryConfigure` marks a `configure` with its own writer.
 - Also update `helpCommands`, `AGENTS` and `config_paths()` in `scripts/testconfigure.py`, and `HARNESS_SOURCES.md`.
 
 **Management resource**
@@ -161,8 +165,9 @@ update      -> config, envvar
 ## Invariants
 
 - Secrets live in the keyring, not in `state.json`; `SaveConfig` blanks `virtual_key`. Exceptions below.
-  - `configure` writes the virtual key into native files (not for `vscode` or `pi`); receipts (0600) hold original contents.
-  - Temporary harness config and env can carry the credential; Claude SSO uses a token helper instead.
+  - `configure` writes the virtual key into native files (not for `vscode`, `pi` or `copilot`); receipts (0600) hold original contents.
+  - Temporary harness config and env can carry the credential; Claude SSO uses a token helper instead,
+    and Copilot a credential command.
   - `auth print-token` writes a token to stdout by design.
   - Claude MCP attach passes the virtual key to `claude mcp add-json` as an argument.
 - `configure` never persists SSO tokens. For Claude with a stored session for the context's saved URL it stores a

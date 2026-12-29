@@ -207,9 +207,9 @@ func (e *CopilotEntry) SetProject(project config.Project) error {
 }
 
 // NewEntry builds the Bifrost entry for models, keeping the headers of a current
-// provider on the same gateway. Unless complete, the current models are kept too. An empty
-// apiKey writes none.
-func (f *CopilotProviders) NewEntry(baseURL, apiKey string, models []Model, complete bool) (CopilotEntry, error) {
+// provider on the same gateway. Unless complete, the current models are kept too. command
+// prints the credential; an empty one writes none.
+func (f *CopilotProviders) NewEntry(baseURL, command string, models []Model, complete bool) (CopilotEntry, error) {
 	current := f.Entry()
 	var kept struct {
 		BaseURL string            `json:"baseUrl"`
@@ -230,8 +230,8 @@ func (f *CopilotProviders) NewEntry(baseURL, apiKey string, models []Model, comp
 		}
 	}
 	provider := map[string]any{"name": copilotProvider, "type": "openai", "baseUrl": openAIBaseURL(baseURL)}
-	if apiKey != "" {
-		provider["apiKey"] = apiKey
+	if command != "" {
+		provider["apiKeyCommand"] = command
 	}
 	if len(kept.Headers) > 0 {
 		provider["headers"] = kept.Headers
@@ -375,7 +375,7 @@ func copilotPaths(home string) ([]string, error) {
 
 // copilotPreLaunch gives the session a temporary providers file, leaving the
 // user's Copilot home in place.
-func copilotPreLaunch(baseURL, apiKey, model string, models ModelLookup) ([]string, func(), error) {
+func copilotPreLaunch(baseURL, command, model string, models ModelLookup) ([]string, func(), error) {
 	paths, err := NativeConfigPaths("copilot")
 	if err != nil {
 		return nil, nil, err
@@ -392,7 +392,7 @@ func copilotPreLaunch(baseURL, apiKey, model string, models ModelLookup) ([]stri
 		return nil, nil, err
 	}
 	listed, complete := models.Find(model)
-	entry, err := file.NewEntry(baseURL, apiKey, listed, complete)
+	entry, err := file.NewEntry(baseURL, command, listed, complete)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -423,15 +423,4 @@ func editCopilotProvider(path string, edit func(*CopilotEntry) error) error {
 	}
 	file.set(entry)
 	return file.write()
-}
-
-// SetCopilotTokenHelper makes the provider at path run command for its
-// credential before each request.
-func SetCopilotTokenHelper(path, command string) error {
-	return editCopilotProvider(path, func(entry *CopilotEntry) error {
-		return entry.edit(func(provider map[string]any) error {
-			provider["apiKeyCommand"] = command
-			return nil
-		})
-	})
 }

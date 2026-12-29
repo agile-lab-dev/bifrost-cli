@@ -60,7 +60,7 @@ func BuildEnv(spec LaunchSpec) ([]string, error) {
 		if env, err = setAuthCommand(spec, env); err != nil {
 			return nil, err
 		}
-	} else if strings.TrimSpace(spec.TokenHelperCommand) == "" {
+	} else if strings.TrimSpace(spec.TokenHelperCommand) == "" && !spec.Harness.CredentialCommand {
 		agentToken := strings.TrimSpace(spec.AgentToken)
 		if agentToken != "" && spec.Harness.AgentTokenEnv != "" {
 			env = setEnv(env, spec.Harness.AgentTokenEnv, agentToken)
@@ -99,22 +99,30 @@ func AuthCommand(executable, contextID, baseURL string) []string {
 	return []string{executable, "--context=" + contextID, "--base-url=" + baseURL, "auth", "print-token", "--allow-virtual-key"}
 }
 
-// setAuthCommand passes the credential command of this launch to the agent. It
-// is empty without a credential, for a gateway that needs none.
+// setAuthCommand passes the credential command of this launch to the agent.
 func setAuthCommand(spec LaunchSpec, env []string) ([]string, error) {
-	command := []string{}
-	if strings.TrimSpace(spec.AgentToken) != "" || strings.TrimSpace(spec.VirtualKey) != "" {
-		executable, err := os.Executable()
-		if err != nil {
-			return nil, fmt.Errorf("resolve Bifrost executable for %s authentication: %w", spec.Harness.Label, err)
-		}
-		command = AuthCommand(executable, strings.TrimSpace(spec.Context), spec.BaseURL)
+	command, err := launchAuthCommand(spec)
+	if err != nil {
+		return nil, err
 	}
 	encoded, err := json.Marshal(command)
 	if err != nil {
 		return nil, err
 	}
 	return setEnv(env, spec.Harness.AuthCommandEnv, string(encoded)), nil
+}
+
+// launchAuthCommand returns the credential command of this launch. It is empty
+// without a credential, for a gateway that needs none.
+func launchAuthCommand(spec LaunchSpec) ([]string, error) {
+	if strings.TrimSpace(spec.AgentToken) == "" && strings.TrimSpace(spec.VirtualKey) == "" {
+		return []string{}, nil
+	}
+	executable, err := os.Executable()
+	if err != nil {
+		return nil, fmt.Errorf("resolve Bifrost executable for %s authentication: %w", spec.Harness.Label, err)
+	}
+	return AuthCommand(executable, strings.TrimSpace(spec.Context), spec.BaseURL), nil
 }
 
 // setEnv replaces an environment entry instead of appending a duplicate whose
@@ -267,9 +275,16 @@ func applyPreLaunch(spec LaunchSpec, env []string) ([]string, func(), error) {
 	if credential == "" {
 		credential = strings.TrimSpace(spec.VirtualKey)
 	}
-	// Copilot runs the token helper instead of storing any credential.
-	if spec.Harness.ID == "copilot" && strings.TrimSpace(spec.TokenHelperCommand) != "" {
+	if spec.Harness.CredentialCommand {
+		// The agent's file gets a command that prints the credential instead.
+		command, err := launchAuthCommand(spec)
+		if err != nil {
+			return nil, nil, err
+		}
 		credential = ""
+		if len(command) > 0 {
+			credential = BuildCommandString(command...)
+		}
 	} else if credential == "" {
 		credential = "dummy-key"
 	}
@@ -323,26 +338,10 @@ func prepareSettings(spec LaunchSpec, env, managed []string) (settingsArgs, user
 	case spec.Harness.ID == "pi":
 		// -e loads the extension even with --no-extensions.
 		return []string{"-e", filepath.Join(lookupEnv(env, "PI_CODING_AGENT_DIR"), harness.PiExtensionName)}, spec.Args, nil, nil
-	case spec.Harness.ID == "copilot":
-		return nil, spec.Args, nil, setCopilotTokenHelper(spec, env) // its providers file holds the helper
 	case strings.TrimSpace(spec.TokenHelperCommand) != "":
 		return nil, nil, nil, fmt.Errorf("%s does not support a session token helper", spec.Harness.Label)
 	}
 	return nil, spec.Args, nil, nil
-}
-
-// setCopilotTokenHelper puts the token helper into the temporary providers file.
-func setCopilotTokenHelper(spec LaunchSpec, env []string) error {
-	command := strings.TrimSpace(spec.TokenHelperCommand)
-	if command == "" {
-		return nil
-	}
-	for _, entry := range env {
-		if path, ok := strings.CutPrefix(entry, "COPILOT_PROVIDERS_CONFIG="); ok {
-			return harness.SetCopilotTokenHelper(path, command)
-		}
-	}
-	return fmt.Errorf("missing temporary Copilot providers file")
 }
 
 func runCleanup(functions []func()) {

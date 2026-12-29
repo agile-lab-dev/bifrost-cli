@@ -7,6 +7,7 @@ import (
 
 	"github.com/maximhq/bifrost/cli/internal/apis"
 	"github.com/maximhq/bifrost/cli/internal/harness"
+	"github.com/maximhq/bifrost/cli/internal/runtime"
 )
 
 const copilotAgent = "copilot"
@@ -19,7 +20,8 @@ func (r *Runner) configureCopilot(ctx context.Context, env *environment, args []
 	if err != nil {
 		return err
 	}
-	if err := requireVirtualKey(env); err != nil {
+	command, err := r.configureCommand(env, agent)
+	if err != nil {
 		return err
 	}
 	endpoint, err := apis.BuildEndpoint(env.Client.BaseURL, agent.BasePath)
@@ -63,7 +65,7 @@ func (r *Runner) configureCopilot(ctx context.Context, env *environment, args []
 			return err
 		}
 	}
-	entry, err := file.NewEntry(endpoint, env.VirtualKey, listed, complete)
+	entry, err := file.NewEntry(endpoint, runtime.BuildCommandString(command...), listed, complete)
 	if err != nil {
 		return err
 	}

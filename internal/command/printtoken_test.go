@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/maximhq/bifrost/cli/internal/envvar"
 	"github.com/maximhq/bifrost/cli/internal/secrets"
 )
 
@@ -145,6 +146,23 @@ func TestPrintTokenFallsBackToTheVirtualKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got := out.String(); got != "sk-bf-stored\n" {
+		t.Fatalf("stdout = %q", got)
+	}
+}
+
+// The command saved for an ad hoc gateway has no context, so the default
+// context's key must not reach that gateway.
+func TestPrintTokenWithoutContextIgnoresStoredKeys(t *testing.T) {
+	runner, out, secretStore := newTestRunner(t, testRoundTripFunc(func(request *http.Request) (*http.Response, error) {
+		t.Errorf("unexpected request to %s", request.URL.Path)
+		return jsonResponse(request, `{}`), nil
+	}))
+	secretStore["test:virtual-key"] = "sk-bf-stored"
+	t.Setenv(envvar.VirtualKey, "sk-bf-environment")
+	if err := runner.Run(context.Background(), []string{"--context=", "--base-url=https://adhoc.example", "auth", "print-token", "--allow-virtual-key"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := out.String(); got != "sk-bf-environment\n" {
 		t.Fatalf("stdout = %q", got)
 	}
 }
