@@ -26,6 +26,7 @@ func newRepo(t *testing.T) *repo {
 	r.git("init", "-b", "main")
 	r.git("config", "user.email", "test@example.com")
 	r.git("config", "user.name", "Test")
+	r.git("config", "core.autocrlf", "false") // Windows runners turn it on
 	r.write("README.md", "hello\n")
 	r.git("add", "README.md")
 	r.git("commit", "-m", "first")

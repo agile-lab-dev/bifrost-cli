@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -108,7 +109,11 @@ func TestRunWorktreeExistingDirectoryIsTheAgentsDir(t *testing.T) {
 		},
 	}
 	bin := t.TempDir()
-	if err := os.WriteFile(filepath.Join(bin, "codex"), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+	name, script := "codex", "#!/bin/sh\nexit 0\n"
+	if runtime.GOOS == "windows" {
+		name, script = name+".bat", "@exit /b 0\r\n"
+	}
+	if err := os.WriteFile(filepath.Join(bin, name), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	// git must stay on PATH: it is what the worktree flow runs.
