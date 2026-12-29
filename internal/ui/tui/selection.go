@@ -8,24 +8,23 @@ import (
 
 // Selection is every choice the chooser holds.
 type Selection struct {
-	BaseURL, VirtualKey, Harness, Model, Worktree string
-	ClaudeModels                                  map[string]string // by role
+	BaseURL, VirtualKey, Harness, Model string
+	ClaudeModels                        map[string]string // by role
 }
 
 // Edits is what the user changed. A nil field is unchanged, which is not the
 // same as an empty one: only an edit may clear a stored value.
 type Edits struct {
-	BaseURL, VirtualKey, Harness, Model, Worktree *string
+	BaseURL, VirtualKey, Harness, Model *string
 	// ClaudeModels holds the changed roles only; "" clears one.
 	ClaudeModels map[string]string
 }
 
 // choice ties a value of the selection to its edit.
 type choice struct {
-	name      string
-	value     func(*Selection) *string
-	edit      func(*Edits) **string
-	perLaunch bool // never stored, so there is nothing to save
+	name  string
+	value func(*Selection) *string
+	edit  func(*Edits) **string
 }
 
 // choices lists the single-value choices. Role models are compared by role.
@@ -35,7 +34,6 @@ func choices() []choice {
 		{name: "virtual key", value: func(s *Selection) *string { return &s.VirtualKey }, edit: func(e *Edits) **string { return &e.VirtualKey }},
 		{name: "coding agent", value: func(s *Selection) *string { return &s.Harness }, edit: func(e *Edits) **string { return &e.Harness }},
 		{name: "model", value: func(s *Selection) *string { return &s.Model }, edit: func(e *Edits) **string { return &e.Model }},
-		{name: "worktree", value: func(s *Selection) *string { return &s.Worktree }, edit: func(e *Edits) **string { return &e.Worktree }, perLaunch: true},
 	}
 }
 
@@ -43,7 +41,7 @@ func choices() []choice {
 func (e Edits) Unsaved() []string {
 	var names []string
 	for _, c := range choices() {
-		if !c.perLaunch && *c.edit(&e) != nil {
+		if *c.edit(&e) != nil {
 			names = append(names, c.name)
 		}
 	}

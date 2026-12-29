@@ -116,7 +116,7 @@ func (m chooserModel) layoutView(st chooserStyles, title, notices, bodyStr, foot
 	// Center body: per-line for input phases, block-aligned for harness/summary
 	align := centerBlockLeft
 	switch m.phase {
-	case phaseBaseURL, phaseVirtualKey, phaseWorktree, phaseModel:
+	case phaseBaseURL, phaseVirtualKey, phaseModel:
 		align = centerBlock
 	}
 

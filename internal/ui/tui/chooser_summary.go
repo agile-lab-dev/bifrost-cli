@@ -14,7 +14,6 @@ const (
 	summaryActionBaseURL
 	summaryActionVirtualKey
 	summaryActionEnterpriseSSO
-	summaryActionWorktree
 	summaryActionHarness
 	summaryActionModel
 	summaryActionClaudeModels
@@ -63,10 +62,6 @@ func summaryRows() []summaryRow {
 			value: chooserModel.enterpriseSSOSummary, run: chooserModel.requestEnterpriseAuth,
 		},
 		{action: summaryActionVirtualKey, label: "Virtual key", value: chooserModel.virtualKeySummary, run: editRow(fieldVirtualKey)},
-		{
-			action: summaryActionWorktree, label: "Worktree", requires: gateway, shown: chooserModel.supportsWorktree,
-			value: chooserModel.worktreeSummary, run: chooserModel.changeWorktree,
-		},
 		{action: summaryActionLaunch, label: "Start", requires: gateway, gap: true, value: chooserModel.startSummary, run: chooserModel.launch},
 		{
 			action: summaryActionDashboard, label: "Dashboard", value: chooserModel.dashboardSummary,
@@ -177,20 +172,9 @@ func (m chooserModel) showClaudeModels() (chooserModel, tea.Cmd) {
 	return m, nil
 }
 
-// changeWorktree asks for a worktree, when the agent supports one.
-func (m chooserModel) changeWorktree() (chooserModel, tea.Cmd) {
-	if !m.supportsWorktree() {
-		return m, nil
-	}
-	m.returnTo = phaseSummary
-	return m.open(phaseWorktree), nil
-}
-
 func (m chooserModel) isClaude() bool { return m.currentHarness().ID == "claude" }
 
 func (m chooserModel) modelManaged() bool { return !m.currentHarness().SupportsModelOverride }
-
-func (m chooserModel) supportsWorktree() bool { return m.currentHarness().SupportsWorktree }
 
 // editInPlace edits a field on its Ready-screen row.
 func (m chooserModel) editInPlace(field textField) chooserModel {

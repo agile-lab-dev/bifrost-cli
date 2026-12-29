@@ -17,10 +17,9 @@ func TestChooserCancelKeepsEveryChoice(t *testing.T) {
 		"virtual key":  {"v", "x", "esc"},
 		"agent":        {"h", "down", "esc"},
 		"model":        {"m", "down", "esc"},
-		"worktree":     {"w", "x", "esc"},
 		"role model":   {"c", "enter", "down", "esc", "esc"},
 		"quit":         {"q", "m", "down", "esc", "esc"},
-		"other drafts": {"u", "x", "esc", "w", "x", "esc", "h", "up", "esc"},
+		"other drafts": {"u", "x", "esc", "v", "x", "esc", "h", "up", "esc"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			c := newTestChooserWith(func(cfg *ChooserConfig) { cfg.Saved.Harness, cfg.Saved.Model = "claude", "p/a" })
@@ -43,7 +42,6 @@ func TestChooserEditsHoldWhatChanged(t *testing.T) {
 		"cleared key":   {sent: []string{"v", "backspace", "backspace", "enter"}, want: Edits{VirtualKey: new("")}},
 		"agent":         {sent: []string{"h", "down", "enter"}, want: Edits{Harness: new("codex")}},
 		"model":         {sent: []string{"m", "enter"}, want: Edits{Model: new("p/a")}},
-		"worktree":      {sent: []string{"w", "x", "enter"}, want: Edits{Worktree: new("wtx")}},
 		"role set":      {sent: []string{"c", "enter", "enter"}, want: Edits{ClaudeModels: map[string]string{"opus": "p/a"}}},
 		"role cleared":  {sent: []string{"c", "down", "x"}, want: Edits{ClaudeModels: map[string]string{"sonnet": ""}}},
 		"change undone": {sent: []string{"u", "x", "enter", "u", "backspace", "enter"}, want: Edits{}},

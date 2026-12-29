@@ -107,7 +107,7 @@ func (r *Runner) runCommandHelp(ctx context.Context, name string, args []string,
 		return spec.handler(r, ctx, env, args)
 	}
 	if _, ok := harness.Get(name); ok {
-		_, err := fmt.Fprintf(r.Out, "Usage: bifrost %s [--model MODEL] [--project-id ID|--project-name NAME] [--worktree NAME] [--skip-verify] [-- agent arguments]\n", name)
+		_, err := fmt.Fprintf(r.Out, "Usage: bifrost %s [--model MODEL] [--project-id ID|--project-name NAME] [--skip-verify] [-- agent arguments]\n", name)
 		return err
 	}
 	return fmt.Errorf("unknown command %q; run 'bifrost help'", name)

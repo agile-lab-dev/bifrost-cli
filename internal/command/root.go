@@ -213,7 +213,6 @@ func launcherFlags(options *app.Options) *flag.FlagSet {
 	fs := flag.NewFlagSet("bifrost launch", flag.ContinueOnError)
 	fs.StringVar(&options.Config, "config", "", "path to config.json")
 	fs.BoolVar(&options.NoResume, "no-resume", false, "skip resume flow and open setup")
-	fs.StringVar(&options.Worktree, "worktree", "", "create a git worktree for the session")
 	return fs
 }
 

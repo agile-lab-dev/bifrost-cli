@@ -17,7 +17,6 @@ Run `bifrost` without a command. The launcher asks for the gateway URL, a creden
 | `h` | Change the coding agent |
 | `m` | Change the model |
 | `c` | Claude Code models per role |
-| `w` | Set a worktree, when the agent supports it |
 | `d` | Open the gateway dashboard |
 | `r` | Open these docs |
 | `i` | Report an issue |
@@ -50,8 +49,7 @@ When the check fails for another reason, the launcher warns and stays usable.
 | Quit & Discard, or `Ctrl+C` at any time | Dropped |
 <!-- /generated -->
 
-The Ready screen names the unsaved changes. The worktree applies to the next launches
-and is never saved.
+The Ready screen names the unsaved changes.
 
 When a change cannot be saved, for example because the keyring is locked, nothing is started. The launcher opens again with
 your changes and the error.
@@ -63,5 +61,4 @@ your changes and the error.
 |---|---|
 | `--config PATH` | Path to config.json |
 | `--no-resume` | Skip resume flow and open setup |
-| `--worktree NAME` | Create a git worktree for the session |
 <!-- /generated -->

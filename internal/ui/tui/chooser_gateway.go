@@ -95,9 +95,9 @@ func (m chooserModel) leaveRejected() chooserModel {
 		return m
 	}
 	switch m.phase {
-	case phaseHarness, phaseModel, phaseClaudeModels, phaseWorktree:
+	case phaseHarness, phaseModel, phaseClaudeModels:
 		m.returnTo = phaseSummary
-		m = m.closeField(fieldWorktree).closePicker(phaseSummary)
+		m = m.closePicker(phaseSummary)
 	}
 	return m
 }
