@@ -6,6 +6,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/maximhq/bifrost/cli/internal/envvar"
 	"github.com/maximhq/bifrost/cli/internal/harness"
 	"github.com/maximhq/bifrost/cli/internal/runtime"
 	"github.com/maximhq/bifrost/cli/internal/secrets"
@@ -31,7 +32,7 @@ func (r *Runner) configureCommand(env *environment, agent harness.Harness) ([]st
 		return nil, fmt.Errorf("%s cannot be configured with --base-url other than the URL of context %q; omit --context or --base-url", agent.Label, env.ProfileID)
 	}
 	signedIn, err := r.hasContextSession(env)
-	if err != nil {
+	if err != nil && !hasEnvironmentVirtualKey() {
 		return nil, err
 	}
 	if !signedIn && requireVirtualKey(env) != nil {
@@ -41,11 +42,20 @@ func (r *Runner) configureCommand(env *environment, agent harness.Harness) ([]st
 	if err != nil {
 		return nil, fmt.Errorf("resolve Bifrost executable for %s authentication: %w", agent.Label, err)
 	}
+	// Both flags are set so that BIFROST_CONTEXT and BIFROST_BASE_URL, which a
+	// Bifrost session sets, cannot send a credential elsewhere.
 	if env.Profile == nil {
-		// Pinning the URL keeps the command away from stored credentials.
-		return runtime.AuthCommand(executable, "--base-url", env.Client.BaseURL), nil
+		// Without a context the command reads no stored credential.
+		return runtime.AuthCommand(executable, "", env.Client.BaseURL), nil
 	}
-	return runtime.AuthCommand(executable, "--context", env.ProfileID), nil
+	// An empty URL is the context's own.
+	return runtime.AuthCommand(executable, env.ProfileID, ""), nil
+}
+
+// hasEnvironmentVirtualKey reports whether the environment supplies a virtual
+// key, which makes an unreadable SSO session count as signed out.
+func hasEnvironmentVirtualKey() bool {
+	return strings.TrimSpace(os.Getenv(envvar.VirtualKey)) != ""
 }
 
 // sameURL reports whether two gateway URLs differ only in trailing slashes.

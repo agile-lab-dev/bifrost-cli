@@ -84,7 +84,8 @@ update      -> config, envvar
 **Harness launch** (`bifrost run X` / `bifrost X`, and the launcher)
 1. Direct only: unless `--skip-verify`, check the binary and `GET /v1/models`.
 2. `PrepareLaunchAuthentication`: for Claude and Copilot with an SSO token, a `print-token` helper command.
-   Pi gets the command's arguments in `BIFROST_PI_AUTH_COMMAND`, for an SSO token or a virtual key
+   Pi gets the command's arguments in `BIFROST_PI_AUTH_COMMAND`, for an SSO token or a virtual key; `BIFROST_PI_AUTH_DIR`
+   limits them to the launch's agent directory
    ([ADR-0012](documents/architecture/adr/0012-supply-pi-credentials-from-an-extension.md)).
 3. `PrepareCommand`: `BuildEnv` -> `Harness.PreLaunch` -> Claude role env -> project headers -> temporary Claude `--settings`.
    Pi, OpenCode and Copilot writers ask `LaunchSpec.Models` for the gateway's chat models, which fetches `/v1/models` on first
@@ -150,7 +151,7 @@ update      -> config, envvar
 <!-- /generated -->
 - **Env read**: the [environment table](../website/src/content/docs/guides/contexts.md), plus the internal ones below.
 <!-- generated:internal-env -->
-- **Internal env**: `BIFROST_SESSION`, `BIFROST_STATE_PATH`, `BIFROST_CLAUDE_ROLE_ENV`, `BIFROST_PI_AUTH_COMMAND`.
+- **Internal env**: `BIFROST_SESSION`, `BIFROST_STATE_PATH`, `BIFROST_CLAUDE_ROLE_ENV`, `BIFROST_PI_AUTH_COMMAND`, `BIFROST_PI_AUTH_DIR`.
 <!-- /generated -->
 - **Env set for harnesses**: `BIFROST_SESSION`, `BIFROST_BASE_URL`, `BIFROST_CONTEXT`, `BIFROST_STATE_PATH`,
   `BIFROST_MODEL`, `BIFROST_CLAUDE_ROLE_ENV`, plus per-harness URL, key and model variables.

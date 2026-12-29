@@ -5,7 +5,8 @@ import { execFile } from "node:child_process";
 import { createProvider, openAICompletionsApi } from "@earendil-works/pi-ai/compat";
 
 // The command `bifrost configure pi` saved. A Bifrost launch passes its own in
-// BIFROST_PI_AUTH_COMMAND. An empty one means there is no credential to send.
+// BIFROST_PI_AUTH_COMMAND, which applies only to the agent directory named by
+// BIFROST_PI_AUTH_DIR. An empty command means there is no credential to send.
 const configured: string[] = [];
 
 function run(command: string[], signal?: AbortSignal): Promise<string> {
@@ -19,7 +20,8 @@ function run(command: string[], signal?: AbortSignal): Promise<string> {
 }
 
 export default function (pi: any) {
-	const launched = process.env.BIFROST_PI_AUTH_COMMAND;
+	const { BIFROST_PI_AUTH_COMMAND, BIFROST_PI_AUTH_DIR, PI_CODING_AGENT_DIR } = process.env;
+	const launched = BIFROST_PI_AUTH_DIR === PI_CODING_AGENT_DIR ? BIFROST_PI_AUTH_COMMAND : undefined;
 	const command: string[] = launched ? JSON.parse(launched) : configured;
 	pi.registerProvider(
 		createProvider({

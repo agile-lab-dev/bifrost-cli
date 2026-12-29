@@ -93,10 +93,10 @@ func BuildEnv(spec LaunchSpec) ([]string, error) {
 }
 
 // AuthCommand returns the arguments that make executable print the current
-// credential: the context's SSO token, otherwise its virtual key. selector
-// chooses the gateway, such as "--context" and its ID.
-func AuthCommand(executable string, selector ...string) []string {
-	return slices.Concat([]string{executable}, selector, []string{"auth", "print-token", "--allow-virtual-key"})
+// credential: the context's SSO token, otherwise its virtual key. Both flags are
+// always given, so the environment of the caller does not choose the gateway.
+func AuthCommand(executable, contextID, baseURL string) []string {
+	return []string{executable, "--context=" + contextID, "--base-url=" + baseURL, "auth", "print-token", "--allow-virtual-key"}
 }
 
 // setAuthCommand passes the credential command of this launch to the agent. It
@@ -108,11 +108,7 @@ func setAuthCommand(spec LaunchSpec, env []string) ([]string, error) {
 		if err != nil {
 			return nil, fmt.Errorf("resolve Bifrost executable for %s authentication: %w", spec.Harness.Label, err)
 		}
-		var selector []string
-		if id := strings.TrimSpace(spec.Context); id != "" {
-			selector = []string{"--context", id}
-		}
-		command = AuthCommand(executable, selector...)
+		command = AuthCommand(executable, strings.TrimSpace(spec.Context), spec.BaseURL)
 	}
 	encoded, err := json.Marshal(command)
 	if err != nil {

@@ -4,8 +4,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 
 	"github.com/maximhq/bifrost/cli/internal/config"
@@ -64,6 +66,7 @@ func migratePiReceipt(receipt *configReceipt, profileID string, force bool) (mig
 
 // restorePiAuthEntry puts back the user's own bifrost entry of auth.json, or
 // removes the one Bifrost added, and keeps every other provider as it is now.
+// A symlinked auth.json becomes a link again if no other provider changed.
 func restorePiAuthEntry(path string, snapshot configSnapshot) error {
 	current, err := readJSONEntries(path)
 	if err != nil || current == nil {
@@ -79,18 +82,30 @@ func restorePiAuthEntry(path string, snapshot configSnapshot) error {
 			return fmt.Errorf("parse the original %s: %w", path, err)
 		}
 	}
-	if entry, ok := original["bifrost"]; ok {
+	entry, ok := original["bifrost"]
+	if ok {
 		current["bifrost"] = entry
 	} else if _, ok := current["bifrost"]; ok {
 		delete(current, "bifrost")
 	} else {
 		return nil
 	}
+	if snapshot.LinkTarget != "" && sameJSON(current, original) {
+		return restoreConfigReceipt(&configReceipt{Files: []configSnapshot{snapshot}})
+	}
 	body, err := json.MarshalIndent(current, "", "  ")
 	if err != nil {
 		return err
 	}
 	return config.WriteAtomic(path, append(body, '\n'), 0o600)
+}
+
+// sameJSON reports whether two JSON objects differ only in formatting.
+func sameJSON(a, b map[string]json.RawMessage) bool {
+	return maps.EqualFunc(a, b, func(x, y json.RawMessage) bool {
+		var first, second any
+		return json.Unmarshal(x, &first) == nil && json.Unmarshal(y, &second) == nil && reflect.DeepEqual(first, second)
+	})
 }
 
 // readJSONEntries returns the entries of a JSON object file, or nil if it does

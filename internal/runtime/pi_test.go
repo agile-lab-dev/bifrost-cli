@@ -22,8 +22,8 @@ func TestPiLaunchPassesACommandInsteadOfACredential(t *testing.T) {
 		spec LaunchSpec
 		want []string
 	}{
-		"session":       {LaunchSpec{Context: "work", AgentToken: "ck-bf-agent-secret"}, append([]string{executable, "--context", "work"}, printArgs...)},
-		"ad hoc":        {LaunchSpec{VirtualKey: "sk-bf-secret"}, append([]string{executable}, printArgs...)},
+		"session":       {LaunchSpec{Context: "work", AgentToken: "ck-bf-agent-secret"}, append([]string{executable, "--context=work", "--base-url=https://gateway.example"}, printArgs...)},
+		"ad hoc":        {LaunchSpec{VirtualKey: "sk-bf-secret"}, append([]string{executable, "--context=", "--base-url=https://gateway.example"}, printArgs...)},
 		"no credential": {LaunchSpec{Context: "work"}, []string{}},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -47,6 +47,10 @@ func TestPiLaunchPassesACommandInsteadOfACredential(t *testing.T) {
 			}
 			if got := environmentValue(prepared.Cmd.Env, "OPENAI_API_KEY"); got != "" {
 				t.Fatalf("OPENAI_API_KEY = %q", got)
+			}
+			// The extension ignores the command under another agent directory.
+			if got, want := environmentValue(prepared.Cmd.Env, "BIFROST_PI_AUTH_DIR"), environmentValue(prepared.Cmd.Env, "PI_CODING_AGENT_DIR"); got != want {
+				t.Fatalf("BIFROST_PI_AUTH_DIR = %q, want %q", got, want)
 			}
 			extension := filepath.Join(environmentValue(prepared.Cmd.Env, "PI_CODING_AGENT_DIR"), harness.PiExtensionName)
 			if got := argumentValue(prepared.Cmd.Args, "-e"); got != extension {

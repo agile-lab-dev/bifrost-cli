@@ -14,6 +14,8 @@ and `configure` needed a virtual key, stored in plain text.
 An embedded Pi extension registers the `bifrost` provider. Its `apiKey.resolve` runs
 `bifrost auth print-token --allow-virtual-key` before each model request and keeps the result in memory.
 A launch passes the command in `BIFROST_PI_AUTH_COMMAND`; `configure` writes it into the extension.
+The extension takes the launch's command only when `PI_CODING_AGENT_DIR` equals `BIFROST_PI_AUTH_DIR`.
+The command sets `--context` and `--base-url`, so the environment cannot redirect the credential.
 Without any credential, a launch sends a placeholder, for a gateway that needs none.
 
 ## Alternatives Considered
@@ -21,7 +23,8 @@ Without any credential, a launch sends a placeholder, for a gateway that needs n
 ### Alternative 1: Pi's `oauth` provider
 - **Pros**: built-in refresh.
 - **Cons**: Pi saves the access token in `auth.json`, and refreshes when under 5 minutes remain.
-- **Why not**: Bifrost must not store the token in a Pi file.
+- **Why not**: Bifrost must not store a credential in a Pi file, and a virtual key saved this way would be
+  long-lived. It also saves no code: it still needs an extension, plus a stored login.
 
 ### Alternative 2: `"!command"` in `auth.json` or `models.json`
 - **Pros**: no extension.

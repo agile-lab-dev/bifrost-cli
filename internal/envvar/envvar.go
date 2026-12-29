@@ -19,6 +19,7 @@ const (
 	StatePath         = "BIFROST_STATE_PATH"
 	ClaudeRoleEnv     = "BIFROST_CLAUDE_ROLE_ENV"
 	PiAuthCommand     = "BIFROST_PI_AUTH_COMMAND"
+	PiAuthDir         = "BIFROST_PI_AUTH_DIR"
 )
 
 // Variable describes one of them. An internal one is set by Bifrost itself or
@@ -47,4 +48,5 @@ var All = []Variable{
 	{Name: StatePath, Description: "State file handed to nested runs", Internal: true},
 	{Name: ClaudeRoleEnv, Description: "Claude role variables that nested launches drop", Internal: true},
 	{Name: PiAuthCommand, Description: "Command that prints the credential of a launched Pi", Internal: true},
+	{Name: PiAuthDir, Description: "Agent directory that PiAuthCommand applies to", Internal: true},
 }

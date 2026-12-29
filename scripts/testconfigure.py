@@ -694,8 +694,15 @@ class CLIProcessTests(unittest.TestCase):
             helper.write_text('#!/bin/sh\necho x >> "$0.count"\necho token-$(wc -l < "$0.count" | tr -d " ")\n')
             helper.chmod(0o700)
             received.clear()
-            run_pi(BIFROST_PI_AUTH_COMMAND=json.dumps([str(helper)]))
+            agent = str(home / ".pi/agent")
+            launched = dict(BIFROST_PI_AUTH_COMMAND=json.dumps([str(helper)]), PI_CODING_AGENT_DIR=agent)
+            run_pi(**launched, BIFROST_PI_AUTH_DIR=agent)
             self.assertEqual(received, [("first", "Bearer token-1"), ("first", "Bearer token-2")])
+
+            # A launch's command does not reach a Pi in another agent directory.
+            received.clear()
+            run_pi(**launched, BIFROST_PI_AUTH_DIR=str(home / "outer"))
+            self.assertEqual(received, [("first", "Bearer " + KEY)] * 2)
 
 
 if __name__ == "__main__":

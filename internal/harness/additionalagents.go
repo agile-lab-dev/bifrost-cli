@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/maximhq/bifrost/cli/internal/config"
+	"github.com/maximhq/bifrost/cli/internal/envvar"
 )
 
 // Provider contracts and upstream references are recorded in cli/HARNESS_SOURCES.md.
@@ -113,7 +114,8 @@ func piPreLaunch(baseURL, _, model string, models ModelLookup) ([]string, func()
 		cleanup()
 		return nil, nil, err
 	}
-	return []string{"PI_CODING_AGENT_DIR=" + dir}, cleanup, nil
+	// The extension takes the launch's command only under this directory.
+	return []string{"PI_CODING_AGENT_DIR=" + dir, envvar.PiAuthDir + "=" + dir}, cleanup, nil
 }
 
 // piLaunchDir fills dir with copies of the models and settings files, the
