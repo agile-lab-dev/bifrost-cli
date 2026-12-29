@@ -13,9 +13,9 @@ import (
 // PiExtensionName is the file of the extension that supplies Pi's credential.
 const PiExtensionName = "bifrost-auth.ts"
 
-// piNoCredential is the models.json key of the bifrost provider. Pi needs one to
+// piPlaceholderKey is the models.json key of the bifrost provider. Pi needs one to
 // offer its models at startup; the extension replaces it on every request.
-const piNoCredential = "bifrost-extension"
+const piPlaceholderKey = "bifrost-extension"
 
 //go:embed pi_auth.ts
 var piExtension string

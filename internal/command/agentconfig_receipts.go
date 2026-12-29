@@ -290,7 +290,7 @@ func sha256Hex(body []byte) string {
 // receiptConfigPaths retains the restore contract for older Codex receipts that
 // captured auth.json as well as config.toml. New receipts only capture config.
 func receiptConfigPaths(agent string, paths []string, receipt *configReceipt) []string {
-	if legacyPiReceipt(agent, receipt) {
+	if legacyPiReceipt(agent, receipt) && len(paths) >= 2 {
 		return []string{paths[0], paths[1], piAuthPath(paths[0])}
 	}
 	if agent != "codex" || receipt == nil || len(paths) != 1 || len(receipt.Files) != 2 {

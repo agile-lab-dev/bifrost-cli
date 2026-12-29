@@ -18,7 +18,7 @@ const (
 	Session           = "BIFROST_SESSION"
 	StatePath         = "BIFROST_STATE_PATH"
 	ClaudeRoleEnv     = "BIFROST_CLAUDE_ROLE_ENV"
-	PiAuthCommand     = "BIFROST_PI_AUTH_COMMAND" //nolint:gosec // G101: the name of a variable, not a credential
+	PiAuthCommand     = "BIFROST_PI_AUTH_COMMAND"
 )
 
 // Variable describes one of them. An internal one is set by Bifrost itself or

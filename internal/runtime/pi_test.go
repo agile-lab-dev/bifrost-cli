@@ -17,13 +17,13 @@ func TestPiLaunchPassesACommandInsteadOfACredential(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	print := []string{"auth", "print-token", "--allow-virtual-key"}
+	printArgs := []string{"auth", "print-token", "--allow-virtual-key"}
 	for name, test := range map[string]struct {
 		spec LaunchSpec
 		want []string
 	}{
-		"session":       {LaunchSpec{Context: "work", AgentToken: "ck-bf-agent-secret"}, append([]string{executable, "--context", "work"}, print...)},
-		"ad hoc":        {LaunchSpec{VirtualKey: "sk-bf-secret"}, append([]string{executable}, print...)},
+		"session":       {LaunchSpec{Context: "work", AgentToken: "ck-bf-agent-secret"}, append([]string{executable, "--context", "work"}, printArgs...)},
+		"ad hoc":        {LaunchSpec{VirtualKey: "sk-bf-secret"}, append([]string{executable}, printArgs...)},
 		"no credential": {LaunchSpec{Context: "work"}, []string{}},
 	} {
 		t.Run(name, func(t *testing.T) {

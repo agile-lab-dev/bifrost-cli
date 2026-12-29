@@ -29,7 +29,12 @@ func newPiFixture(t *testing.T) *piFixture {
 		t: t, models: filepath.Join(dir, "models.json"), settings: filepath.Join(dir, "settings.json"),
 		auth: filepath.Join(dir, "auth.json"), extension: filepath.Join(dir, "extensions", "bifrost-auth.ts"),
 	}
-	f.runner, _, f.secrets = newTestRunner(t, testRoundTripFunc(modelsOnly(t)))
+	f.runner, _, f.secrets = newTestRunner(t, testRoundTripFunc(func(request *http.Request) (*http.Response, error) {
+		if request.URL.Path != "/v1/models" {
+			t.Errorf("unexpected request to %s", request.URL.Path)
+		}
+		return jsonResponse(request, `{"data":[]}`), nil
+	}))
 	f.receipt = filepath.Join(filepath.Dir(f.runner.StatePath), "receipts", "test-pi.json")
 	return f
 }
@@ -74,7 +79,10 @@ func TestConfigurePiStoresNoCredential(t *testing.T) {
 			var sent []string
 			f.runner.HTTPClient.Transport = testRoundTripFunc(func(request *http.Request) (*http.Response, error) {
 				sent = append(sent, request.Header.Get("Authorization")+request.Header.Get("x-bf-vk"))
-				return modelsOnly(t)(request)
+				if request.URL.Path != "/v1/models" {
+					t.Errorf("unexpected request to %s", request.URL.Path)
+				}
+				return jsonResponse(request, `{"data":[]}`), nil
 			})
 			const auth = `{"other":{"type":"api_key","key":"keep"}}`
 			f.write(f.auth, auth)
@@ -185,15 +193,5 @@ func TestUnconfigureOldPiSetup(t *testing.T) {
 	f.must("unconfigure", "pi")
 	if f.read(f.auth) != `{"other":{}}` || f.read(f.models) != "" {
 		t.Fatalf("auth.json = %s", f.read(f.auth))
-	}
-}
-
-// modelsOnly answers the model list and fails on any other request.
-func modelsOnly(t *testing.T) func(*http.Request) (*http.Response, error) {
-	return func(request *http.Request) (*http.Response, error) {
-		if request.URL.Path != "/v1/models" {
-			t.Errorf("unexpected request to %s", request.URL.Path)
-		}
-		return jsonResponse(request, `{"data":[]}`), nil
 	}
 }

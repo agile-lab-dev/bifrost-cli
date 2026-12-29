@@ -59,7 +59,7 @@ func writePiConfig(paths []string, baseURL string, command []string, model strin
 	}
 	provider := map[string]any{
 		"name": "Bifrost", "baseUrl": openAIBaseURL(baseURL), "api": "openai-completions", "authHeader": true,
-		"apiKey": piNoCredential,
+		"apiKey": piPlaceholderKey,
 		"models": entries,
 	}
 	if headers, ok := previous["headers"].(map[string]any); ok {
