@@ -143,7 +143,7 @@ update      -> config, envvar
   Directories Bifrost creates for these files are 0700.
 - **Native files written by `configure`**: see `NativeConfigPaths`; Antigravity also gets a marked block in `.bashrc`/`.zshrc`.
 <!-- generated:keyring -->
-- **Keyring**: service `bifrost-cli`, account `profile:<context-id>:<kind>`; kinds `virtual-key`, `management-key`, `session-token`, `agent-token`, `agent-refresh-token`, `agent-user`, `agent-virtual-key-id`.
+- **Keyring**: service `bifrost-cli`, account `profile:<context-id>:<kind>`; kinds `virtual-key`, `management-key`, `session-token`, `agent-token`, `agent-refresh-token`, `agent-token-expiry`, `agent-user`, `agent-virtual-key-id`.
 <!-- /generated -->
 - **Env read**: the [environment table](../website/src/content/docs/guides/contexts.md), plus the internal ones below.
 <!-- generated:internal-env -->

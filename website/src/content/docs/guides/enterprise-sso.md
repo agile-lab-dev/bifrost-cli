@@ -144,6 +144,10 @@ while Enterprise agent sessions authenticate through `Authorization: Bearer`. Do
 not place an agent token in `GEMINI_API_KEY`; without a virtual key, the launch
 fails with a clear instruction to set one.
 
+`bifrost auth print-token` reuses the stored token without contacting the gateway.
+It refreshes the token in its last 2 minutes and checks it with the gateway every
+5 minutes, so it can print a revoked token for up to 5 minutes.
+
 `bifrost auth print-token` intentionally writes a credential to stdout for
 agent helpers and scripts. Do not paste its output into logs or configuration
 files. Refresh-token rotation is serialized per context so concurrent helper

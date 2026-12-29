@@ -41,6 +41,20 @@ func (e *RevocationError) Unwrap() error {
 	return e.Err
 }
 
+// storeTokens saves an issued token pair and its lifetime. The rotated refresh
+// token goes first: if a later write fails, the next invocation can still
+// recover instead of retaining a consumed token.
+func storeTokens(store Store, profileID string, response browserauth.TokenResponse) error {
+	if err := store.Set(profileID, secrets.AgentRefreshToken, response.RefreshToken); err != nil {
+		return err
+	}
+	if err := store.Set(profileID, secrets.AgentToken, response.AccessToken); err != nil {
+		return err
+	}
+	RecordExpiry(store, profileID, strings.TrimSpace(response.AccessToken), response.ExpiresIn)
+	return nil
+}
+
 // SignIn completes browser PKCE and stores the resulting session atomically
 // enough to preserve the rotated refresh token across a partial keyring error.
 func (a Authenticator) SignIn(ctx context.Context, noBrowser bool) (browserauth.TokenResponse, error) {
@@ -59,12 +73,7 @@ func (a Authenticator) SignIn(ctx context.Context, noBrowser bool) (browserauth.
 }
 
 func (a Authenticator) storeResponse(response browserauth.TokenResponse) error {
-	// Store the rotated refresh token first. If a later write fails, the next
-	// invocation can still recover instead of retaining a consumed token.
-	if err := a.Store.Set(a.ProfileID, secrets.AgentRefreshToken, response.RefreshToken); err != nil {
-		return err
-	}
-	if err := a.Store.Set(a.ProfileID, secrets.AgentToken, response.AccessToken); err != nil {
+	if err := storeTokens(a.Store, a.ProfileID, response); err != nil {
 		return err
 	}
 	userJSON, err := json.Marshal(response.User)
@@ -113,6 +122,7 @@ func (a Authenticator) Clear() error {
 	for _, kind := range []secrets.Kind{
 		secrets.AgentToken,
 		secrets.AgentRefreshToken,
+		secrets.AgentTokenExpiry,
 		secrets.AgentUser,
 		secrets.AgentVirtualKeyID,
 	} {

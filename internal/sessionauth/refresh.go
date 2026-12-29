@@ -62,12 +62,7 @@ func (r Refresher) Refresh(ctx context.Context, staleToken string) (string, erro
 		if refreshErr != nil {
 			return refreshErr
 		}
-		// Store the newly rotated refresh token first so a partial keyring
-		// failure never leaves the already-consumed token as the recovery path.
-		if setErr := r.Store.Set(r.ProfileID, secrets.AgentRefreshToken, response.RefreshToken); setErr != nil {
-			return setErr
-		}
-		if setErr := r.Store.Set(r.ProfileID, secrets.AgentToken, response.AccessToken); setErr != nil {
+		if setErr := storeTokens(r.Store, r.ProfileID, response); setErr != nil {
 			return setErr
 		}
 		accessToken = strings.TrimSpace(response.AccessToken)

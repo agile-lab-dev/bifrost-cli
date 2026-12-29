@@ -204,7 +204,7 @@ The receipt no longer holds `auth.json`.
 
 Test first in each. T1 and T2 block the rest.
 
-- [ ] T1: store and read the expiry entry at sign-in, refresh and logout; use it in `print-token` (AC-1, 2, 3)
+- [x] T1: store and read the expiry entry at sign-in, refresh and logout; use it in `print-token` (AC-1, 2, 3)
 - [ ] T2: `--allow-virtual-key` (AC-4, 5)
 - [ ] T3: the embedded extension and the Pi config writer without a credential (depends on T2; AC-6, 10)
 - [ ] T4: launch: command variable, temporary settings, `-e`, linked `auth.json`, no context for ad hoc URLs

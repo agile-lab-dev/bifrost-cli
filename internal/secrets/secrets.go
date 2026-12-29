@@ -49,6 +49,8 @@ const (
 	AgentToken Kind = "agent-token"
 	// AgentRefreshToken rotates an Enterprise browser SSO agent session.
 	AgentRefreshToken Kind = "agent-refresh-token"
+	// AgentTokenExpiry stores when an agent token, identified by hash, expires.
+	AgentTokenExpiry Kind = "agent-token-expiry"
 	// AgentUser stores the non-secret identity summary returned during browser SSO.
 	AgentUser Kind = "agent-user"
 	// AgentVirtualKeyID stores the non-secret assigned-key selection for SSO inference.
@@ -57,7 +59,7 @@ const (
 
 // Kinds returns every kind of profile secret.
 func Kinds() []Kind {
-	return []Kind{VirtualKey, ManagementKey, SessionToken, AgentToken, AgentRefreshToken, AgentUser, AgentVirtualKeyID}
+	return []Kind{VirtualKey, ManagementKey, SessionToken, AgentToken, AgentRefreshToken, AgentTokenExpiry, AgentUser, AgentVirtualKeyID}
 }
 
 // keyForProfile returns the keyring account name for a profile secret.
