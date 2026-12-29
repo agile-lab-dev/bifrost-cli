@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/maximhq/bifrost/cli/internal/config"
+	"github.com/maximhq/bifrost/cli/internal/harness"
 )
 
 // Earlier versions stored the Pi credential in auth.json, and their receipts
@@ -25,40 +27,39 @@ func legacyPiReceipt(agent string, receipt *configReceipt) bool {
 }
 
 // migratePiReceipt removes the stored key from auth.json and returns a receipt
-// that covers the extension instead, with a snapshot to roll back to.
-func migratePiReceipt(receipt *configReceipt, profileID string, force bool) (migrated, rollback *configReceipt, err error) {
-	paths, err := nativeConfigPaths("pi")
+// that covers the extension instead, with a snapshot to roll back to and the
+// files now configured.
+func migratePiReceipt(receipt *configReceipt, profileID string, force bool) (migrated, rollback *configReceipt, paths []string, err error) {
+	agent, _ := harness.Get("pi")
+	paths, err = nativeConfigPaths(agent.ID)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	auth := piAuthPath(paths[0])
-	if !receiptMatchesManifest(receipt, profileID, "pi", []string{paths[0], paths[1], auth}) {
-		return nil, nil, manifestMismatchError("Pi", profileID, "pi")
-	}
-	if receipt.Pending && !force {
-		return nil, nil, fmt.Errorf("a previous configuration attempt for Pi did not complete; rerun with --force to continue, or 'bifrost unconfigure pi --force' to discard it")
+	if err := checkReceipt(receipt, profileID, agent, []string{paths[0], paths[1], auth}, force); err != nil {
+		return nil, nil, nil, err
 	}
 	// Pi rewrites auth.json when it refreshes other providers, so only the
 	// other two files must be unchanged.
 	checked := *receipt
 	checked.Files = receipt.Files[:2]
 	if err := verifyConfiguredFiles(&checked, force); err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	rollback, err = snapshotConfigFiles(profileID, "pi", append(paths, auth))
+	rollback, err = snapshotConfigFiles(profileID, "pi", append(slices.Clip(paths), auth))
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	extension, err := snapshotConfigFiles(profileID, "pi", paths[2:])
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	next := *receipt
 	next.Files = append(receipt.Files[:2:2], extension.Files...)
 	if err := restorePiAuthEntry(auth, receipt.Files[2]); err != nil {
-		return nil, nil, errors.Join(err, restoreConfigReceipt(rollback))
+		return nil, nil, nil, errors.Join(err, restoreConfigReceipt(rollback))
 	}
-	return &next, rollback, nil
+	return &next, rollback, paths, nil
 }
 
 // restorePiAuthEntry puts back the user's own bifrost entry of auth.json, or

@@ -291,10 +291,7 @@ func sha256Hex(body []byte) string {
 // captured auth.json as well as config.toml. New receipts only capture config.
 func receiptConfigPaths(agent string, paths []string, receipt *configReceipt) []string {
 	if legacyPiReceipt(agent, receipt) {
-		legacy := []string{paths[0], paths[1], piAuthPath(paths[0])}
-		if receipt.Files[0].Path == legacy[0] && receipt.Files[1].Path == legacy[1] && receipt.Files[2].Path == legacy[2] {
-			return legacy
-		}
+		return []string{paths[0], paths[1], piAuthPath(paths[0])}
 	}
 	if agent != "codex" || receipt == nil || len(paths) != 1 || len(receipt.Files) != 2 {
 		return paths

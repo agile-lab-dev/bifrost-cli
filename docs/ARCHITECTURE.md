@@ -41,7 +41,7 @@ runtime     -> harness, config, apis, envvar
 ui/tui      -> harness, ui/logo, worktree
 mcp         -> harness, apis
 installer   -> harness
-harness     -> config
+harness     -> config, envvar
 agentapi    -> client
 client      -> secrets
 browserauth -> client

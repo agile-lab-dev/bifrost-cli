@@ -87,7 +87,11 @@ func (r *Runner) authPrintToken(ctx context.Context, env *environment, args []st
 	signedOut := strings.TrimSpace(credentials.AgentToken) == ""
 	virtualKey := ""
 	if signedOut && *allowVirtualKey {
-		virtualKey = strings.TrimSpace(credentials.VirtualKey)
+		key, err := r.resolveSecret(env.Profile, env.ProfileID, secrets.VirtualKey, envvar.VirtualKey)
+		if err != nil {
+			return err
+		}
+		virtualKey = strings.TrimSpace(key)
 	}
 	if signedOut && virtualKey == "" {
 		if !*browserLogin {
@@ -137,10 +141,7 @@ func (r *Runner) currentAgentToken(ctx context.Context, env *environment, projec
 		}
 	}
 	if _, err := env.Client.Do(ctx, client.Request{Path: "/v1/models", Headers: project.Apply(nil), Auth: client.AuthInference}); err != nil {
-		if client.IsAuthRejection(err) && !strings.Contains(err.Error(), signInHint) {
-			err = fmt.Errorf("%w; %s", err, signInHint)
-		}
-		return "", fmt.Errorf("validate Enterprise SSO session: %w", err)
+		return "", fmt.Errorf("validate Enterprise SSO session: %w", withSignInHint(err))
 	}
 	token = strings.TrimSpace(env.Client.CredentialsSnapshot().AgentToken)
 	if token == "" {

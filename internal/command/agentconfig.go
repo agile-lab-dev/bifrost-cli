@@ -65,10 +65,7 @@ func (r *Runner) configureHarness(ctx context.Context, env *environment, args []
 	var attemptSnapshot *configReceipt
 	if legacyPiReceipt(agent.ID, receipt) {
 		reconfiguring = true
-		receipt, attemptSnapshot, err = migratePiReceipt(receipt, env.ProfileID, options.force)
-		if err == nil {
-			paths, err = nativeConfigPaths(agent.ID)
-		}
+		receipt, attemptSnapshot, paths, err = migratePiReceipt(receipt, env.ProfileID, options.force)
 	} else {
 		receipt, err = prepareConfigReceipt(receipt, receiptPath, env.ProfileID, agent, paths, options.force)
 	}
@@ -156,13 +153,22 @@ func prepareConfigReceipt(receipt *configReceipt, receiptPath, profileID string,
 		}
 		return receipt, saveConfigReceipt(receiptPath, receipt)
 	}
-	if !receiptMatchesManifest(receipt, profileID, agent.ID, paths) {
-		return nil, manifestMismatchError(agent.Label, profileID, agent.ID)
-	}
-	if receipt.Pending && !force {
-		return nil, fmt.Errorf("a previous configuration attempt for %s did not complete; rerun with --force to continue, or 'bifrost unconfigure %s --force' to discard it", agent.Label, agent.ID)
+	if err := checkReceipt(receipt, profileID, agent, paths, force); err != nil {
+		return nil, err
 	}
 	return receipt, verifyConfiguredFiles(receipt, force)
+}
+
+// checkReceipt refuses a receipt for other files, or one of an attempt that did
+// not complete.
+func checkReceipt(receipt *configReceipt, profileID string, agent harness.Harness, paths []string, force bool) error {
+	if !receiptMatchesManifest(receipt, profileID, agent.ID, paths) {
+		return manifestMismatchError(agent.Label, profileID, agent.ID)
+	}
+	if receipt.Pending && !force {
+		return fmt.Errorf("a previous configuration attempt for %s did not complete; rerun with --force to continue, or 'bifrost unconfigure %s --force' to discard it", agent.Label, agent.ID)
+	}
+	return nil
 }
 
 // nativeWrite is what one configure attempt writes into an agent's files.

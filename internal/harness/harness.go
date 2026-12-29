@@ -7,6 +7,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/maximhq/bifrost/cli/internal/envvar"
 )
 
 // Harness defines a coding assistant CLI that Bifrost can launch and manage.
@@ -49,9 +51,10 @@ type Harness struct {
 	// TokenHelper means a launch hands the agent a command that prints a
 	// current SSO token, so the session can refresh it.
 	TokenHelper bool
-	// AuthCommand means a launch hands the agent the arguments of a command that
-	// prints the current credential, instead of the credential.
-	AuthCommand bool
+	// AuthCommandEnv is the variable through which a launch hands the agent the
+	// arguments of a command that prints the current credential, instead of the
+	// credential.
+	AuthCommandEnv string
 }
 
 // SupportsConfigure reports whether configure can persist a connection for the
@@ -152,7 +155,7 @@ var all = map[string]Harness{
 			}
 			return []string{"--provider", "bifrost", "--model", model}
 		},
-		PreLaunch: piPreLaunch, WriteCommandConfig: piWriteCommandConfig, AuthCommand: true,
+		PreLaunch: piPreLaunch, WriteCommandConfig: piWriteCommandConfig, AuthCommandEnv: envvar.PiAuthCommand,
 	},
 	"antigravity": {
 		ID: "antigravity", Label: "Antigravity CLI", Binary: "agy", InstallURL: "https://antigravity.google/docs/cli/install/", VersionArgs: []string{"--version"},

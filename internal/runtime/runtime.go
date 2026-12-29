@@ -56,7 +56,7 @@ func BuildEnv(spec LaunchSpec) ([]string, error) {
 	env = unsetEnv(env, spec.Harness.APIKeyEnv, spec.Harness.AuthTokenEnv, spec.Harness.AgentTokenEnv)
 	env = setEnv(env, spec.Harness.BaseURLEnv, endpoint)
 
-	if spec.Harness.AuthCommand {
+	if spec.Harness.AuthCommandEnv != "" {
 		if env, err = setAuthCommand(spec, env); err != nil {
 			return nil, err
 		}
@@ -118,7 +118,7 @@ func setAuthCommand(spec LaunchSpec, env []string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return setEnv(env, envvar.PiAuthCommand, string(encoded)), nil
+	return setEnv(env, spec.Harness.AuthCommandEnv, string(encoded)), nil
 }
 
 // setEnv replaces an environment entry instead of appending a duplicate whose
@@ -326,7 +326,7 @@ func prepareSettings(spec LaunchSpec, env, managed []string) (settingsArgs, user
 		return []string{"--settings", path}, userArgs, cleanup, nil
 	case spec.Harness.ID == "pi":
 		// -e loads the extension even with --no-extensions.
-		return []string{"-e", filepath.Join(envValue(env, "PI_CODING_AGENT_DIR"), harness.PiExtensionName)}, spec.Args, nil, nil
+		return []string{"-e", filepath.Join(lookupEnv(env, "PI_CODING_AGENT_DIR"), harness.PiExtensionName)}, spec.Args, nil, nil
 	case spec.Harness.ID == "copilot":
 		return nil, spec.Args, nil, setCopilotTokenHelper(spec, env) // its providers file holds the helper
 	case strings.TrimSpace(spec.TokenHelperCommand) != "":
@@ -347,16 +347,6 @@ func setCopilotTokenHelper(spec LaunchSpec, env []string) error {
 		}
 	}
 	return fmt.Errorf("missing temporary Copilot providers file")
-}
-
-// envValue returns the value setEnv gave name, or "".
-func envValue(env []string, name string) string {
-	for _, entry := range env {
-		if value, ok := strings.CutPrefix(entry, name+"="); ok {
-			return value
-		}
-	}
-	return ""
 }
 
 func runCleanup(functions []func()) {

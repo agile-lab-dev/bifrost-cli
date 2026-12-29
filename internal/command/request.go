@@ -194,6 +194,14 @@ func (r *Runner) executeAndPrint(ctx context.Context, env *environment, request 
 // signInHint names both ways to authenticate inference.
 const signInHint = "sign in with 'bifrost auth login' or set a virtual key with 'bifrost auth set-virtual-key --stdin'"
 
+// withSignInHint adds signInHint to a rejection that does not name it yet.
+func withSignInHint(err error) error {
+	if client.IsAuthRejection(err) && !strings.Contains(err.Error(), signInHint) {
+		return fmt.Errorf("%w; %s", err, signInHint)
+	}
+	return err
+}
+
 // authErrorHint explains the separation between administrator, virtual-key,
 // and Enterprise SSO credentials after an authorization failure.
 func authErrorHint(env *environment, request client.Request, err error) error {

@@ -32,7 +32,7 @@ func authCredentialRequirements(args []string) credentialRequirements {
 	case "whoami":
 		return credentialsManagement | credentialAgentToken
 	case "print-token":
-		return credentialVirtualKey | credentialAgentToken | credentialAgentVirtualKeyID
+		return credentialAgentToken | credentialAgentVirtualKeyID
 	case "select-virtual-key":
 		return credentialAgentToken
 	default:
