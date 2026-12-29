@@ -169,9 +169,10 @@ func LocalBase(base string) string {
 	return name
 }
 
-// Fetch fetches branch from origin.
+// Fetch fetches branch from origin. branch is a remote-tracking name like
+// origin/main, or a local branch name.
 func Fetch(branch string) error {
-	_, err := git("fetch", "origin", branch)
+	_, err := git("fetch", "origin", strings.TrimPrefix(branch, "origin/"))
 	return err
 }
 
@@ -222,21 +223,17 @@ func List() ([]Worktree, error) {
 	return list, nil
 }
 
-// CopyIncluded copies the files listed in .worktreeinclude from the main
-// checkout into the current directory, which is the worktree. Only files git
-// ignores are copied: a tracked file is already in the worktree. A failure
-// leaves the worktree as it is.
-func CopyIncluded() error {
-	body, err := os.ReadFile(".worktreeinclude")
+// CopyIncluded copies the files listed in target's .worktreeinclude from the
+// main checkout into target, which is the worktree. Only files git ignores
+// are copied: a tracked file is already in the worktree. A failure leaves the
+// worktree as it is.
+func CopyIncluded(target string) error {
+	body, err := os.ReadFile(filepath.Join(target, ".worktreeinclude"))
 	if err != nil {
 		if os.IsNotExist(err) {
 			return nil
 		}
 		return fmt.Errorf("read .worktreeinclude: %w", err)
-	}
-	root, err := Root()
-	if err != nil {
-		return err
 	}
 	common, err := git("rev-parse", "--path-format=absolute", "--git-common-dir")
 	if err != nil {
@@ -246,7 +243,10 @@ func CopyIncluded() error {
 	if err != nil {
 		return err
 	}
-	if main == root {
+	if same, err := filepath.EvalSymlinks(target); err == nil {
+		target = same
+	}
+	if main == target {
 		return nil // the main checkout has nothing to copy from
 	}
 	for _, entry := range strings.Split(string(body), "\n") {
@@ -254,7 +254,7 @@ func CopyIncluded() error {
 		if entry == "" || strings.HasPrefix(entry, "#") {
 			continue
 		}
-		if err := copyEntry(main, root, entry); err != nil {
+		if err := copyEntry(main, target, entry); err != nil {
 			return err
 		}
 	}

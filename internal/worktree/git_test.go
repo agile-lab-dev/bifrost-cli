@@ -231,7 +231,7 @@ func TestCopyIncludedCopiesOnlyIgnoredFiles(t *testing.T) {
 	wt := filepath.Join(r.path, ".worktrees", "new")
 	r.git("worktree", "add", "-b", "new", wt)
 	inDir(t, wt, func() {
-		if err := CopyIncluded(); err != nil {
+		if err := CopyIncluded(wt); err != nil {
 			t.Fatal(err)
 		}
 		for _, want := range []string{".env", "local/data.txt"} {
@@ -262,8 +262,8 @@ func TestCopyIncludedFailureKeepsTheWorktree(t *testing.T) {
 	// A directory where the file should go makes the copy fail.
 	mustMkdir(t, filepath.Join(wt, ".env"))
 	inDir(t, wt, func() {
-		if err := CopyIncluded(); err == nil {
-			t.Error("CopyIncluded() = nil, want an error")
+		if err := CopyIncluded(wt); err == nil {
+			t.Error("CopyIncluded(wt) = nil, want an error")
 		}
 	})
 	if _, err := os.Stat(filepath.Join(wt, ".git")); err != nil {

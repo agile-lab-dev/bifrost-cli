@@ -1626,6 +1626,21 @@ func TestCompletionIncludesRegistryResources(t *testing.T) {
 	}
 }
 
+// TestCompletionIncludesAgentAliases prevents shell completion from lagging
+// behind the launchable names of the agents.
+func TestCompletionIncludesAgentAliases(t *testing.T) {
+	runner := &Runner{In: strings.NewReader(""), Out: &bytes.Buffer{}, ErrOut: &bytes.Buffer{}}
+	if err := runner.Run(context.Background(), []string{"completion", "fish"}); err != nil {
+		t.Fatal(err)
+	}
+	outputBuffer := runner.Out.(*bytes.Buffer)
+	for _, name := range []string{"antigravity", "agui", "agy", "anti-gravity"} {
+		if !strings.Contains(outputBuffer.String(), "-a "+name+"\n") {
+			t.Fatalf("completion does not include %q", name)
+		}
+	}
+}
+
 // TestLicenseUploadAcceptsRawBody verifies the Enterprise license workflow does
 // not force the raw .bif payload through JSON validation.
 func TestLicenseUploadAcceptsRawBody(t *testing.T) {

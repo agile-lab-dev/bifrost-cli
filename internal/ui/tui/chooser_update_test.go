@@ -134,7 +134,7 @@ func asking(kind promptKind, index int) chooserSetup {
 }
 
 func editing(field textField) chooserSetup {
-	return func(c *testChooser) { c.chooserModel = c.editInPlace(field) }
+	return func(c *testChooser) { c.editing = field; c.chooserModel = c.openField(field) }
 }
 
 type updateCase struct {

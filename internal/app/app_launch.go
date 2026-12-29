@@ -161,6 +161,7 @@ func (l *launcher) worktreeFlow() *tui.WorktreeFlow {
 		Create:      func(name, base string) (string, error) { return locate.Create(name, base) },
 		DefaultBase: locate.DefaultBase,
 		Bases:       locate.Bases,
+		LocalBase:   worktree.LocalBase,
 	}
 }
 
@@ -190,15 +191,12 @@ func (l *launcher) resolveWorktree() (string, *worktreeError) {
 	if base == "" && a.worktree.DefaultBase != nil {
 		base = a.worktree.DefaultBase()
 	}
-	_, exists, existsErr := a.worktree.Existing(name)
+	_, _, existsErr := a.worktree.Existing(name)
 	if existsErr != nil {
 		return "", &worktreeError{err: existsErr, screen: tui.WorktreeScreenList}
 	}
-	if !exists {
-		if err := a.excludeWorktreesDefault(); err != nil {
-			return "", &worktreeError{err: err, screen: tui.WorktreeScreenList}
-		}
-	}
+	// The flow's Start half, which the create walks, adds .worktrees/ to the
+	// git exclude when it is not ignored yet.
 	path, _, err := a.worktree.ResolveWorktree(name, base)
 	if err != nil {
 		return "", &worktreeError{err: err, screen: tui.WorktreeScreenBase}

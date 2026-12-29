@@ -181,12 +181,6 @@ func (m chooserModel) isClaude() bool { return m.currentHarness().ID == "claude"
 
 func (m chooserModel) modelManaged() bool { return !m.currentHarness().SupportsModelOverride }
 
-// editInPlace edits a field on its Ready-screen row.
-func (m chooserModel) editInPlace(field textField) chooserModel {
-	m.editing = field
-	return m.openField(field)
-}
-
 // openDashboard opens the gateway's web UI, if there is a base URL.
 func (m chooserModel) openDashboard() tea.Cmd {
 	if m.chosen.BaseURL == "" {

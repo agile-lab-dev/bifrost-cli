@@ -4,7 +4,6 @@ package worktree
 
 import (
 	"fmt"
-	"slices"
 )
 
 // StepKind is what a step does.
@@ -54,12 +53,6 @@ type Table struct {
 	Steps []Step
 }
 
-// Link is a step-to-step link, for tests and the renderer.
-type Link struct {
-	From, To string
-	Key      string
-}
-
 // Flow is the flow table.
 type Flow struct {
 	table Table
@@ -80,41 +73,6 @@ func (f *Flow) Step(name string) (Step, bool) {
 	return Step{}, false
 }
 
-// Screens returns every screen step, in table order.
-func (f *Flow) Screens() []Step {
-	var screens []Step
-	for _, step := range f.table.Steps {
-		if step.Kind == KindScreen {
-			screens = append(screens, step)
-		}
-	}
-	return screens
-}
-
-// Links returns every link of the flow, in table order.
-func (f *Flow) Links() []Link {
-	var links []Link
-	for _, step := range f.table.Steps {
-		for _, edge := range stepEdges(step) {
-			links = append(links, Link{From: step.Name, To: edge.To, Key: edge.Key})
-		}
-	}
-	return links
-}
-
-// stepEdges returns the outgoing edges of a step.
-func stepEdges(step Step) []Edge {
-	switch step.Kind {
-	case KindScreen:
-		return step.Keys
-	case KindQuery:
-		return []Edge{{Key: "yes", To: step.Yes}, {Key: "no", To: step.No}}
-	case KindAction:
-		return []Edge{{Key: "ok", To: step.OK}, {Key: "fails", To: step.Fails}}
-	}
-	return nil
-}
-
 // Route is one path through the flow: the steps visited, and where it ended.
 type Route struct {
 	Visited []string
@@ -122,59 +80,15 @@ type Route struct {
 	Outcome Outcome
 }
 
-// Ends reports whether the route is complete.
-func (r Route) Ends() bool { return r.End != "" }
-
-// Answers is one path through the flow: a key for every screen, an answer for
-// every query and an outcome for every action.
-type Answers map[string]string
-
-// Routes returns one route for every way out of every screen: the path from
-// the Ready screen to that screen, which is where the route ends, because the
-// user answers whatever the screen offers. A step already on the path is not
-// visited again.
-func (f *Flow) Routes() []Route {
-	ready, ok := f.Step("ready")
-	if !ok {
-		return nil
-	}
-	var routes []Route
-	for _, edge := range ready.Keys {
-		path := []string{"ready"}
-		routes = append(routes, f.walk(path, edge.To)...)
-	}
-	return routes
-}
-
-// walk explores the step named name, with path the steps visited so far.
-func (f *Flow) walk(path []string, name string) []Route {
-	row, ok := f.Step(name)
-	if !ok || slices.Contains(path, name) {
-		return nil
-	}
-	visited := append(append([]string{}, path...), name)
-	switch row.Kind {
-	case KindEnd:
-		return []Route{{Visited: visited, End: name, Outcome: OutcomeOK}}
-	case KindScreen:
-		all := []Route{{Visited: visited, End: name, Outcome: OutcomeOK}}
-		for i := range stepEdges(row) {
-			all = append(all, f.walk(visited, stepEdges(row)[i].To)...)
-		}
-		return all
-	}
-	var all []Route
-	for i := range stepEdges(row) {
-		all = append(all, f.walk(visited, stepEdges(row)[i].To)...)
-	}
-	return all
-}
-
-// Run walks the flow from the Ready screen.
-func (f *Flow) Run(a Answers) (Route, error) {
+// Walk executes the flow from the step named start. resolve answers each
+// step: the key of the edge to take for a screen, yes or no for a query, ok
+// or fails for an action. A step answered with ok false ends the route there,
+// before it runs: the caller takes over. A key that is no way out of the
+// step, or a step the table does not have, is an error.
+func (f *Flow) Walk(start string, resolve func(step Step) (key string, ok bool)) (Route, error) {
 	route := Route{}
 	seen := map[string]bool{}
-	for name := "ready"; name != ""; {
+	for name := start; name != ""; {
 		if seen[name] {
 			route.Visited = append(route.Visited, name)
 			route.End = name // back at a step already visited: the route ends there
@@ -186,42 +100,32 @@ func (f *Flow) Run(a Answers) (Route, error) {
 			return route, fmt.Errorf("unknown step %q", name)
 		}
 		route.Visited = append(route.Visited, name)
-		switch step.Kind {
-		case KindEnd:
+		if step.Kind == KindEnd {
 			route.End = name
 			return route, nil
+		}
+		key, answered := resolve(step)
+		if !answered {
+			route.End = name
+			return route, nil
+		}
+		var edges []Edge
+		switch step.Kind {
 		case KindScreen:
-			key, answered := a[name]
-			if !answered {
-				route.End = name
-				return route, nil
-			}
-			to, ok := edgeTarget(step.Keys, key)
-			if !ok {
-				return route, fmt.Errorf("screen %q has no key %q", name, key)
-			}
-			name = to
+			edges = step.Keys
 		case KindQuery:
-			switch a[name] {
-			case "yes":
-				name = step.Yes
-			case "no":
-				name = step.No
-			default:
-				return route, fmt.Errorf("query %q has no answer", name)
-			}
+			edges = []Edge{{Key: "yes", To: step.Yes}, {Key: "no", To: step.No}}
 		case KindAction:
-			switch a[name] {
-			case "ok":
-				route.Outcome = OutcomeOK
-				name = step.OK
-			case "fails":
+			edges = []Edge{{Key: "ok", To: step.OK}, {Key: "fails", To: step.Fails}}
+			if key == "fails" {
 				route.Outcome = OutcomeFails
-				name = step.Fails
-			default:
-				return route, fmt.Errorf("action %q has no outcome", name)
 			}
 		}
+		to, ok := edgeTarget(edges, key)
+		if !ok {
+			return route, fmt.Errorf("step %q has no way out %q", name, key)
+		}
+		name = to
 	}
 	return route, nil
 }

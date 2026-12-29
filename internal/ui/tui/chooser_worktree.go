@@ -4,6 +4,8 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/maximhq/bifrost/cli/internal/worktree"
 )
 
 // WorktreeOption is one worktree the chooser can start an agent in.
@@ -65,6 +67,63 @@ type WorktreeFlow struct {
 	// Bases returns the branches to offer on the Base screen, the default
 	// first. Nil offers the default alone.
 	Bases func() []string
+	// LocalBase returns the base to preselect when the base the user chose
+	// cannot be fetched: the local counterpart of the remote branch. Nil
+	// keeps the highlight where it was.
+	LocalBase func(base string) string
+}
+
+// worktreeEdge returns the flow step the screen's table key leads to. The
+// flow table decides where a worktree screen goes; the chooser only sends
+// keys (ADR-0011).
+func worktreeEdge(screen, key string) (string, bool) {
+	step, ok := worktree.NewFlow().Step(screen)
+	if !ok {
+		return "", false
+	}
+	for _, edge := range step.Keys {
+		if edge.Key == key {
+			return edge.To, true
+		}
+	}
+	return "", false
+}
+
+// worktreeStep follows the flow table from screen via key: it opens the phase
+// that shows the step, and changes nothing when the table gives the screen no
+// such way out. The Ready screen is left the way a popup leaves it; a
+// worktree screen keeps the flow's return phase.
+func (m chooserModel) worktreeStep(screen, key string) chooserModel {
+	to, ok := worktreeEdge(screen, key)
+	if !ok {
+		return m
+	}
+	phase, ok := worktreePhase(to)
+	if !ok {
+		return m
+	}
+	if phase == phaseSummary {
+		return m.step(phase)
+	}
+	m.phase = phase
+	return m
+}
+
+// worktreePhase maps the flow step the chooser shows to the phase that shows
+// it. The steps the flow answers through requests, like valid or known, have
+// no phase.
+func worktreePhase(step string) (chooserPhase, bool) {
+	switch step {
+	case "ready":
+		return phaseSummary, true
+	case "list":
+		return phaseWorktreeList, true
+	case "name":
+		return phaseWorktreeName, true
+	case "base":
+		return phaseWorktreeBase, true
+	}
+	return phaseNone, false
 }
 
 // showsWorktreeRow reports whether the Ready screen has a Worktree row.
@@ -172,6 +231,11 @@ func (m chooserModel) applyWorktrees(msg worktreesMsg) (chooserModel, tea.Cmd) {
 		if msg.err != nil {
 			m.message = msg.err.Error()
 			m.phase = phaseWorktreeBase
+			// A base the flow could not fetch preselects its local
+			// counterpart, so retrying needs no fetch.
+			if flow := m.cfg.Worktree; flow != nil && flow.LocalBase != nil {
+				m.worktreeBaseIdx = m.baseIndex(flow.LocalBase(msg.request.Base))
+			}
 			return m, nil
 		}
 		m.chosen.Worktree = msg.request.Name
@@ -225,9 +289,9 @@ func (m chooserModel) updateWorktreeList(s string) (chooserModel, tea.Cmd) {
 		if m.worktreeIdx < len(m.worktrees) {
 			m.chosen.Worktree = m.worktrees[m.worktreeIdx].Name
 		}
-		return m.step(phaseSummary), nil
+		return m.worktreeStep("list", "none or existing"), nil
 	case "esc":
-		return m.step(phaseSummary), nil
+		return m.worktreeStep("list", "esc"), nil
 	case "n":
 		return m.openWorktreeName()
 	}
@@ -277,8 +341,7 @@ func (m chooserModel) updateWorktreeBase(s string) (chooserModel, tea.Cmd) {
 		name := strings.TrimSpace(m.worktreeNameInput.Value())
 		return m, m.commands.worktrees(WorktreeRequest{Action: WorktreeCreate, Name: name, Base: base})
 	case "esc":
-		m.phase = phaseWorktreeName
-		return m, nil
+		return m.worktreeStep("base", "esc"), nil
 	}
 	return m, nil
 }

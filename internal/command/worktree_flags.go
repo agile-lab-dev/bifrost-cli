@@ -15,15 +15,6 @@ type runFlags struct {
 	base       string
 }
 
-// parseRunFlags parses the run flags of an agent, without the agent name.
-func parseRunFlags(r *Runner, args []string) error {
-	fs := flag.NewFlagSet("bifrost run", flag.ContinueOnError)
-	fs.SetOutput(r.ErrOut)
-	var flags runFlags
-	bindRunFlags(fs, &flags)
-	return fs.Parse(args)
-}
-
 // bindRunFlags adds the run flags to fs.
 func bindRunFlags(fs *flag.FlagSet, flags *runFlags) {
 	fs.StringVar(&flags.model, "model", "", "model identifier")

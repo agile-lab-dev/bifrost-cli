@@ -49,22 +49,10 @@ type App struct {
 	collaborators
 	// worktree locates and creates the worktrees the launcher starts agents in.
 	worktree worktree.Locate
-	// excludeWorktrees adds .worktrees/ to .git/info/exclude before a new
-	// worktree is created; a test seam.
-	excludeWorktrees func() error
 
 	statePath    string
 	configPath   string
 	configSource string
-}
-
-// excludeWorktreesDefault adds .worktrees/ to .git/info/exclude when New did
-// not inject one.
-func (a *App) excludeWorktreesDefault() error {
-	if a.excludeWorktrees != nil {
-		return a.excludeWorktrees()
-	}
-	return worktree.Exclude()
 }
 
 // New creates a new App instance with the given I/O streams and options.
@@ -75,9 +63,8 @@ func New(in io.Reader, out, errOut io.Writer, opts Options) *App {
 		errOut: errOut,
 		opts:   opts,
 
-		collaborators:    realCollaborators(),
-		worktree:         worktree.DefaultLocate(),
-		excludeWorktrees: nil,
+		collaborators: realCollaborators(),
+		worktree:      worktree.DefaultLocate(),
 	}
 }
 

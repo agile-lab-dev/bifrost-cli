@@ -9,17 +9,27 @@ import (
 	"testing"
 )
 
-// TestWorktreeFlagsOnRun checks the two flags reach the runner's flag set.
+// TestWorktreeFlagsOnRun checks the two flags reach the runner's flag set,
+// with their values.
 func TestWorktreeFlagsOnRun(t *testing.T) {
-	runner := &Runner{ErrOut: &bytes.Buffer{}}
-	for _, line := range [][]string{
-		{"--worktree", "feature/x"},
-		{"--worktree=feature/x"},
-		{"--worktree", "feature/x", "--worktree-base", "main"},
-		{"--worktree-base", "main", "--worktree", "feature/x"},
+	for _, test := range []struct {
+		args     []string
+		worktree string
+		base     string
+	}{
+		{[]string{"--worktree", "feature/x"}, "feature/x", ""},
+		{[]string{"--worktree=feature/x"}, "feature/x", ""},
+		{[]string{"--worktree", "feature/x", "--worktree-base", "main"}, "feature/x", "main"},
+		{[]string{"--worktree-base", "main", "--worktree", "feature/x"}, "feature/x", "main"},
 	} {
-		if err := parseRunFlags(runner, line); err != nil {
-			t.Errorf("%v: %v", line, err)
+		runner := &Runner{ErrOut: &bytes.Buffer{}}
+		_, flags, err := runner.harnessFlagSet("codex", test.args)
+		if err != nil {
+			t.Errorf("%v: %v", test.args, err)
+			continue
+		}
+		if flags.worktree != test.worktree || flags.base != test.base {
+			t.Errorf("%v: worktree = %q, base = %q; want %q, %q", test.args, flags.worktree, flags.base, test.worktree, test.base)
 		}
 	}
 }

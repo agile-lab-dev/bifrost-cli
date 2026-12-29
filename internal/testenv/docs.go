@@ -24,7 +24,7 @@ func CheckGenerated(t *testing.T, path, name, want string, update bool) {
 		return
 	}
 	if !update {
-		t.Errorf("%s: block %q is stale; run 'go test ./internal/command ./internal/ui/tui -run Docs -update'", path, name)
+		t.Errorf("%s: block %q is stale; run 'go test ./internal/command ./internal/ui/tui ./internal/worktree -run Docs -update'", path, name)
 		return
 	}
 	if err := os.WriteFile(path, []byte(before+begin+want+end+after), 0o644); err != nil { //nolint:gosec // G306: a documentation page

@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/maximhq/bifrost/cli/internal/worktree"
 )
 
 var errBadName = errors.New("not a valid branch name")
@@ -97,12 +99,20 @@ func TestWorktreeListEscReturnsToReady(t *testing.T) {
 // has a way out for every key the flow table gives it.
 func TestWorktreeScreensSendTheirKeysThroughTheTable(t *testing.T) {
 	for _, screen := range []string{"list", "name", "base"} {
-		keys := worktreeTableKeys(screen)
-		if len(keys) == 0 {
+		step, ok := worktree.NewFlow().Step(screen)
+		if !ok {
+			t.Fatalf("the flow table has no %q screen", screen)
+		}
+		if len(step.Keys) == 0 {
 			t.Errorf("screen %q has no keys in the flow table", screen)
 		}
 	}
-	if keys := worktreeTableKeys("list"); !slices.Contains(keys, "new") || !slices.Contains(keys, "esc") {
+	step, _ := worktree.NewFlow().Step("list")
+	var keys []string
+	for _, edge := range step.Keys {
+		keys = append(keys, edge.Key)
+	}
+	if !slices.Contains(keys, "new") || !slices.Contains(keys, "esc") {
 		t.Errorf("list keys = %v, want new and esc", keys)
 	}
 }
@@ -309,6 +319,34 @@ func TestWorktreeBaseMovesAndCreatesFromTheChosenBase(t *testing.T) {
 	}
 	if len(created) != 1 {
 		t.Fatalf("create called %v, want the flow called once", created)
+	}
+}
+
+// TestWorktreeFetchFailurePreselectsTheLocalBase checks a base the flow could
+// not fetch reopens the Base screen with the local counterpart highlighted.
+func TestWorktreeFetchFailurePreselectsTheLocalBase(t *testing.T) {
+	flow := &WorktreeFlow{
+		Validate:    func(string) error { return nil },
+		DefaultBase: func() string { return "origin/main" },
+		Bases:       func() []string { return []string{"origin/main", "main"} },
+		LocalBase:   func(string) string { return "main" },
+	}
+	c := newTestChooserWith(withWorktree(flow))
+	c.chooserModel = c.open(phaseWorktreeBase)
+	c.worktreeNameInput.SetValue("feature/x")
+	c.worktreeBases = []string{"origin/main", "main"}
+	got, _ := c.applyWorktrees(worktreesMsg{
+		request: WorktreeRequest{Action: WorktreeCreate, Name: "feature/x", Base: "origin/main"},
+		err:     errors.New("could not fetch origin/main: no route to host"),
+	})
+	if got.phase != phaseWorktreeBase {
+		t.Fatalf("phase = %v, want phaseWorktreeBase", got.phase)
+	}
+	if got.message == "" {
+		t.Error("the failure says nothing")
+	}
+	if draft := got.worktreeBaseDraft(); draft != "main" {
+		t.Errorf("base draft = %q, want the local base main", draft)
 	}
 }
 

@@ -21,7 +21,6 @@ type worktreeFlow struct {
 	created  []string
 	existing map[string]string // name -> path
 	base     string
-	exclude  bool // Exclude was called
 }
 
 func (f *runFixture) withWorktreeFlow(flow *worktreeFlow) {
@@ -45,7 +44,6 @@ func (f *runFixture) withWorktreeFlow(flow *worktreeFlow) {
 		},
 		DefaultBase: func() string { return flow.base },
 	}
-	f.app.excludeWorktrees = func() error { flow.exclude = true; return nil }
 }
 
 // TestRunOffersWorktreeRowInARepository checks the chooser gets a worktree
@@ -175,7 +173,6 @@ func TestRunWorktreeEndToEndInARepository(t *testing.T) {
 	t.Setenv("PATH", filepath.Dir(gitBinary)+string(os.PathListSeparator)+f.bin) // the fixture's PATH has no git
 	f.writeConfig(`{"base_url":"https://gw.example","default_harness":"codex","default_model":"p/m"}`)
 	f.app.worktree = worktree.DefaultLocate()
-	f.app.excludeWorktrees = nil // the real Exclude, which needs the repository
 	f.install("codex")
 	name := "smoke/1"
 	f.choosers = []chooserStep{func(_ tui.ChooserConfig) (tui.ChooserResult, error) {

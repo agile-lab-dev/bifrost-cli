@@ -52,7 +52,7 @@ func defaultTable() Table {
 			Yes: "fetch", No: "create",
 		},
 		{
-			Name: "fetch", Kind: KindAction, Title: "git fetch origin {base}",
+			Name: "fetch", Kind: KindAction, Title: "git fetch origin {branch}",
 			OK: "create", Fails: "local",
 		},
 		{

@@ -6,6 +6,21 @@ description: Start a coding agent in a git worktree, from the launcher or the co
 Bifrost starts every coding agent in a git worktree when you ask for one. It
 never uses the agent's own worktree option, so every agent works the same way.
 
+## Files every worktree needs
+
+A new worktree starts with the tracked files only. Commit a `.worktreeinclude`
+file at the repository root to list what else every worktree needs:
+
+```text
+# .worktreeinclude
+.env
+local/
+```
+
+Bifrost copies these files into every worktree it creates. Only files git
+ignores are copied: a tracked file is already in the worktree. If a copy fails,
+the worktree stays, and the next start reuses it as it is.
+
 ## In the launcher
 
 The Ready screen has a **Worktree** row and a `w` key, inside a git repository.
@@ -85,6 +100,4 @@ Any other failure returns to Ready with the error.
   is never remembered.
 - When `origin/X` cannot be fetched, the pre-selected local base is `X`, or the
   current branch when there is no local `X`.
-- `.worktreeinclude` copies only files that git ignores. If a copy fails, the
-  worktree stays and the next start reuses it as it is.
 - Bifrost never removes a worktree or a branch.
