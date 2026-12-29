@@ -211,7 +211,7 @@ Test first in each. T1 and T2 block the rest.
   (depends on T3; AC-6, 7, 8, 9)
 - [x] T5: configure, receipts and migration (depends on T3; AC-10, 11, 12, 13)
 - [x] T6: extend `scripts/testconfigure.py`, including the opt-in test with a real Pi (AC-7, 8)
-- [ ] T7: check launch, configure and an expired token by hand on a real SSO gateway
+- [x] T7: check launch, configure and an expired token by hand on a real SSO gateway
 - [x] T8: docs, generated blocks, changelog, ADR-0012
 
 ## Out of scope
