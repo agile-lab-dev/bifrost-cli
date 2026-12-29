@@ -50,7 +50,7 @@ const (
 	// AgentRefreshToken rotates an Enterprise browser SSO agent session.
 	AgentRefreshToken Kind = "agent-refresh-token"
 	// AgentTokenExpiry stores when an agent token, identified by hash, expires.
-	AgentTokenExpiry Kind = "agent-token-expiry"
+	AgentTokenExpiry Kind = "agent-token-expiry" //nolint:gosec // G101: the name of a keyring entry, not a credential
 	// AgentUser stores the non-secret identity summary returned during browser SSO.
 	AgentUser Kind = "agent-user"
 	// AgentVirtualKeyID stores the non-secret assigned-key selection for SSO inference.
