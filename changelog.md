@@ -1,3 +1,4 @@
+[fix]: `auth print-token` no longer calls the gateway every time, which delayed each model request of agents that use it as a token helper
 [fix]: Pi models have thinking enabled; rerun `bifrost configure pi` to update a saved configuration
 [fix]: the launcher shows failed worktree commands in red\n[fix]: new worktrees go under `.worktrees/` of the main checkout, also when Bifrost runs in a linked worktree\n[feat]: `Del` in the launcher's Worktree list deletes a worktree after you confirm, without `--force`, and keeps its branch
 [feat]: the launcher's Worktree list filters as you type, and offers to create a worktree of the typed branch, asking for a base only when the branch is new; the worktree is created only when the agent starts; a folder under `.worktrees/` that holds another branch is an error; the long Worktree and Base lists scroll inside the launcher

@@ -91,12 +91,9 @@ func (r *Runner) authPrintToken(ctx context.Context, env *environment, args []st
 			return err
 		}
 	}
-	if _, err := env.Client.Do(ctx, client.Request{Path: "/v1/models", Headers: project.Apply(nil), Auth: client.AuthInference}); err != nil {
-		return fmt.Errorf("validate Enterprise SSO session: %w", err)
-	}
-	token := strings.TrimSpace(env.Client.CredentialsSnapshot().AgentToken)
-	if token == "" {
-		return fmt.Errorf("enterprise SSO session returned an empty agent token")
+	token, err := r.currentAgentToken(ctx, env, project)
+	if err != nil {
+		return err
 	}
 	if *format == "claude-desktop" {
 		headers := map[string]string{}
@@ -108,8 +105,32 @@ func (r *Runner) authPrintToken(ctx context.Context, env *environment, args []st
 		}
 		return json.NewEncoder(r.Out).Encode(map[string]any{"token": token, "headers": headers})
 	}
-	_, err := fmt.Fprintln(r.Out, token)
+	_, err = fmt.Fprintln(r.Out, token)
 	return err
+}
+
+// currentAgentToken returns a usable agent token, asking the gateway only when
+// the recorded expiry does not vouch for the stored one.
+func (r *Runner) currentAgentToken(ctx context.Context, env *environment, project config.Project) (string, error) {
+	token := strings.TrimSpace(env.Client.CredentialsSnapshot().AgentToken)
+	switch sessionauth.CheckToken(r.Secrets, env.ProfileID, token) {
+	case sessionauth.TokenFresh:
+		return token, nil
+	case sessionauth.TokenExpiring:
+		// A failed early refresh falls through: the token may still work.
+		if refreshed, err := env.Client.RefreshAgent(ctx, token); err == nil {
+			return refreshed, nil
+		}
+	}
+	if _, err := env.Client.Do(ctx, client.Request{Path: "/v1/models", Headers: project.Apply(nil), Auth: client.AuthInference}); err != nil {
+		return "", fmt.Errorf("validate Enterprise SSO session: %w", err)
+	}
+	token = strings.TrimSpace(env.Client.CredentialsSnapshot().AgentToken)
+	if token == "" {
+		return "", fmt.Errorf("enterprise SSO session returned an empty agent token")
+	}
+	sessionauth.RecordCheck(r.Secrets, env.ProfileID, token)
+	return token, nil
 }
 
 // authStatus combines local credential presence with the server auth status.

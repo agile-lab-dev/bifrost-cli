@@ -63,16 +63,19 @@ func (c *Client) refreshRejectedAgent(ctx context.Context, input Request, reques
 	if !c.shouldRefreshAgent(input, requestErr, usedAgentToken) {
 		return false, nil
 	}
-	if _, err := c.refreshAgent(ctx, usedAgentToken); err != nil {
+	if _, err := c.RefreshAgent(ctx, usedAgentToken); err != nil {
 		return false, fmt.Errorf("refresh Enterprise SSO session: %w", err)
 	}
 	return true, nil
 }
 
-// refreshAgent serializes token rotation and reuses a token refreshed by another request.
-func (c *Client) refreshAgent(ctx context.Context, staleToken string) (string, error) {
+// RefreshAgent serializes token rotation and reuses a token refreshed by another request.
+func (c *Client) RefreshAgent(ctx context.Context, staleToken string) (string, error) {
 	c.refreshMu.Lock()
 	defer c.refreshMu.Unlock()
+	if c.RefreshAgentToken == nil {
+		return "", errors.New("token refresh is unavailable")
+	}
 	if current := strings.TrimSpace(c.CredentialsSnapshot().AgentToken); current != "" && current != staleToken {
 		return current, nil
 	}
