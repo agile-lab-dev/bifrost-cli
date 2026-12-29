@@ -2,6 +2,7 @@ package harness
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,27 +11,26 @@ import (
 	"strings"
 
 	"github.com/maximhq/bifrost/cli/internal/config"
+	"github.com/maximhq/bifrost/cli/internal/envvar"
 )
 
 // Provider contracts and upstream references are recorded in cli/HARNESS_SOURCES.md.
-func piWriteNativeConfig(baseURL, apiKey, model string, models ModelLookup) error {
+func piWriteCommandConfig(baseURL string, command []string, model string, models ModelLookup) error {
 	paths, err := NativeConfigPaths("pi")
 	if err != nil {
 		return err
 	}
-	return writePiConfig(paths, baseURL, apiKey, model, models)
+	return writePiConfig(paths, baseURL, command, model, models)
 }
 
-func writePiConfig(paths []string, baseURL, apiKey, model string, models ModelLookup) error {
+// writePiConfig writes the models, settings and extension files named by paths.
+// None of them holds a credential.
+func writePiConfig(paths []string, baseURL string, command []string, model string, models ModelLookup) error {
 	catalog, err := readNativeJSON(paths[0])
 	if err != nil {
 		return err
 	}
 	settings, err := readNativeJSON(paths[1])
-	if err != nil {
-		return err
-	}
-	auth, err := readNativeJSON(paths[2])
 	if err != nil {
 		return err
 	}
@@ -61,6 +61,7 @@ func writePiConfig(paths []string, baseURL, apiKey, model string, models ModelLo
 	}
 	provider := map[string]any{
 		"name": "Bifrost", "baseUrl": openAIBaseURL(baseURL), "api": "openai-completions", "authHeader": true,
+		"apiKey": piPlaceholderKey,
 		"models": entries,
 	}
 	if headers, ok := previous["headers"].(map[string]any); ok {
@@ -75,16 +76,13 @@ func writePiConfig(paths []string, baseURL, apiKey, model string, models ModelLo
 		}
 	}
 	providers["bifrost"] = provider
-	// Saved credentials take precedence over models.json; update the same provider
-	// in auth.json, retaining all other providers' credentials.
-	auth["bifrost"] = map[string]any{"type": "api_key", "key": apiKey}
 	settings["defaultProvider"], settings["defaultModel"] = "bifrost", model
-	for i, value := range []map[string]any{catalog, settings, auth} {
+	for i, value := range []map[string]any{catalog, settings} {
 		if err := writeNativeJSON(paths[i], value); err != nil {
 			return err
 		}
 	}
-	return nil
+	return writePiExtension(paths[2], command)
 }
 
 // piKeepModels returns the models of the previous provider, followed by entry if
@@ -101,8 +99,9 @@ func piKeepModels(previous map[string]any, id string, entry any) []any {
 }
 
 // A temporary agent directory keeps Pi's native config untouched while retaining
-// access to existing resources, sessions and credentials for other providers.
-func piPreLaunch(baseURL, apiKey, model string, models ModelLookup) ([]string, func(), error) {
+// access to existing resources, sessions and credentials. It holds no
+// credential of Bifrost's: the extension asks for one on each request.
+func piPreLaunch(baseURL, _, model string, models ModelLookup) ([]string, func(), error) {
 	paths, err := NativeConfigPaths("pi")
 	if err != nil {
 		return nil, nil, err
@@ -112,47 +111,79 @@ func piPreLaunch(baseURL, apiKey, model string, models ModelLookup) ([]string, f
 		return nil, nil, err
 	}
 	cleanup := func() { _ = os.RemoveAll(dir) }
-	source := filepath.Dir(paths[0])
-	if err := os.MkdirAll(filepath.Join(source, "sessions"), 0o700); err != nil {
+	if err := piLaunchDir(dir, paths[:2], baseURL, model, models); err != nil {
 		cleanup()
 		return nil, nil, err
+	}
+	// The extension takes the launch's command only under this directory.
+	return []string{"PI_CODING_AGENT_DIR=" + dir, envvar.PiAuthDir + "=" + dir}, cleanup, nil
+}
+
+// piLaunchDir fills dir with copies of the models and settings files, the
+// extension, and links to everything else in the user's agent directory.
+func piLaunchDir(dir string, paths []string, baseURL, model string, models ModelLookup) error {
+	source := filepath.Dir(paths[0])
+	if err := os.MkdirAll(filepath.Join(source, "sessions"), 0o700); err != nil {
+		return err
+	}
+	// Only existing files are linked, so a first trust decision needs the file.
+	if err := createIfMissing(filepath.Join(source, "trust.json"), "{}\n"); err != nil {
+		return err
 	}
 	entries, err := os.ReadDir(source)
 	if err != nil && !os.IsNotExist(err) {
-		cleanup()
-		return nil, nil, err
+		return err
 	}
 	for _, entry := range entries {
 		switch entry.Name() {
-		case "models.json", "settings.json", "auth.json":
+		case "models.json", "settings.json", PiExtensionName:
 			continue
 		}
 		if err := os.Symlink(filepath.Join(source, entry.Name()), filepath.Join(dir, entry.Name())); err != nil {
-			cleanup()
-			return nil, nil, err
+			return err
 		}
 	}
-	tempPaths := make([]string, len(paths))
+	tempPaths := []string{filepath.Join(dir, "models.json"), filepath.Join(dir, "settings.json"), filepath.Join(dir, PiExtensionName)}
 	for i, path := range paths {
-		tempPaths[i] = filepath.Join(dir, filepath.Base(path))
 		body, err := os.ReadFile(path)
 		if os.IsNotExist(err) {
 			continue
 		}
 		if err != nil {
-			cleanup()
-			return nil, nil, err
+			return err
 		}
 		if err := config.WriteAtomic(tempPaths[i], body, 0o600); err != nil {
-			cleanup()
-			return nil, nil, err
+			return err
 		}
 	}
-	if err := writePiConfig(tempPaths, baseURL, apiKey, model, models); err != nil {
-		cleanup()
-		return nil, nil, err
+	if err := writePiConfig(tempPaths, baseURL, nil, model, models); err != nil {
+		return err
 	}
-	return []string{"PI_CODING_AGENT_DIR=" + dir}, cleanup, nil
+	return piListExtension(tempPaths[1], tempPaths[2])
+}
+
+// createIfMissing writes body to path unless something is already there.
+func createIfMissing(path, body string) error {
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if errors.Is(err, os.ErrExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	_, err = file.WriteString(body)
+	return errors.Join(err, file.Close())
+}
+
+// piListExtension adds extension to the settings, so child Pi processes load it too.
+func piListExtension(settingsPath, extension string) error {
+	settings, err := readNativeJSON(settingsPath)
+	if err != nil {
+		return err
+	}
+	listed, _ := settings["extensions"].([]any)
+	settings["extensions"] = append([]any{extension}, listed...)
+	return writeNativeJSON(settingsPath, settings)
 }
 
 func antigravityShellProfile(home string) (string, error) {

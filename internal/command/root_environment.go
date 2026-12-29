@@ -86,6 +86,11 @@ func (r *Runner) resolveEnvironment(options globalOptions, requirements credenti
 			return nil
 		}
 		value, loadErr := r.resolveSecret(profile, profileID, kind, environmentName)
+		// Without a keyring, a virtual key from the environment is enough.
+		agentSecret := kind == secrets.AgentToken || kind == secrets.AgentVirtualKeyID
+		if loadErr != nil && agentSecret && hasEnvironmentVirtualKey() {
+			return nil
+		}
 		if loadErr == nil {
 			*destination = value
 		}

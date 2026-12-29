@@ -131,13 +131,17 @@ The [compatibility table](/bifrost-cli/guides/coding-agents/#compatibility) says
 which agents accept the SSO session. During a session:
 
 <!-- generated:session-refresh -->
-- **Claude Code, GitHub Copilot CLI:** a token helper prints a current token, refreshing it if needed.
-- **Codex CLI, Opencode, Pi:** the token is fixed for the process; restart after expiry.
+- **Claude Code, GitHub Copilot CLI, Pi:** a token helper prints a current token, refreshing it if needed.
+- **Codex CLI, Opencode:** the token is fixed for the process; restart after expiry.
 <!-- /generated -->
 
-The helper is `bifrost auth print-token`; with GitHub Copilot CLI it is not
-verified on Windows. Claude Code's temporary settings hold no SSO token and are
-removed when it exits.
+The helper is `bifrost auth print-token`; with GitHub Copilot CLI and Pi it is
+not verified on Windows. Claude Code's temporary settings hold no SSO token and
+are removed when it exits. Pi keeps the token only in memory.
+
+`bifrost auth print-token --allow-virtual-key` prints the context's virtual key
+when there is no SSO session. A session that can no longer be refreshed is an
+error, not a fallback to the key.
 
 Antigravity CLI's Gemini API-key mode sends credentials as `x-goog-api-key`,
 while Enterprise agent sessions authenticate through `Authorization: Bearer`. Do

@@ -243,7 +243,7 @@ func NativeConfigPaths(agent string) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		return []string{filepath.Join(dir, "models.json"), filepath.Join(dir, "settings.json"), filepath.Join(dir, "auth.json")}, nil
+		return []string{filepath.Join(dir, "models.json"), filepath.Join(dir, "settings.json"), filepath.Join(dir, "extensions", PiExtensionName)}, nil
 	case "antigravity":
 		profile, err := antigravityShellProfile(home)
 		if err != nil {

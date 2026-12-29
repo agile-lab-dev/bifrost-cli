@@ -41,7 +41,7 @@ runtime     -> harness, config, apis, envvar
 ui/tui      -> harness, ui/logo, worktree
 mcp         -> harness, apis
 installer   -> harness
-harness     -> config
+harness     -> config, envvar
 agentapi    -> client
 client      -> secrets
 browserauth -> client
@@ -84,12 +84,15 @@ update      -> config, envvar
 **Harness launch** (`bifrost run X` / `bifrost X`, and the launcher)
 1. Direct only: unless `--skip-verify`, check the binary and `GET /v1/models`.
 2. `PrepareLaunchAuthentication`: for Claude and Copilot with an SSO token, a `print-token` helper command.
+   Pi gets the command's arguments in `BIFROST_PI_AUTH_COMMAND`, for an SSO token or a virtual key; `BIFROST_PI_AUTH_DIR`
+   limits them to the launch's agent directory
+   ([ADR-0012](documents/architecture/adr/0012-supply-pi-credentials-from-an-extension.md)).
 3. `PrepareCommand`: `BuildEnv` -> `Harness.PreLaunch` -> Claude role env -> project headers -> temporary Claude `--settings`.
    Pi, OpenCode and Copilot writers ask `LaunchSpec.Models` for the gateway's chat models, which fetches `/v1/models` on first
    use (`app.ModelLookup`).
 4. Run in a PTY (Windows: piped stdio); run cleanups.
 
-**Persistent configure** (`command/agentconfig.go`; virtual key required, or an SSO session for Claude)
+**Persistent configure** (`command/agentconfig.go`; virtual key required, or an SSO session for Claude and Pi)
 1. Snapshot native files (`NativeConfigPaths`) into `receipts/<context>-<agent>.json`, `pending: true`.
 2. Release other contexts' Claude role models, then `WriteNativeConfig` (Pi and OpenCode fetch the model list),
    project headers, this context's role models.
@@ -113,6 +116,7 @@ update      -> config, envvar
 
 **Harness**
 - Add an entry to `all` in `harness/harness.go` (and aliases in `aliases`).
+- `AuthCommand` and `WriteCommandConfig` give the agent a command instead of a credential.
 - `PreLaunch` returns extra env plus cleanup; `WriteNativeConfig` needs a matching case in `NativeConfigPaths`.
 - Project support: `ValidateProject`, `WriteProjectConfig`, `runtime/project.go`.
 - Empty `AgentTokenEnv` means a virtual key is required. `WriteHelperConfig` lets `configure` use an SSO session.
@@ -147,7 +151,7 @@ update      -> config, envvar
 <!-- /generated -->
 - **Env read**: the [environment table](../website/src/content/docs/guides/contexts.md), plus the internal ones below.
 <!-- generated:internal-env -->
-- **Internal env**: `BIFROST_SESSION`, `BIFROST_STATE_PATH`, `BIFROST_CLAUDE_ROLE_ENV`.
+- **Internal env**: `BIFROST_SESSION`, `BIFROST_STATE_PATH`, `BIFROST_CLAUDE_ROLE_ENV`, `BIFROST_PI_AUTH_COMMAND`, `BIFROST_PI_AUTH_DIR`.
 <!-- /generated -->
 - **Env set for harnesses**: `BIFROST_SESSION`, `BIFROST_BASE_URL`, `BIFROST_CONTEXT`, `BIFROST_STATE_PATH`,
   `BIFROST_MODEL`, `BIFROST_CLAUDE_ROLE_ENV`, plus per-harness URL, key and model variables.
@@ -157,7 +161,7 @@ update      -> config, envvar
 ## Invariants
 
 - Secrets live in the keyring, not in `state.json`; `SaveConfig` blanks `virtual_key`. Exceptions below.
-  - `configure` writes the virtual key into native files (not for `vscode`); receipts (0600) hold original contents.
+  - `configure` writes the virtual key into native files (not for `vscode` or `pi`); receipts (0600) hold original contents.
   - Temporary harness config and env can carry the credential; Claude SSO uses a token helper instead.
   - `auth print-token` writes a token to stdout by design.
   - Claude MCP attach passes the virtual key to `claude mcp add-json` as an argument.

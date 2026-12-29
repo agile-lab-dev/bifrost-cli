@@ -29,7 +29,7 @@ SSO is a signed-in [Enterprise session](/bifrost-cli/guides/enterprise-sso/).
 | Codex CLI | Yes | Yes | No | Yes |
 | GitHub Copilot CLI | Yes | Yes | No | Yes |
 | Opencode | Yes | Yes | No | Yes |
-| Pi | Yes | Yes | No | Yes |
+| Pi | Yes | Yes | Yes | Yes |
 | VS Code (Copilot Chat) | — | — | Yes, then paste a virtual key in VS Code | Yes |
 <!-- /generated -->
 
@@ -80,7 +80,7 @@ or a default.
 | Codex CLI | `~/.codex/config.toml` | `CODEX_HOME` |
 | GitHub Copilot CLI | `~/.copilot/providers.json`, `~/.copilot/settings.json` | `COPILOT_HOME`, `COPILOT_PROVIDERS_CONFIG` |
 | Opencode | `~/.config/opencode/opencode.json` | `OPENCODE_CONFIG`, `XDG_CONFIG_HOME` |
-| Pi | `~/.pi/agent/models.json`, `~/.pi/agent/settings.json`, `~/.pi/agent/auth.json` | `PI_CODING_AGENT_DIR` |
+| Pi | `~/.pi/agent/models.json`, `~/.pi/agent/settings.json`, `~/.pi/agent/extensions/bifrost-auth.ts` | `PI_CODING_AGENT_DIR` |
 | VS Code (Copilot Chat) | `Code/User/chatLanguageModels.json` in the user configuration directory | `XDG_CONFIG_HOME` (Linux) |
 <!-- /generated -->
 
@@ -90,6 +90,17 @@ Signed in with SSO, `configure claude` stores no credential: Claude Code runs
 `bifrost --context <id> auth print-token` as its `apiKeyHelper`. It needs that
 `bifrost` binary and the session, so rerun `configure claude` after moving the
 binary. It does not work with a custom `BIFROST_STATE_PATH`.
+
+`configure pi` stores no credential, with SSO or a virtual key. It adds the
+extension `extensions/bifrost-auth.ts`, which runs
+`bifrost auth print-token --allow-virtual-key` before each model request. So a
+configured Pi needs that `bifrost` binary, and an unlocked keyring or
+`BIFROST_VIRTUAL_KEY`. Rerun `configure pi` after moving the binary. A configured Pi
+has no credential when you start it with extensions disabled. `configure pi` refuses a `--base-url` other
+than the selected context's URL.
+
+A Pi configured by an earlier version keeps its key in `auth.json` until you
+rerun `configure pi`, which removes it.
 
 A `bifrost claude` launch overrides the gateway, credential and models that
 `configure` saved, through a temporary `--settings` file that carries over the
@@ -105,7 +116,7 @@ MCP servers, project trust entries and preferences remain available, while
 authentication files and session history stay isolated. Changes made inside it
 are discarded when Codex exits.
 
-Pi preserves other providers, and declares every Bifrost model as able to think;
+Pi needs version 0.81.0 or later. It preserves other providers, and declares every Bifrost model as able to think;
 `/thinking` picks the level. Launches with `bifrost pi` can use the saved model
 without `--model`. Temporary launch configuration is removed on exit while
 sessions and existing resources remain available. The

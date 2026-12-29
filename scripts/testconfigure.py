@@ -46,7 +46,8 @@ def config_paths(home, agent, existing=False):
         "codex": [home / "codex-home/config.toml"],
         "opencode": [home / ("xdg/opencode/opencode.jsonc" if existing
                              else "xdg/opencode/opencode.json")],
-        "pi": [home / ".pi/agent/models.json", home / ".pi/agent/settings.json", home / ".pi/agent/auth.json"],
+        "pi": [home / ".pi/agent/models.json", home / ".pi/agent/settings.json",
+               home / ".pi/agent/extensions/bifrost-auth.ts"],
         "antigravity": [home / ".gemini/antigravity-cli/settings.json", home / ".bashrc"],
         "copilot": [home / ".copilot/providers.json", home / ".copilot/settings.json"],
     }[agent]
@@ -84,7 +85,7 @@ class CLIProcessTests(unittest.TestCase):
     def check_configured(self, home, agent, paths, model):
         for path in paths:
             body = path.read_text()
-            if not (agent == "pi" and path.name == "auth.json") and not (agent == "antigravity" and path.name == ".bashrc"):
+            if path.name != "bifrost-auth.ts" and not (agent == "antigravity" and path.name == ".bashrc"):
                 self.assertIn(model, body, str(path))
             self.assertNotIn("sso-must-not-be-persisted", body)
             self.assertNotIn("management-must-not-be-persisted", body)
@@ -114,7 +115,10 @@ class CLIProcessTests(unittest.TestCase):
                 self.assertEqual(provider["api"], "openai-completions")
                 self.assertEqual(provider["baseUrl"], "http://127.0.0.1:1/openai/v1")
                 self.assertEqual(json.loads(paths[1].read_text())["defaultModel"], model)
-                self.assertEqual(json.loads(paths[2].read_text())["bifrost"]["key"], KEY)
+                self.assertEqual(provider["apiKey"], "bifrost-extension")
+                for path in paths:
+                    self.assertNotIn(KEY, path.read_text(), str(path))
+                self.assertFalse((home / ".pi/agent/auth.json").exists())
             elif agent == "antigravity":
                 self.assertEqual(cfg["modelProvider"], "gemini")
                 self.assertEqual(cfg["customModelsConfig"]["customModels"][model]["modelName"], "gemini-api://" + model)
@@ -206,7 +210,7 @@ class CLIProcessTests(unittest.TestCase):
             env["BIFROST_VIRTUAL_KEY"] = ""
             for agent in AGENTS:
                 result = self.cli(env, "configure", agent, "--model", "provider/model", succeeds=False)
-                missing = "a credential is required" if agent == "claude" else "a virtual key is required"
+                missing = "a credential is required" if agent in ("claude", "pi") else "a virtual key is required"
                 self.assertIn(missing, result.stderr)
                 for path in config_paths(home, agent):
                     self.assertFalse(path.exists())
@@ -430,7 +434,7 @@ class CLIProcessTests(unittest.TestCase):
                     "import os,json,sys,pathlib\n" +
                     "p=pathlib.Path(os.environ['HOME'])\n" +
                     "if pathlib.Path(sys.argv[0]).name=='pi':\n" +
-                    " d=pathlib.Path(os.environ['PI_CODING_AGENT_DIR']); c=json.loads((d/'models.json').read_text()); assert c['providers']['bifrost']['api']=='openai-completions'; assert json.loads((d/'auth.json').read_text())['bifrost']['key']==os.environ['OPENAI_API_KEY']\n" +
+                    " d=pathlib.Path(os.environ['PI_CODING_AGENT_DIR']); c=json.loads((d/'models.json').read_text()); assert c['providers']['bifrost']['api']=='openai-completions'; assert os.environ['BIFROST_PI_AUTH_COMMAND'].endswith('\"print-token\",\"--allow-virtual-key\"]') and 'OPENAI_API_KEY' not in os.environ; assert '-e' in sys.argv\n" +
                     "else:\n" +
                     " c=json.loads((p/'.gemini/antigravity-cli/settings.json').read_text()); assert c['modelProvider']=='gemini'; assert os.environ['GEMINI_API_KEY']=='" + KEY + "'\n" +
                     "assert sys.argv[-2:]==['--print','argument with spaces']\n" +
@@ -616,6 +620,89 @@ class CLIProcessTests(unittest.TestCase):
             server.shutdown()
             server.server_close()
             thread.join(timeout=5)
+
+
+    @unittest.skipUnless(os.environ.get("BIFROST_TEST_NATIVE_AGENTS") == "1" and os.name != "nt",
+                         "set BIFROST_TEST_NATIVE_AGENTS=1 with Pi installed")
+    def test_native_pi_asks_for_its_credential_on_each_request(self):
+        native = os.environ.get("BIFROST_TEST_PI_BINARY") or shutil.which("pi")
+        self.assertTrue(native, "Install pi for native integration tests")
+        received = []
+
+        def gateway(name):
+            class Handler(BaseHTTPRequestHandler):
+                def do_GET(self):
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(b'{"data":[{"id":"provider/test","object":"model"}]}')
+
+                def do_POST(self):
+                    body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
+                    received.append((name, self.headers.get("Authorization")))
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/event-stream")
+                    self.end_headers()
+                    # Ask for a tool first, so that one session sends two requests.
+                    if any(message["role"] == "tool" for message in body["messages"]):
+                        delta, reason = {"content": "done"}, "stop"
+                    else:
+                        call = {"index": 0, "id": "c1", "type": "function",
+                                "function": {"name": "bash", "arguments": '{"command":"true"}'}}
+                        delta, reason = {"tool_calls": [call]}, "tool_calls"
+                    for choice in ({"delta": delta}, {"delta": {}, "finish_reason": reason}):
+                        event = {"id": "x", "object": "chat.completion.chunk", "choices": [{"index": 0, **choice}]}
+                        self.wfile.write(("data: " + json.dumps(event) + "\n\n").encode())
+                    self.wfile.write(b"data: [DONE]\n\n")
+
+                def log_message(self, *args):
+                    pass
+
+            server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+            return f"http://127.0.0.1:{server.server_port}"
+
+        first, second = gateway("first"), gateway("second")
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            env = isolated_env(home)
+            env.pop("BIFROST_AGENT_TOKEN")
+            (home / "bin").mkdir()
+            (home / "bin/pi").symlink_to(Path(native).resolve())
+            env["PATH"] = str(home / "bin") + os.pathsep + env["PATH"]
+            self.cli(env, "configure", "pi", "--model", "provider/test", base=first)
+
+            def run_pi(**extra):
+                result = subprocess.run([str(home / "bin/pi"), "--print", "go"], env=dict(env, **extra),
+                                        cwd=directory, capture_output=True, text=True, timeout=60,
+                                        stdin=subprocess.DEVNULL)
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+            # The configured Pi runs the saved command.
+            run_pi()
+            self.assertEqual(received, [("first", "Bearer " + KEY)] * 2)
+            received.clear()
+
+            # A launch beats the saved gateway.
+            self.cli(env, "pi", "--model", "provider/test", "--", "--print", "go", base=second)
+            self.assertEqual(received, [("second", "Bearer " + KEY)] * 2)
+
+            # A helper that returns a new token each time, like a refresh does.
+            helper = home / "helper"
+            helper.write_text('#!/bin/sh\necho x >> "$0.count"\necho token-$(wc -l < "$0.count" | tr -d " ")\n')
+            helper.chmod(0o700)
+            received.clear()
+            agent = str(home / ".pi/agent")
+            launched = dict(BIFROST_PI_AUTH_COMMAND=json.dumps([str(helper)]), PI_CODING_AGENT_DIR=agent)
+            run_pi(**launched, BIFROST_PI_AUTH_DIR=agent)
+            self.assertEqual(received, [("first", "Bearer token-1"), ("first", "Bearer token-2")])
+
+            # A launch's command does not reach a Pi in another agent directory.
+            received.clear()
+            run_pi(**launched, BIFROST_PI_AUTH_DIR=str(home / "outer"))
+            self.assertEqual(received, [("first", "Bearer " + KEY)] * 2)
 
 
 if __name__ == "__main__":

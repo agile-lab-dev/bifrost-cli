@@ -5,7 +5,8 @@ CLI implementation; they do not change the gateway's API or documentation.
 
 ## Pi
 
-Tested with `@earendil-works/pi-coding-agent` 1.4.0 (`pi`).
+Tested with `@earendil-works/pi-coding-agent` 1.12.0 (`pi`). Needs 0.81.0 or
+later, which can register a complete provider.
 
 - Upstream: https://github.com/earendil-works/pi
 - Models: https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/models.md
@@ -14,8 +15,14 @@ Tested with `@earendil-works/pi-coding-agent` 1.4.0 (`pi`).
 
 Use `PI_CODING_AGENT_DIR` or `~/.pi/agent`. Register Bifrost's OpenAI-compatible
 endpoint as `providers.bifrost` in `models.json`, set `defaultProvider` and
-`defaultModel` in `settings.json`, and store the credential in `auth.json` under
-`bifrost` with `type: api_key`. Saved auth overrides model-config credentials.
+`defaultModel` in `settings.json`. No file holds a credential: the extension
+`bifrost-auth.ts` registers a complete `bifrost` provider whose `apiKey.resolve`
+runs `bifrost auth print-token` before each model request, ignoring saved auth.
+`models.json` sets the placeholder `apiKey: bifrost-extension`; without it some
+starts failed with "No models available". A copy in `extensions/` wins over one
+loaded with `-e`, so a launch passes its command in `BIFROST_PI_AUTH_COMMAND`.
+A launch also lists the extension in the temporary `settings.json`, for child
+processes.
 The model API is `openai-completions`; `authHeader: true` sends a bearer key.
 The temporary launch directory retains access to native sessions and resources.
 
