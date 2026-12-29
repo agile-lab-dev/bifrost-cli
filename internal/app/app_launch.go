@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 	"sync"
 
@@ -35,6 +36,7 @@ type launcher struct {
 // chooserRequest is what one request for a launch spec brings.
 type chooserRequest struct {
 	message      string // what the chooser says first
+	failure      string // an error it shows in red
 	afterSession bool
 	edits        tui.Edits // made in the last chooser and not saved
 	// worktreeScreen is the screen a failed worktree flow reopens on.
@@ -128,7 +130,7 @@ func (l *launcher) chooseAndPrepare(ctx context.Context, request chooserRequest)
 		}
 		dir, flowErr := l.resolveWorktree()
 		if flowErr != nil {
-			request = chooserRequest{message: flowErr.Error(), worktreeScreen: flowErr.screen, worktreeFallback: flowErr.fallback}
+			request = chooserRequest{failure: flowErr.Error(), worktreeScreen: flowErr.screen, worktreeFallback: flowErr.fallback}
 			continue
 		}
 		spec, authErr := l.prepareLaunch(ctx, h, dir)
@@ -155,9 +157,10 @@ func (l *launcher) worktreeFlow() *tui.WorktreeFlow {
 			}
 			root, _ := worktree.Root()
 			options := make([]tui.WorktreeOption, 0, len(list))
-			for _, item := range list {
+			for i, item := range list {
 				options = append(options, tui.WorktreeOption{
-					Name: item.Branch, Path: item.Path, Current: item.Path == root,
+					Name: item.Branch, Path: item.Path, Current: sameDir(item.Path, root),
+					Main: i == 0, // git lists it first
 				})
 			}
 			return options, nil
@@ -171,7 +174,15 @@ func (l *launcher) worktreeFlow() *tui.WorktreeFlow {
 		},
 		DefaultBase: locate.DefaultBase,
 		Bases:       locate.Bases,
+		Remove:      worktree.Remove,
 	}
+}
+
+// sameDir reports whether a and b are one directory, however each is spelled.
+func sameDir(a, b string) bool {
+	left, leftErr := os.Stat(a)
+	right, rightErr := os.Stat(b)
+	return leftErr == nil && rightErr == nil && os.SameFile(left, right)
 }
 
 // worktreeError is a failed worktree flow: the message, and the screen the
@@ -284,6 +295,7 @@ func (l *launcher) chooserConfig(ctx context.Context, request chooserRequest) tu
 		Commit:        a.opts.Commit,
 		ConfigSrc:     a.configSource,
 		Message:       request.message,
+		Failure:       request.failure,
 		UpdateVersion: l.updateVersion,
 		Saved: tui.Selection{
 			BaseURL: l.profile.BaseURL, VirtualKey: l.virtualKey, Harness: l.selection.Harness,

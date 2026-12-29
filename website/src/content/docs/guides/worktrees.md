@@ -5,6 +5,8 @@ description: Start a coding agent in a git worktree, from the launcher or the co
 
 Bifrost starts every coding agent in a git worktree when you ask for one. It
 never uses the agent's own worktree option, so every agent works the same way.
+New worktrees go under `.worktrees/` in the main checkout, also when you run
+Bifrost from another worktree.
 
 ## Files every worktree needs
 
@@ -41,6 +43,14 @@ the list shows it as "created at start". When the
 chosen base cannot be fetched at that point, the Base screen reopens with the
 local branch preselected; choose it and start the agent again.
 
+`Del` (`fn`+`Delete` on a Mac) on a worktree in the list asks before deleting
+it, with **No** highlighted. It runs `git worktree remove` without `--force`, so
+git keeps a worktree with modified or untracked files, or a locked one, and the
+list shows why. A worktree that holds another worktree is kept too. Ignored files, such as those `.worktreeinclude` copies, are
+deleted with the worktree. The branch is kept; commits on no branch, in a
+detached worktree, may be lost. Neither the main checkout nor the one Bifrost
+runs in can be deleted.
+
 The chosen worktree lasts until the launcher closes. It is never saved.
 Outside a git repository there is no Worktree row and no `w`.
 
@@ -72,7 +82,11 @@ flowchart TD
     ready -->|start| there
     list -->|none or existing| ready
     list -->|create| valid
+    list -->|delete| confirm
     list -->|esc| ready
+    confirm -->|yes| remove
+    confirm -->|no| list
+    remove -->|ok| list
     name -->|enter| valid
     name -->|esc| list
     valid -->|yes| listed
@@ -101,7 +115,8 @@ flowchart TD
 ```
 <!-- /generated -->
 
-Any other failure returns to Ready with the error.
+A failed removal stays on the list with the error. Any other failure returns to
+Ready with the error.
 
 ## Rules
 
@@ -116,4 +131,4 @@ Any other failure returns to Ready with the error.
   is never remembered.
 - When `origin/X` cannot be fetched, the pre-selected local base is `X`, or the
   current branch when there is no local `X`.
-- Bifrost never removes a worktree or a branch.
+- Bifrost removes a worktree only when you confirm it, and never a branch.

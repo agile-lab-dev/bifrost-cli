@@ -24,8 +24,15 @@ created when the agent starts, after the gateway check, so leaving or changing
 the choice creates nothing. A base that cannot be fetched is reported then, and
 the Base screen reopens.
 
-The worktree lasts until the launcher closes and is never saved. Bifrost never
-removes a worktree or a branch.
+The chosen worktree lasts until the launcher closes and is never saved.
+
+New worktrees go under `.worktrees/` in the main checkout, also when Bifrost
+runs in a linked worktree, so that one is never nested in another.
+
+The Worktree list can delete a worktree, after a confirmation, with
+`git worktree remove` and never `--force`: git keeps one with modified or
+untracked files. It happens at once, not at launch. Bifrost never removes a
+branch.
 
 In the launcher the flow is driven by typing: the Worktree list filters as the
 user types, and a name that no listed branch has exactly can create a worktree on a branch of

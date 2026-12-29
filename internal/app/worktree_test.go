@@ -132,8 +132,8 @@ func TestRunWorktreeFailureReopensTheChooserWithTheError(t *testing.T) {
 	if len(f.configs) != 2 {
 		t.Fatalf("choosers = %d, want 2: one before the failed flow, one after", len(f.configs))
 	}
-	if !strings.Contains(f.configs[1].Message, "boom") {
-		t.Errorf("message = %q, want the failure", f.configs[1].Message)
+	if !strings.Contains(f.configs[1].Failure, "boom") {
+		t.Errorf("failure = %q, want the error", f.configs[1].Failure)
 	}
 	if f.configs[1].WorktreeScreen != tui.WorktreeScreenNone {
 		t.Errorf("reopened screen = %v, want Ready", f.configs[1].WorktreeScreen)
@@ -272,5 +272,44 @@ func TestRunForgetsTheBaseOnceCreated(t *testing.T) {
 
 	if got := f.configs[len(f.configs)-1].Saved.WorktreeBase; got != "" {
 		t.Errorf("base = %q after the create, want none", got)
+	}
+}
+
+// TestSameDirSeesThroughSymlinks checks the checkout Bifrost runs in is
+// recognised when git recorded it through another path.
+func TestSameDirSeesThroughSymlinks(t *testing.T) {
+	dir := t.TempDir()
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(dir, link); err != nil {
+		t.Skip(err)
+	}
+	if !sameDir(link, dir) || sameDir(dir, t.TempDir()) || sameDir("/missing", dir) {
+		t.Error("sameDir compares names, not directories")
+	}
+}
+
+// TestWorktreeListMarksTheMainCheckout checks the main checkout and the one
+// Bifrost runs in are told apart when it runs in a linked worktree.
+func TestWorktreeListMarksTheMainCheckout(t *testing.T) {
+	main := filepath.Join(t.TempDir(), "main")
+	linked := filepath.Join(t.TempDir(), "linked")
+	git := func(args ...string) {
+		t.Helper()
+		if out, err := exec.Command("git", args...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	git("init", "-b", "main", main)
+	git("-C", main, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "--allow-empty", "-m", "first")
+	git("-C", main, "worktree", "add", "-b", "linked", linked)
+	t.Chdir(linked)
+
+	l := &launcher{app: &App{worktree: worktree.DefaultLocate()}}
+	list, err := l.worktreeFlow().List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 2 || !list[0].Main || list[0].Current || list[1].Main || !list[1].Current {
+		t.Errorf("list = %+v", list)
 	}
 }

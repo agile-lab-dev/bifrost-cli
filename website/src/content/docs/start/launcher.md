@@ -32,7 +32,8 @@ Run `bifrost` without a command. The launcher asks for the gateway URL, a creden
 Inside a git repository the Ready screen has a **Worktree** row and a `w` key.
 The list shows every worktree git knows, wherever it is, and typing filters it.
 Choose an existing worktree, or type a branch name and pick the row that creates
-its worktree; a new branch also asks for its base. The worktree is created when
+its worktree; a new branch also asks for its base. `Del` deletes a worktree
+after you confirm. The worktree is created when
 you start the agent, which starts there.
 Outside a repository the row and the key are absent. See
 [Worktrees](/bifrost-cli/guides/worktrees/) for the flow.

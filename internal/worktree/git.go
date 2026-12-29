@@ -3,7 +3,9 @@ package worktree
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -36,6 +38,29 @@ func gitOK(args ...string) bool {
 
 // Root returns the top directory of the repository, or an error outside one.
 func Root() (string, error) { return git("rev-parse", "--show-toplevel") }
+
+// MainRoot returns the top directory of the main checkout, also from a linked
+// worktree of the repository.
+func MainRoot() (string, error) {
+	dirs, err := git("rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir")
+	if err != nil {
+		return "", err
+	}
+	if own, common, _ := strings.Cut(dirs, "\n"); own == common {
+		return Root()
+	}
+	list, err := List()
+	if err != nil || len(list) == 0 {
+		return "", fmt.Errorf("find the main checkout: %w", cmp.Or(err, errors.New("git lists no worktree")))
+	}
+	// A submodule lists its git directory, which knows where the checkout is.
+	// A bare repository, or a separate git directory, does not: there the
+	// current checkout is all there is.
+	if root, err := git("-C", list[0].Path, "rev-parse", "--show-toplevel"); err == nil {
+		return root, nil
+	}
+	return Root()
+}
 
 // IsValidRefName reports whether name can be a branch name: git accepts
 // refs/heads/name, and it is not empty, HEAD or a name git would rewrite.
@@ -104,20 +129,21 @@ func RemoteRefExists(ref string) bool {
 	return gitOK("show-ref", "--verify", "--quiet", "refs/remotes/"+ref)
 }
 
-// Ignored reports whether path is ignored by git.
+// Ignored reports whether git ignores path in the main checkout, whose rules
+// and files are the ones that count, wherever Bifrost runs.
 func Ignored(path string) bool {
-	return gitOK("check-ignore", "-q", path)
+	root, err := MainRoot()
+	return err == nil && gitOK("-C", root, "check-ignore", "-q", path)
 }
 
 // Exclude adds .worktrees/ to .git/info/exclude, once.
 func Exclude() error {
-	root, err := Root()
-	if err != nil {
-		return err
-	}
-	path := filepath.Join(root, ".git", "info", "exclude")
 	if Ignored(".worktrees/") {
 		return nil
+	}
+	path, err := git("rev-parse", "--path-format=absolute", "--git-path", "info/exclude")
+	if err != nil {
+		return err
 	}
 	file, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
@@ -227,6 +253,33 @@ func ReuseWorktree(name, path string) error {
 	return nil
 }
 
+// Remove removes the worktree at path, and keeps its branch. Git refuses the
+// main checkout, a locked worktree and one with modified or untracked files.
+// Ignored files go with the directory, so a worktree that holds another one,
+// under an ignored .worktrees/, is refused here.
+func Remove(path string) error {
+	list, err := List()
+	if err != nil {
+		return err
+	}
+	for _, item := range list {
+		if rel, err := filepath.Rel(resolved(path), resolved(item.Path)); err == nil && rel != "." && filepath.IsLocal(rel) {
+			return fmt.Errorf("%s holds another worktree, delete it first: %s", path, item.Path)
+		}
+	}
+	// Said outright: with showUntrackedFiles=no git deletes untracked files.
+	_, err = git("-c", "status.showUntrackedFiles=normal", "worktree", "remove", "--", path)
+	return err
+}
+
+// resolved is path without symlinks, or path itself when it is not there.
+func resolved(path string) string {
+	if target, err := filepath.EvalSymlinks(path); err == nil {
+		return target
+	}
+	return path
+}
+
 // Worktree is one entry of git worktree list.
 type Worktree struct {
 	Path   string
@@ -274,18 +327,11 @@ func CopyIncluded(target string) error {
 		}
 		return fmt.Errorf("read .worktreeinclude: %w", err)
 	}
-	common, err := git("rev-parse", "--path-format=absolute", "--git-common-dir")
+	main, err := MainRoot()
 	if err != nil {
 		return err
 	}
-	main, err := filepath.EvalSymlinks(filepath.Join(filepath.Dir(common), "."))
-	if err != nil {
-		return err
-	}
-	if same, err := filepath.EvalSymlinks(target); err == nil {
-		target = same
-	}
-	if main == target {
+	if resolved(main) == resolved(target) {
 		return nil // the main checkout has nothing to copy from
 	}
 	for _, entry := range strings.Split(string(body), "\n") {
@@ -351,10 +397,10 @@ func copyFile(from, to string, info os.FileInfo) error {
 	return nil
 }
 
-// Path is where a new worktree named name goes: under .worktrees/ in the
-// repository, with the branch's slashes turned into dashes.
+// Path is where a new worktree named name goes: under .worktrees/ in the main
+// checkout, with the branch's slashes turned into dashes.
 func Path(name string) (string, error) {
-	root, err := Root()
+	root, err := MainRoot()
 	if err != nil {
 		return "", err
 	}

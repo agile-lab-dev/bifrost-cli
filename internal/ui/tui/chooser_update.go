@@ -49,7 +49,7 @@ func (m chooserModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (m chooserModel) updateKey(msg tea.KeyMsg) (chooserModel, tea.Cmd) {
 	next, cmd := m.dispatchKey(msg)
 	if next.phase != m.phase {
-		next.message, next.loadErr, next.urlRejected = "", "", false
+		next.message, next.failure, next.loadErr, next.urlRejected = "", "", "", false
 	}
 	if next.chosen.BaseURL != m.chosen.BaseURL || next.chosen.VirtualKey != m.chosen.VirtualKey {
 		checked, check := next.startCheck()

@@ -47,7 +47,7 @@ func (m chooserModel) viewWorktreeList(body *strings.Builder, st chooserStyles, 
 		}
 		item := matches[i]
 		current := ""
-		if item.Current {
+		if item.Main {
 			current = st.hint.Render(" (main checkout)")
 		}
 		path := item.Path
@@ -57,7 +57,7 @@ func (m chooserModel) viewWorktreeList(body *strings.Builder, st chooserStyles, 
 		return row.Render(fmt.Sprintf("%s%s%s  %s", cursor, style.Render(item.Name), current, st.hint.Render(path)))
 	})
 	name, _ := m.popUpOrTitle(body, st, w, "Worktrees")
-	return name, st.hint.Render("type: filter  enter: select  esc: clear or back")
+	return name, st.hint.Render("type: filter  enter: select  del: delete  esc: clear or back")
 }
 
 // viewWorktreeName renders the Name screen: the branch of the new worktree.

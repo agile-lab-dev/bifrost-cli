@@ -67,6 +67,16 @@ func newCommands(cfg ChooserConfig) commands {
 					}
 				case WorktreeBases:
 					msg.bases = flow.bases()
+				case WorktreeRemove:
+					msg.err = errors.New("worktrees cannot be deleted here")
+					if flow.Remove != nil {
+						msg.err = flow.Remove(request.Path)
+					}
+					// Read again even after a failure: git can drop a worktree
+					// and then fail to delete its directory.
+					if flow.List != nil {
+						msg.list, msg.listErr = flow.List()
+					}
 				}
 				return msg
 			}

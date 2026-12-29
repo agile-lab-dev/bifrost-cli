@@ -31,10 +31,12 @@ type HarnessOption struct {
 
 // ChooserConfig holds the initial values and callbacks for the interactive chooser TUI.
 type ChooserConfig struct {
-	Version       string
-	Commit        string
-	ConfigSrc     string
-	Message       string
+	Version   string
+	Commit    string
+	ConfigSrc string
+	Message   string
+	// Failure is an error to show in red.
+	Failure       string
 	UpdateVersion string
 	// Saved holds the stored choices.
 	Saved Selection
@@ -119,7 +121,8 @@ type chooserModel struct {
 	baseWanted         string // base to highlight when the list arrives
 	worktreeBaseIdx    int
 	worktreeBaseFilter textInput.Model // filters the Base screen
-	checking           bool            // a name is being checked: keys wait for the answer
+	checking           bool            // git is checking a name or removing: keys wait for the answer
+	removing           WorktreeOption  // the worktree the delete prompt asks about
 
 	filterInput textInput.Model
 	filtered    []int // indices into models
@@ -135,8 +138,9 @@ type chooserModel struct {
 	editing    textField // field edited in place on the Ready screen
 
 	message     string
-	urlRejected bool // enter was pressed on an empty base URL
-	warming     bool // true while ignoring input after session ended
+	failure     string // a failed worktree flow, shown in red
+	urlRejected bool   // enter was pressed on an empty base URL
+	warming     bool   // true while ignoring input after session ended
 
 	plainLayout bool // conservative layout for terminals with flaky full-screen rendering
 }
@@ -229,6 +233,7 @@ func newChooserModel(cfg ChooserConfig) chooserModel {
 		worktreeBaseIdx:    -1,
 		filterInput:        filter,
 		message:            strings.TrimSpace(cfg.Message),
+		failure:            strings.TrimSpace(cfg.Failure),
 		plainLayout:        prefersPlainChooserLayout(),
 	}
 	m.cfg.FetchModels, m.cfg.OpenBrowser, m.cfg.CheckGateway = nil, nil, nil // reached through commands only

@@ -15,7 +15,8 @@ import (
 type WorktreeOption struct {
 	Name    string // the branch name
 	Path    string
-	Current bool // this is the main checkout
+	Main    bool // this is the main checkout
+	Current bool // Bifrost runs in this checkout
 	Pending bool // chosen, and created when the agent starts
 }
 
@@ -33,6 +34,8 @@ const (
 	// WorktreeBases lists the branches a new worktree can branch from,
 	// with the default first.
 	WorktreeBases
+	// WorktreeRemove deletes the worktree at Path, and keeps its branch.
+	WorktreeRemove
 )
 
 // WorktreeScreen is the screen the chooser reopens on, after the flow fails
@@ -54,6 +57,7 @@ const (
 type WorktreeRequest struct {
 	Action WorktreeAction
 	Name   string
+	Path   string // the worktree to remove
 }
 
 // WorktreeFlow is the worktree package, reached through callbacks so the
@@ -69,6 +73,8 @@ type WorktreeFlow struct {
 	// Bases returns the branches to offer on the Base screen, the default
 	// first. Nil offers the default alone.
 	Bases func() []string
+	// Remove deletes the worktree at path, and fails rather than lose work.
+	Remove func(path string) error
 }
 
 // worktreeEdge returns the flow step the screen's table key leads to. The
@@ -206,6 +212,7 @@ type worktreesMsg struct {
 	list    []WorktreeOption
 	bases   []string
 	err     error
+	listErr error // of the list read after a removal
 	// needsBase says the name is a new branch: the Base screen asks what it
 	// forks from.
 	needsBase bool
@@ -216,24 +223,20 @@ func (m chooserModel) applyWorktrees(msg worktreesMsg) (chooserModel, tea.Cmd) {
 	switch msg.request.Action {
 	case WorktreeList:
 		if msg.err != nil {
-			m.message = msg.err.Error()
+			m.failure = msg.err.Error()
 			return m, nil
 		}
-		m.worktrees = msg.list
-		if name := m.chosen.Worktree; name != "" && !slices.ContainsFunc(m.worktrees, func(o WorktreeOption) bool { return o.Name == name }) {
-			m.worktrees = append(m.worktrees, WorktreeOption{Name: name, Pending: true})
-		}
-		m.worktreeIdx = m.worktreeIdxOf(m.chosen.Worktree)
+		return m.showWorktrees(msg.list), nil
 	case WorktreeCheck:
 		m.checking = false
 		switch {
 		case errors.Is(msg.err, worktree.ErrInvalidName):
-			m.message = msg.err.Error()
+			m.failure = msg.err.Error()
 			m.phase = phaseWorktreeName
 			m.worktreeNameInput.SetValue(msg.request.Name)
 			m.worktreeNameInput.Focus()
 		case msg.err != nil:
-			m.message = msg.err.Error()
+			m.failure = msg.err.Error()
 			m.phase, m.returnTo = phaseSummary, phaseNone
 		case msg.needsBase:
 			return m.openBase(msg.request.Name)
@@ -245,8 +248,21 @@ func (m chooserModel) applyWorktrees(msg worktreesMsg) (chooserModel, tea.Cmd) {
 	case WorktreeBases:
 		m.worktreeBases = msg.bases
 		m.worktreeBaseIdx = m.baseIndex(m.baseWanted)
+	case WorktreeRemove:
+		return m.applyRemoval(msg)
 	}
 	return m, nil
+}
+
+// showWorktrees lists list, and the chosen worktree when it is still to be
+// created.
+func (m chooserModel) showWorktrees(list []WorktreeOption) chooserModel {
+	m.worktrees = list
+	if name := m.chosen.Worktree; name != "" && !slices.ContainsFunc(m.worktrees, func(o WorktreeOption) bool { return o.Name == name }) {
+		m.worktrees = append(m.worktrees, WorktreeOption{Name: name, Pending: true})
+	}
+	m.worktreeIdx = m.worktreeIdxOf(m.chosen.Worktree)
+	return m
 }
 
 // openBase opens the Base screen for the new branch name, on the default base,
@@ -275,7 +291,7 @@ func (m chooserModel) showBase(name, base string) chooserModel {
 // checkWorktree asks whether name can be chosen. Keys wait for the answer, so
 // it is asked once.
 func (m chooserModel) checkWorktree(name string) (chooserModel, tea.Cmd) {
-	m.checking, m.message = true, ""
+	m.checking, m.message, m.failure = true, "", ""
 	return m, m.commands.worktrees(WorktreeRequest{Action: WorktreeCheck, Name: name})
 }
 
@@ -331,6 +347,8 @@ func (m chooserModel) updateWorktreeList(msg tea.KeyMsg) (chooserModel, tea.Cmd)
 			return m.clearWorktreeFilter(), nil
 		}
 		return m.worktreeStep("list", "esc"), nil
+	case "delete":
+		return m.askRemoveWorktree(), nil
 	}
 	return m.filterWorktreeList(msg)
 }
@@ -380,7 +398,7 @@ func (m chooserModel) filterWorktreeList(msg tea.KeyMsg) (chooserModel, tea.Cmd)
 	var cmd tea.Cmd
 	m.worktreeFilter, cmd = m.worktreeFilter.Update(msg)
 	m.worktreeIdx = 0
-	m.message = ""
+	m.message, m.failure = "", ""
 	return m, cmd
 }
 
@@ -438,7 +456,7 @@ func (m chooserModel) updateWorktreeBase(msg tea.KeyMsg) (chooserModel, tea.Cmd)
 	var cmd tea.Cmd
 	m.worktreeBaseFilter, cmd = m.worktreeBaseFilter.Update(msg)
 	m.worktreeBaseIdx = 0
-	m.message = ""
+	m.message, m.failure = "", ""
 	return m, cmd
 }
 

@@ -291,8 +291,8 @@ func TestWorktreeCheckRejectedKeepsTheName(t *testing.T) {
 	if got.phase != phaseWorktreeName {
 		t.Fatalf("phase = %v, want phaseWorktreeName", got.phase)
 	}
-	if got.message != errBadName.Error() {
-		t.Fatalf("message = %q, want %q", got.message, errBadName.Error())
+	if got.failure != errBadName.Error() {
+		t.Fatalf("failure = %q, want %q", got.failure, errBadName.Error())
 	}
 	if got.worktreeNameInput.Value() != "x" {
 		t.Errorf("name input = %q, want x kept", got.worktreeNameInput.Value())
@@ -458,8 +458,8 @@ func TestWorktreeFilterKeepsPunctuation(t *testing.T) {
 func TestWorktreeCheckFailureReturnsToReady(t *testing.T) {
 	check := WorktreeRequest{Action: WorktreeCheck, Name: "new"}
 	got, _ := typed(t, "main", "new").applyWorktrees(worktreesMsg{request: check, err: errors.New("boom")})
-	if got.phase != phaseSummary || got.message != "boom" {
-		t.Errorf("phase = %v, message = %q; want Ready with the error", got.phase, got.message)
+	if got.phase != phaseSummary || got.failure != "boom" {
+		t.Errorf("phase = %v, message = %q; want Ready with the error", got.phase, got.failure)
 	}
 }
 

@@ -11,7 +11,16 @@ func defaultTable() Table {
 		},
 		{
 			Name: "list", Kind: KindScreen, Title: "Worktree list",
-			Keys: []Edge{{"none or existing", "ready"}, {"create", "valid"}, {"esc", "ready"}},
+			Keys: []Edge{{"none or existing", "ready"}, {"create", "valid"}, {"delete", "confirm"}, {"esc", "ready"}},
+		},
+		{
+			Name: "confirm", Kind: KindScreen, Title: "Delete the worktree?",
+			Keys: []Edge{{"yes", "remove"}, {"no", "list"}},
+		},
+		{
+			// Without --force: git refuses to lose uncommitted work.
+			Name: "remove", Kind: KindAction, Title: "git worktree remove {path}",
+			OK: "list", Fails: "list",
 		},
 		{
 			Name: "name", Kind: KindScreen, Title: "Name",

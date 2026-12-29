@@ -79,6 +79,7 @@ update      -> config, envvar
   answers it in advance, and the [docs diagram](../website/src/content/docs/guides/worktrees.md) is generated from it.
 - The chosen worktree lasts until the launcher closes and is never saved. On the command line, the gateway
   check runs before the flow.
+- Deleting from the list is the one git change made before launch, through the `WorktreeFlow.Remove` callback.
 
 **Harness launch** (`bifrost run X` / `bifrost X`, and the launcher)
 1. Direct only: unless `--skip-verify`, check the binary and `GET /v1/models`.

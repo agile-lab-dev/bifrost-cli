@@ -80,6 +80,10 @@ func (m chooserModel) writeViewNotices(body *strings.Builder, st chooserStyles, 
 		body.WriteString(renderWrapped(st.hint, m.message, w))
 		body.WriteString("\n\n")
 	}
+	if m.failure != "" {
+		body.WriteString(renderWrapped(st.errorStyle, m.failure, w))
+		body.WriteString("\n\n")
+	}
 	if m.urlRejected && strings.TrimSpace(m.baseInput.Value()) == "" {
 		body.WriteString(st.hint.Render("base URL is required"))
 		body.WriteString("\n\n")
