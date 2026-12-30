@@ -107,22 +107,30 @@ claude --bare --settings ~/.claude/settings.json
 bifrost claude -- --bare
 ```
 
-When the launcher starts Claude Code, it adds an MCP server named `bifrost`, with
-your virtual key if you have one. Each launch rewrites it, so a new key or gateway
-URL takes effect. A `bifrost` server of your own is kept: one that is not HTTP, has
-no `/mcp` path or has a header other than `Authorization`. Claude Code does not show
-`headersHelper` or OAuth settings, so these are lost on a server without those
-differences.
+Claude Code gets the gateway's MCP server, `bifrost` at `/mcp`, with a
+`headersHelper` that runs `bifrost auth print-token --format headers` at each
+connection. So Claude Code saves no key, and an SSO session works if your gateway
+accepts it on `/mcp`.
 
-The server is shared by the worktrees of a repository, and stays after the session
-and after `unconfigure`. Projects you do not launch again keep their old key. Remove
-it with `claude mcp remove bifrost` from the project's directory. For other agents
-the launcher prints the `/mcp` URL.
+- A launch from the launcher passes the server for that session, through
+  `--mcp-config`. It replaces a `bifrost` server of your own for the session and
+  leaves what you saved. `bifrost claude` passes none.
+- `configure claude` adds it as a user-scope server, for `claude` started directly;
+  `unconfigure claude` removes it. A user-scope `bifrost` server that you added or
+  changed is kept.
+- With a `managed-mcp.json`, your organization controls the MCP servers and Bifrost
+  adds none.
+
+For other agents the launcher prints the `/mcp` URL.
+
+An earlier version saved your key in a local `bifrost` server of each project. The
+launcher removes it when you next start Claude Code there. It keeps a server with
+another type, path or header, or with OAuth or timeout settings. In other projects,
+run `claude mcp remove -s local bifrost`. A saved server without a key stays, and
+outranks the user-scope one.
 
 A Claude Code configured by an earlier version keeps its key in `settings.json`
-until you rerun `configure claude` or `unconfigure claude`. The launcher's MCP
-attach still passes the virtual key to `claude mcp add-json`, which saves it in
-Claude Code's own files.
+until you rerun `configure claude` or `unconfigure claude`.
 
 `configure pi` stores no credential, with SSO or a virtual key. It adds the
 extension `extensions/bifrost-auth.ts`, which runs

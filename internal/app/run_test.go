@@ -188,12 +188,12 @@ func TestRunLaunchesAndReturnsToChooser(t *testing.T) {
 	f.choosers = []chooserStep{step, step}
 	var saved config.Selection
 	attach := f.app.attachMCP
-	f.app.attachMCP = func(ctx context.Context, out, errOut io.Writer, h harness.Harness, baseURL, vk, dir string) {
+	f.app.attachMCP = func(ctx context.Context, out, errOut io.Writer, h harness.Harness, baseURL, vk, dir string) bool {
 		// Preferences are saved first, so a slow or failing attach cannot lose them.
 		if f.state().Selections["default"].Harness != h.ID {
 			t.Error("MCP attached before the selection was saved")
 		}
-		attach(ctx, out, errOut, h, baseURL, vk, dir)
+		return attach(ctx, out, errOut, h, baseURL, vk, dir)
 	}
 	run := f.app.runInteractive
 	f.app.runInteractive = func(ctx context.Context, out, errOut io.Writer, spec cliruntime.LaunchSpec) error {
@@ -698,7 +698,7 @@ func TestRunLaunchesWithEnterpriseSession(t *testing.T) {
 		t.Errorf("chooser = %+v", got)
 	}
 	spec := f.specs[0]
-	if spec.AgentToken != "ck-bf-agent-old" {
+	if spec.AgentToken != "ck-bf-agent-old" || !spec.MCP {
 		t.Errorf("launch spec = %+v", spec)
 	}
 	// Antigravity cannot use the session without a virtual key, so it is not launched.

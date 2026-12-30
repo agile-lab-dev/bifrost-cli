@@ -107,8 +107,8 @@ var commandSpecs = map[string]commandSpec{
 	},
 	"unconfigure": {
 		offlineHelp: true, credentials: fixedCredentials(0),
-		handler: func(r *Runner, _ context.Context, env *environment, args []string) error {
-			return r.unconfigureHarness(env, args)
+		handler: func(r *Runner, ctx context.Context, env *environment, args []string) error {
+			return r.unconfigureHarness(ctx, env, args)
 		},
 	},
 	"keys": {

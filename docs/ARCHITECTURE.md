@@ -23,7 +23,7 @@ Bifrost CLI (`github.com/maximhq/bifrost/cli`, binary `bifrost`): an interactive
 | `apis` | Base URL joining, `/v1/models` parsing |
 | `ui/tui`, `ui/logo` | Bubble Tea chooser and confirm dialogs; logo |
 | `installer` | npm install of harnesses |
-| `mcp` | Best-effort registration of the gateway MCP server |
+| `mcp` | The gateway MCP server in Claude Code: per-launch config, the user-scope entry and removal of saved keys |
 | `update` | Version check and checksum-verified self-update from GitHub Releases |
 | `worktree` | The worktree flow table, its engine and the git commands |
 | `envvar` | Names and descriptions of the `BIFROST_` environment variables |
@@ -33,11 +33,11 @@ Bifrost CLI (`github.com/maximhq/bifrost/cli`, binary `bifrost`): an interactive
 
 ```
 main        -> command
-command     -> app, runtime, harness, client, browserauth, sessionauth, secrets, config,
+command     -> app, runtime, harness, client, browserauth, sessionauth, secrets, config, mcp,
                agentapi, apis, operations, output, update, envvar, worktree
 app         -> runtime, harness, client, browserauth, sessionauth, secrets, config,
                apis, ui/tui, installer, mcp, update, envvar, worktree
-runtime     -> harness, config, apis, envvar
+runtime     -> harness, config, apis, envvar, mcp
 ui/tui      -> harness, ui/logo, worktree
 mcp         -> harness, apis
 installer   -> harness
@@ -70,10 +70,12 @@ update      -> config, envvar
    The chooser asks `checkGateway` (`/v1/models`, SSO discovery) about the chosen URL and key; a rejection blocks choosing and
    starting agents ([ADR-0010](documents/architecture/adr/0010-block-the-launcher-until-the-gateway-accepts-the-caller.md)).
 3. Loop: `tui.RunChooser` returns an `Exit` and the `Edits` -> save the edits (URL change, keyring, state, config) -> act on the exit:
-   quit, update, SSO login/logout, install, or `mcp.AttachBestEffort` -> `runtime.LaunchSpec`. The chooser stores nothing, and edits that
+   quit, update, SSO login/logout, install, or `mcp.AttachBestEffort` -> `runtime.LaunchSpec`. A Claude launch passes the
+   MCP server in a temporary `--mcp-config` file
+   ([ADR-0017](documents/architecture/adr/0017-supply-claude-codes-mcp-server-per-launch.md)). The chooser stores nothing, and edits that
    cannot be saved reopen it ([ADR-0009](documents/architecture/adr/0009-model-launcher-choices-as-data.md)).
    The chooser only records the chosen worktree. The Start half of the `worktree` flow creates it before the
-   launch; the agent runs in that directory, and MCP attaches there.
+   launch; the agent runs in that directory, and MCP is prepared there.
 4. `runtime.RunInteractive`; on exit, back to the chooser.
 
 **Worktree flow** (`worktree/flow.go`, [ADR-0011](documents/architecture/adr/0011-start-coding-agents-in-git-worktrees.md))
@@ -101,7 +103,8 @@ update      -> config, envvar
 **Persistent configure** (`command/agentconfig.go`; virtual key required, or an SSO session for Claude and Pi)
 1. Snapshot native files (`NativeConfigPaths`) into `receipts/<context>-<agent>.json`, `pending: true`.
 2. Release other contexts' Claude role models, then `WriteNativeConfig` (Pi and OpenCode fetch the model list),
-   project headers, this context's role models.
+   project headers, this context's role models. For Claude, then save the user-scope MCP server with
+   `claude mcp`; the receipt records it, and `unconfigure` removes it while unchanged.
 3. Failure: roll back to the pre-attempt state. Success: record SHA-256 hashes, clear `pending`.
 4. `unconfigure` restores originals; changed files or a pending receipt need `--force`.
 
@@ -176,7 +179,7 @@ update      -> config, envvar
     Their launches drop an exported `BIFROST_VIRTUAL_KEY` or `BIFROST_AGENT_TOKEN` that is not the selected one.
   - `auth print-token` writes a token to stdout by design.
   - `configure vscode` copies the virtual key to the clipboard in an interactive terminal, unless `--no-clipboard`.
-  - Claude MCP attach passes the virtual key to `claude mcp add-json` as an argument.
+  - Claude's MCP server, per launch or saved by `configure`, gets its headers from `auth print-token --format headers`.
 - The line editor writes Codex's `config.toml`. `go-toml` only validates it, before and after the edit: an invalid
   input or result is not written.
 - `configure` never persists SSO tokens. For Claude it stores a `print-token` helper, never a credential
@@ -207,7 +210,7 @@ For that version only, after the install check, the workflow deploys `website/` 
 
 - `apis.BuildEndpoint` (harness launch, `configure`, MCP URL) does not enforce HTTPS.
 - The launcher ignores global flags, `BIFROST_STATE_PATH` and `BIFROST_*` credential variables.
-- `auto_install_harness` and `auto_attach_mcp` are unused; MCP attach always runs in the launcher, never on direct launch.
+- `auto_install_harness` and `auto_attach_mcp` are unused; a direct launch passes no MCP server.
 - The launch banner says "Enterprise SSO" whenever a token exists, even if the harness uses the virtual key.
 - Catalog tests and generation need the downloaded spec, pinned to an upstream commit in `scripts/fetch-openapi.sh`.
 

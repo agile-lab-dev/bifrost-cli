@@ -138,15 +138,18 @@ token; every client below takes USD per million tokens.
   `cacheWrite1h`; versions before 2.1.334 need `cacheWrite`.
   https://code.claude.com/docs/en/settings-reference#modelpricing
 
-## Claude Code MCP commands
+## Claude Code MCP servers
 
-Tested with Claude Code 2.1.358 (macOS). Checked December 30, 2026.
+Tested with Claude Code 2.1.358 (macOS), against a local fake gateway. Checked December 30, 2026. Windows is not
+verified. [MCP docs](https://code.claude.com/docs/en/mcp), [managed MCP](https://code.claude.com/docs/en/managed-mcp).
 
-- `mcp add` and `add-json` default to local scope and exit 1 when the name exists there.
-- The local entry belongs to the main repository root, so worktrees share it.
-- `mcp get` prints the local entry before other scopes, with `Scope`, `Type`, `URL` and header names; values are
-  redacted and `headersHelper` is not shown. It connects to the server; `MCP_TIMEOUT` limits the wait.
-- `mcp remove -s local` leaves the user and project scopes.
+- A `--mcp-config` server replaces a saved one of the same name for that run. Its `headersHelper` needs no folder
+  trust. With `managed-mcp.json`, Claude Code exits when given the flag.
+- A user-scope `headersHelper` needs no folder trust either; a local-scope one does. Local scope outranks user scope.
+- `mcp add-json -s user` exits 1 when the name exists there. It writes `mcpServers` in `.claude.json`, under
+  `CLAUDE_CONFIG_DIR` or the home directory.
+- `mcp get` prints the local entry first, with `Scope`, `Type`, `URL`, header names, `OAuth` and `Timeout`; not
+  `headersHelper`. It connects to the server; `env.MCP_TIMEOUT` in settings outranks the variable.
 
 ## Claude Code settings precedence
 

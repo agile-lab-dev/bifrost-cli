@@ -213,10 +213,11 @@ func TestAttachMCPRunsInTheWorktree(t *testing.T) {
 	f.withWorktreeFlow(&worktreeFlow{existing: map[string]string{"feature/x": worktreeDir}})
 	f.install("codex")
 	var gotDir string
-	f.app.attachMCP = func(_ context.Context, out, errOut io.Writer, h harness.Harness, baseURL, vk, dir string) {
+	f.app.attachMCP = func(_ context.Context, out, errOut io.Writer, h harness.Harness, baseURL, vk, dir string) bool {
 		gotDir = dir
 		f.writers(out, errOut)
 		f.call("attachMCP %s %s %q %s", h.ID, baseURL, vk, dir)
+		return true
 	}
 	name := "feature/x"
 	f.choosers = []chooserStep{func(_ tui.ChooserConfig) (tui.ChooserResult, error) {

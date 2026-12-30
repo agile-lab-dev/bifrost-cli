@@ -10,11 +10,13 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"strings"
 
 	"github.com/maximhq/bifrost/cli/internal/app"
 	"github.com/maximhq/bifrost/cli/internal/client"
 	"github.com/maximhq/bifrost/cli/internal/harness"
+	"github.com/maximhq/bifrost/cli/internal/mcp"
 	"github.com/maximhq/bifrost/cli/internal/output"
 	"github.com/maximhq/bifrost/cli/internal/secrets"
 	"github.com/maximhq/bifrost/cli/internal/update"
@@ -101,11 +103,14 @@ type Runner struct {
 	// worktrees locates and creates worktrees for `bifrost run --worktree`;
 	// nil means the real git commands.
 	worktrees worktree.Locate
+	// runClaude runs claude for the MCP server that configure saves; nil, as in
+	// tests, saves none.
+	runClaude mcp.Run
 }
 
 // New creates a command runner backed by the system keyring.
 func New(in io.Reader, out, errOut io.Writer, build BuildInfo) *Runner {
-	return &Runner{In: in, Out: out, ErrOut: errOut, Build: build, Secrets: secrets.Keyring{}}
+	return &Runner{In: in, Out: out, ErrOut: errOut, Build: build, Secrets: secrets.Keyring{}, runClaude: (*exec.Cmd).Output}
 }
 
 // setDefaults fills the dependencies a zero Runner lacks.

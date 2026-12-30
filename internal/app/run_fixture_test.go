@@ -76,9 +76,10 @@ func newRunFixture(t *testing.T, opts Options) *runFixture {
 			return false, nil
 		},
 		runInteractive: f.runSession,
-		attachMCP: func(_ context.Context, out, errOut io.Writer, h harness.Harness, baseURL, vk, dir string) {
+		attachMCP: func(_ context.Context, out, errOut io.Writer, h harness.Harness, baseURL, vk, dir string) bool {
 			f.writers(out, errOut)
 			f.call("attachMCP %s %s %q %s", h.ID, baseURL, vk, dir)
+			return h.ID == "claude"
 		},
 		ensureNPM: func() error {
 			t.Error("unexpected npm lookup")

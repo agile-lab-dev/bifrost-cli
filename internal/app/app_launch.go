@@ -431,11 +431,11 @@ func (a *App) installHarness(ctx context.Context, h harness.Harness) (string, er
 	return h.Label + " installed successfully", nil
 }
 
-// prepareLaunch attaches the MCP server in dir, the worktree the agent runs
+// prepareLaunch prepares the MCP server for dir, the worktree the agent runs
 // in, and builds the spec for h.
 func (l *launcher) prepareLaunch(ctx context.Context, h harness.Harness, dir string) (*runtime.LaunchSpec, error) {
 	a := l.app
-	a.attachMCP(ctx, a.out, a.errOut, h, l.profile.BaseURL, l.virtualKey, dir)
+	passMCP := a.attachMCP(ctx, a.out, a.errOut, h, l.profile.BaseURL, l.virtualKey, dir)
 	agentToken := a.agentToken(l.profile.ID)
 	if err := runtime.CheckLaunchAuthentication(h, agentToken, l.virtualKey); err != nil {
 		return nil, err
@@ -446,6 +446,7 @@ func (l *launcher) prepareLaunch(ctx context.Context, h harness.Harness, dir str
 	}, a.errOut)
 
 	return &runtime.LaunchSpec{
+		MCP:     passMCP,
 		Harness: h, BaseURL: l.profile.BaseURL, VirtualKey: l.virtualKey, AgentToken: agentToken,
 		Context: l.profile.ID, StatePath: a.statePath,
 		Model: l.selection.Model, ClaudeModels: l.profile.ClaudeModels,

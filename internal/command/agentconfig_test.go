@@ -611,7 +611,7 @@ func TestConfigureHarnessUsageWriteFailureReturnsError(t *testing.T) {
 // TestUnconfigureHarnessUsageWriteFailureReturnsError mirrors the configure case.
 func TestUnconfigureHarnessUsageWriteFailureReturnsError(t *testing.T) {
 	runner := &Runner{Out: erroringWriter{err: errors.New("broken pipe")}}
-	if err := runner.unconfigureHarness(nil, nil); err == nil {
+	if err := runner.unconfigureHarness(context.Background(), nil, nil); err == nil {
 		t.Fatal("expected a write failure while printing usage to be reported")
 	}
 }

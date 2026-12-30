@@ -148,6 +148,10 @@ while Enterprise agent sessions authenticate through `Authorization: Bearer`. Do
 not place an agent token in `GEMINI_API_KEY`; without a virtual key, the launch
 fails with a clear instruction to set one.
 
+Claude Code's MCP server gets its headers from
+`auth print-token --allow-virtual-key --format headers`, which prints them as a
+JSON object.
+
 `bifrost auth print-token` reuses the stored token without contacting the gateway.
 It refreshes the token in its last 2 minutes and checks it with the gateway every
 5 minutes, so it can print a revoked token for up to 5 minutes.
