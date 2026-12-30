@@ -1,8 +1,16 @@
 ---
 import Default from '@astrojs/starlight/components/Footer.astro';
+import dark from '../assets/agilelab-dark.png';
+import light from '../assets/agilelab-light.png';
 ---
 
 <Default><slot /></Default>
+
+<a class="bf-maker not-content" href="https://www.agilelab.it">
+  <span>Made by</span>
+  <img class="dark:sl-hidden" src={light.src} width="125" height="27" alt="Agile Lab" />
+  <img class="light:sl-hidden" src={dark.src} width="125" height="27" alt="Agile Lab" />
+</a>
 
 <script>
   // Draws the guides' mermaid blocks. The library loads only on a page that has one.

@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="website/src/assets/bifrost-dark.svg">
+  <img src="website/src/assets/bifrost-light.svg" width="112" height="112" alt="">
+</picture>
+
 # Bifrost CLI
 
 Run your coding agents through a [Bifrost](https://github.com/maximhq/bifrost) gateway, and manage it, from one CLI.

@@ -5,6 +5,8 @@ import { base } from '../lib/site';
 import { snippet } from '../lib/snippet';
 import gettingStarted from '../content/docs/start/getting-started.md?raw';
 import worktrees from '../content/docs/guides/worktrees.md?raw';
+import dark from '../assets/bifrost-dark.svg';
+import light from '../assets/bifrost-light.svg';
 import Code from './Code.astro';
 import Explorer from './Explorer.astro';
 import Launcher from './Launcher.astro';
@@ -37,6 +39,8 @@ if (unlisted.length) throw new Error(`the home page does not link ${unlisted.joi
 <div class="bf-home not-content">
   <section class="hero">
     <div>
+      <img class="mark dark:sl-hidden" src={light.src} width="112" height="112" alt="" />
+      <img class="mark light:sl-hidden" src={dark.src} width="112" height="112" alt="" />
       <h1>One bridge to every coding agent</h1>
       <p>
         Bifrost CLI starts {names.slice(0, -1).join(', ')} and {names.at(-1)} through your Bifrost gateway.

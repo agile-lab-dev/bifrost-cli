@@ -13,9 +13,8 @@ export default defineConfig({
       title: 'Bifrost CLI',
       description: 'Coding agents and gateway management for Bifrost, by Agile Lab.',
       logo: {
-        light: './src/assets/agilelab-light.png',
-        dark: './src/assets/agilelab-dark.png',
-        alt: 'Agile Lab',
+        light: './src/assets/bifrost-light.svg',
+        dark: './src/assets/bifrost-dark.svg',
       },
       favicon: '/favicon.svg',
       social: [{ icon: 'github', label: 'GitHub', href: repository }],

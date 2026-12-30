@@ -28,6 +28,10 @@
   line-height: 1.6;
 }
 
+.bf-home .mark {
+  margin-bottom: 1.25rem;
+}
+
 .bf-home h1 {
   margin: 0 0 1rem;
   font-size: clamp(2.1rem, 4.6vw, 3.4rem);
