@@ -192,6 +192,44 @@ func TestPersistentAuthRequiresNamedContext(t *testing.T) {
 	}
 }
 
+// TestAdHocAuthChangesNoStoredCredential verifies that without a context,
+// logout and clear-* touch neither the default context's secrets nor a gateway.
+func TestAdHocAuthChangesNoStoredCredential(t *testing.T) {
+	const gateway = "https://adhoc.example"
+	for _, action := range []string{"logout", "clear-selection", "clear-virtual-key", "clear-management-key"} {
+		for name, c := range map[string]struct {
+			flags []string
+			env   map[string]string
+		}{
+			"flag":                      {flags: []string{"--base-url", gateway}},
+			"environment URL":           {env: map[string]string{envvar.BaseURL: gateway}},
+			"environment agent token":   {flags: []string{"--base-url", gateway}, env: map[string]string{envvar.AgentToken: "ck-bf-agent-env"}},
+			"environment session token": {flags: []string{"--base-url", gateway}, env: map[string]string{envvar.SessionToken: "session-env"}},
+		} {
+			t.Run(action+"/"+name, func(t *testing.T) {
+				for key, value := range c.env {
+					t.Setenv(key, value)
+				}
+				runner, _, store := newTestRunner(t, testRoundTripFunc(func(request *http.Request) (*http.Response, error) {
+					t.Errorf("unexpected request to %s", request.URL)
+					return jsonResponse(request, `{}`), nil
+				}))
+				for _, kind := range secrets.Kinds() {
+					store["default:"+string(kind)] = "stored"
+				}
+				want := maps.Clone(store)
+				err := runner.Run(context.Background(), append(c.flags, "auth", action))
+				if err == nil || !strings.Contains(err.Error(), "named context") {
+					t.Fatalf("error = %v, want named-context guidance", err)
+				}
+				if !maps.Equal(store, want) {
+					t.Fatalf("stored credentials = %v, want %v", store, want)
+				}
+			})
+		}
+	}
+}
+
 func TestAdHocContextDoesNotInstallKeyringBackedRefresh(t *testing.T) {
 	statePath := filepath.Join(t.TempDir(), "state.json")
 	store := &recordingSecretStore{values: map[string]string{}}
