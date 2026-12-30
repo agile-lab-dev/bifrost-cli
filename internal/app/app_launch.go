@@ -120,7 +120,8 @@ func (l *launcher) chooseAndPrepare(ctx context.Context, request chooserRequest)
 			request = chooserRequest{message: "invalid harness selected"}
 			continue
 		}
-		if choice.Exit == tui.ExitInstall {
+		// A saved selection can name an agent that is gone: Start offers it too.
+		if choice.Exit == tui.ExitInstall || !installer.IsInstalled(h) {
 			request.message, err = a.installHarness(ctx, h)
 			if err != nil {
 				return nil, err

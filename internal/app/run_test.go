@@ -24,6 +24,7 @@ import (
 
 func TestRunQuitFromFirstChooser(t *testing.T) {
 	f := newRunFixture(t, Options{})
+	f.uninstallAll()
 	f.writeConfig(`{"base_url":" https://gw.example ","default_harness":" codex ","default_model":" p/m "}`)
 
 	f.run()
@@ -424,6 +425,8 @@ func TestRunInstallsMissingHarness(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			f := newRunFixture(t, Options{})
+			f.uninstallAll()
+			f.install("codex")
 			// The first session shows that installing keeps the chooser "after a session".
 			f.choosers = []chooserStep{
 				pick(choice{harness: "codex"}),
@@ -752,5 +755,25 @@ func TestRunWarnsWhenSessionCannotBeRead(t *testing.T) {
 		if got := f.configs[0]; got.AgentIdentity != "" {
 			t.Errorf("%s: identity = %q", test.kind, got.AgentIdentity)
 		}
+	}
+}
+
+// A saved selection starts from the Ready screen, so Start checks the binary.
+func TestRunDoesNotStartAnAgentThatIsNotInstalled(t *testing.T) {
+	f := newRunFixture(t, Options{Worktree: "w"})
+	f.uninstallAll()
+	f.writeConfig(`{"base_url":"https://gw.example"}`)
+	f.app.confirmInstall = func(string, string) (bool, error) { return false, nil }
+	flow := &worktreeFlow{}
+	f.withWorktreeFlow(flow)
+	f.choosers = []chooserStep{pick(choice{harness: "codex"})}
+
+	f.run()
+
+	if len(f.specs) != 0 || len(flow.created) != 0 {
+		t.Errorf("sessions = %d, worktrees = %v, want neither", len(f.specs), flow.created)
+	}
+	if got := f.configs[len(f.configs)-1].Message; got != "Codex CLI installation skipped" {
+		t.Errorf("message = %q", got)
 	}
 }

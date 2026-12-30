@@ -4,12 +4,12 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/maximhq/bifrost/cli/internal/app"
 	"github.com/maximhq/bifrost/cli/internal/envvar"
-	"github.com/maximhq/bifrost/cli/internal/harness"
 )
 
 // defaultTimeout applies when --timeout is not given.
@@ -116,11 +116,11 @@ func splitGlobalArgs(args []string) ([]string, []string, error) {
 	remaining := []string{}
 	for index := 0; index < len(args); index++ {
 		argument := args[index]
-		if len(remaining) == 0 {
-			if _, ok := harness.Get(argument); ok {
-				remaining = append(remaining, args[index:]...)
-				break
-			}
+		// What follows an agent name is the agent's, also after `run` and
+		// launcher flags.
+		if _, _, ok := leadingAgent(append(slices.Clip(remaining), argument)); ok {
+			remaining = append(remaining, args[index:]...)
+			break
 		}
 		if argument == "--" {
 			remaining = append(remaining, args[index:]...)

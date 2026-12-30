@@ -12,8 +12,9 @@ a saved entry was never updated, and an SSO session was not passed
 
 ## Decision
 
-The server's headers come from `auth print-token --allow-virtual-key --format headers`, set as `headersHelper`. A
-launcher start passes the server in a temporary `--mcp-config` file and saves nothing. `configure claude` saves it in
+The server's headers come from `auth print-token --allow-virtual-key --format headers`, set as `headersHelper`. Every
+one-off launch, from the launcher or the command line, passes the server in a temporary `--mcp-config` file and saves
+nothing. `configure claude` saves it in
 user scope with `claude mcp add-json`, records it in the receipt, and `unconfigure` removes it while unchanged.
 
 ## Alternatives Considered

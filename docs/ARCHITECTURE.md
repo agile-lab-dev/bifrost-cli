@@ -56,7 +56,8 @@ update      -> config, envvar
 
 **Dispatch** (`command/root.go`, `Runner.Run`)
 1. No args, or a first arg that is a [launcher flag](../website/src/content/docs/start/launcher.md#flags) -> launcher.
-2. Global flags are extracted up to `--` or a harness name; after a harness name everything belongs to it.
+2. Global flags are extracted up to `--` or a harness name, also after `run`; after a harness name everything belongs to
+   it. `run <agent>` is then the alias `<agent>`, and launcher flags before an agent name become its flags or are refused.
 3. `--help`/`-h` after a command or action in `actionUsage` prints its usage and returns.
 4. `help`, `version`, `update`, `launch`, `context`, `completion`, offline `api`/`resources`/help need no gateway.
 5. Otherwise: `commandSpecs`, then harness alias (-> `runHarness`), then `resourceRegistry`.
@@ -86,7 +87,8 @@ update      -> config, envvar
 - Deleting from the list is the one git change made before launch, through the `WorktreeFlow.Remove` callback.
 
 **Harness launch** (`bifrost run X` / `bifrost X`, and the launcher)
-1. Direct only: unless `--skip-verify`, check the binary and `GET /v1/models`.
+1. Direct only: unless `--skip-verify`, check the binary and `GET /v1/models`. The launcher checks the binary on Start.
+   Both then call `mcp.AttachBestEffort`, with its messages on stderr for a direct launch.
 2. `CheckLaunchAuthentication`. Claude gets `AuthCommand` as `apiKeyHelper` in its temporary `--settings` file, for an
    SSO token or a virtual key
    ([ADR-0014](documents/architecture/adr/0014-supply-claude-code-credentials-from-a-helper.md)).
@@ -210,7 +212,7 @@ For that version only, after the install check, the workflow deploys `website/` 
 
 - `apis.BuildEndpoint` (harness launch, `configure`, MCP URL) does not enforce HTTPS.
 - The launcher ignores global flags, `BIFROST_STATE_PATH` and `BIFROST_*` credential variables.
-- `auto_install_harness` and `auto_attach_mcp` are unused; a direct launch passes no MCP server.
+- `auto_install_harness` and `auto_attach_mcp` are unused.
 - The launch banner says "Enterprise SSO" whenever a token exists, even if the harness uses the virtual key.
 - Catalog tests and generation need the downloaded spec, pinned to an upstream commit in `scripts/fetch-openapi.sh`.
 

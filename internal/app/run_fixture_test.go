@@ -64,6 +64,10 @@ func newRunFixture(t *testing.T, opts Options) *runFixture {
 	}
 	testenv.SetHome(t, f.home)
 	t.Setenv("PATH", f.bin) // no real agent or npm is ever found or run
+	for _, id := range harness.IDs() {
+		h, _ := harness.Get(id)
+		f.install(h.Binary) // Start refuses a missing agent
+	}
 	opts.Version, opts.Commit = "v1.0.0", "abc123"
 	f.app = New(&f.out, &f.errOut, opts)
 	f.app.sessionStore = f.store
@@ -188,6 +192,12 @@ func (f *runFixture) browse(target string) error {
 		return err
 	}
 	return response.Body.Close()
+}
+
+// uninstallAll leaves no agent on PATH.
+func (f *runFixture) uninstallAll() {
+	f.bin = f.t.TempDir()
+	f.t.Setenv("PATH", f.bin)
 }
 
 // install puts a stub agent on PATH.

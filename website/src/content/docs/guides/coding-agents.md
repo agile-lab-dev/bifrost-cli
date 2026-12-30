@@ -18,7 +18,11 @@ description: Launch and configure coding agents through your Bifrost gateway.
 
 ## Compatibility
 
-A one-off launch is `bifrost <agent>`, `bifrost run <agent>` or the launcher.
+A one-off launch is `bifrost <agent>`, `bifrost run <agent>` or the launcher. The
+two commands are the same: Bifrost reads `--model`, `--project-id`,
+`--project-name`, `--worktree`, `--worktree-base` and `--skip-verify` right after
+the agent name, and passes it everything from the first other argument. Put global
+flags such as `--context` before the agent name.
 SSO is a signed-in [Enterprise session](/bifrost-cli/guides/enterprise-sso/).
 
 <!-- generated:agent-compatibility -->
@@ -41,10 +45,10 @@ key saved by `configure opencode`.
 ## Launch and configure
 
 ```bash
-bifrost run claude --model anthropic/claude-sonnet-5 -- --verbose
+bifrost run claude --model anthropic/claude-sonnet-5 --verbose
 bifrost run codex --model openai/gpt-5
 
-# Direct aliases forward native arguments without requiring --
+# The agent's own arguments need no --
 bifrost claude --resume
 bifrost codex exec "summarize this repository" --json
 ```
@@ -112,9 +116,9 @@ Claude Code gets the gateway's MCP server, `bifrost` at `/mcp`, with a
 connection. So Claude Code saves no key, and an SSO session works if your gateway
 accepts it on `/mcp`.
 
-- A launch from the launcher passes the server for that session, through
+- Every one-off launch passes the server for that session, through
   `--mcp-config`. It replaces a `bifrost` server of your own for the session and
-  leaves what you saved. `bifrost claude` passes none.
+  leaves what you saved.
 - `configure claude` adds it as a user-scope server, for `claude` started directly;
   `unconfigure claude` removes it, from the `CLAUDE_CONFIG_DIR` that `configure`
   used. A user-scope `bifrost` server that you added or changed is kept. There is
@@ -123,10 +127,10 @@ accepts it on `/mcp`.
 - With a `managed-mcp.json`, your organization controls the MCP servers and Bifrost
   adds none.
 
-For other agents the launcher prints the `/mcp` URL.
+For other agents every launch prints the `/mcp` URL on stderr.
 
 An earlier version saved your key in a local `bifrost` server of each project. The
-launcher removes it when you next start Claude Code there, only if it is exactly
+next launch of Claude Code there removes it, only if it is exactly
 what was saved: an HTTP server at `/mcp` whose one header is `Bearer sk-bf-…`,
 with no other setting. It keeps anything else. In other projects, and for a key of
 another form, run `claude mcp remove -s local bifrost`. A saved server without a

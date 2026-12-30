@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"net/http"
 	"os/exec"
 	"sort"
@@ -15,6 +16,7 @@ import (
 	"github.com/maximhq/bifrost/cli/internal/config"
 	"github.com/maximhq/bifrost/cli/internal/envvar"
 	"github.com/maximhq/bifrost/cli/internal/harness"
+	"github.com/maximhq/bifrost/cli/internal/mcp"
 	"github.com/maximhq/bifrost/cli/internal/runtime"
 )
 
@@ -321,12 +323,23 @@ func (r *Runner) runHarness(ctx context.Context, env *environment, args []string
 		return err
 	}
 	return runtime.RunInteractive(ctx, r.Out, r.ErrOut, runtime.LaunchSpec{
+		MCP:          r.attachMCP(ctx, env, agent, dir),
 		ClaudeModels: claudeModels(env),
 		Harness:      agent, BaseURL: env.Client.BaseURL, VirtualKey: env.VirtualKey, AgentToken: agentToken,
 		Context: launchContext(env), StatePath: env.StatePath,
 		Project: project, Model: strings.TrimSpace(model), Dir: dir, Args: fs.Args(),
 		Models: r.modelLookup(ctx, env, project, models),
 	})
+}
+
+// attachMCP prepares the gateway's MCP server as the launcher does, with its
+// messages on stderr: stdout is the agent's.
+func (r *Runner) attachMCP(ctx context.Context, env *environment, agent harness.Harness, dir string) bool {
+	messages := r.ErrOut
+	if env.Quiet {
+		messages = io.Discard
+	}
+	return mcp.AttachBestEffort(ctx, messages, r.ErrOut, agent, env.Client.BaseURL, env.VirtualKey, dir)
 }
 
 // worktreeDir resolves the --worktree flags to the directory the agent runs
