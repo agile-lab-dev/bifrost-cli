@@ -1,4 +1,6 @@
 [fix]: a multi-line string or array in Codex's `config.toml` is no longer read as tables or settings, so `configure codex` and `bifrost codex` keep it intact and set the Bifrost provider
+[fix]: `mcp-clients reauthorize`, `mcp-clients reregister`, `access-profiles propagate`, `access-profiles deactivate`, `logs recalculate-cost` and the `api call` of every operation the gateway marks destructive, `redeliverWebhook` and `flushVaultCache` included, now require `--yes` (breaking change); add it to scripts that run them
+[fix]: `auth logout` and `auth clear-*` with `--base-url` or `BIFROST_BASE_URL` and no context now fail (breaking change), instead of deleting the `default` context's credentials; ad hoc `auth logout` with `BIFROST_AGENT_TOKEN` also sent the stored `default` access token to that URL
 [fix]: `skills bump-all-version` accepts the `--body` or `--file` that the gateway requires, and no longer sends a request without it
 [fix]: `bifrost config set base-url` signs out of Enterprise SSO at the old gateway first, so the new one never receives its token; when the session cannot be cleared, the URL does not change; an invalid URL is refused
 [fix]: a directory listed in `.worktreeinclude` that git does not ignore itself has its ignored files copied into the new worktree, instead of being skipped silently

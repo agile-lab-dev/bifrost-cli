@@ -66,7 +66,8 @@ environment-only setups.
 - Management uses the management key, otherwise the OSS dashboard session.
 - Persistent credentials require a named context. With `--base-url` or
   `BIFROST_BASE_URL`, and no `--context` or `BIFROST_CONTEXT`, only environment
-  variables supply credentials, and `auth login` and `auth set-*` store nothing.
+  variables supply credentials, and `auth login`, `auth logout`, `auth set-*` and
+  `auth clear-*` fail without changing stored credentials.
 - Automatic SSO refresh uses the session that `auth login` stored in the named
   context, even if the rejected token came from the environment. Without a named
   context nothing is refreshed.
