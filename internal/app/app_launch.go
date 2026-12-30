@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/maximhq/bifrost/cli/internal/config"
 	"github.com/maximhq/bifrost/cli/internal/harness"
@@ -16,21 +17,25 @@ import (
 	"github.com/maximhq/bifrost/cli/internal/secrets"
 	"github.com/maximhq/bifrost/cli/internal/sessionauth"
 	"github.com/maximhq/bifrost/cli/internal/ui/tui"
+	"github.com/maximhq/bifrost/cli/internal/update"
 	"github.com/maximhq/bifrost/cli/internal/worktree"
 )
 
 // launcher is what Run carries from one chooser to the next.
 type launcher struct {
-	app           *App
-	profile       *config.Profile
-	virtualKey    string
-	selection     config.Selection
-	updateVersion string
+	app        *App
+	profile    *config.Profile
+	virtualKey string
+	selection  config.Selection
+	// updateResult waits for the update check; update is its answer, once there.
+	updateResult func() *update.CheckResult
+	update       atomic.Pointer[update.CheckResult]
 	// worktree is the chosen worktree name; it lasts until the launcher closes
 	// and is never saved.
 	worktree        string
 	worktreeBase    string
 	ssoAvailability sync.Map // bool by gateway URL, each asked once
+	versions        sync.Map // string by harness ID, the last one detected
 }
 
 // chooserRequest is what one request for a launch spec brings.
@@ -57,7 +62,9 @@ func (l *launcher) loop(ctx context.Context) error {
 			if installed, err := a.updateAndRestart(); installed || err != nil {
 				return err
 			}
-			l.updateVersion = ""
+			// There was nothing to install: stop offering it.
+			l.updateResult = func() *update.CheckResult { return nil }
+			l.update.Store(nil)
 			request.message = "" // an earlier session's error is old news
 			continue
 		}
@@ -80,7 +87,8 @@ func (l *launcher) loop(ctx context.Context) error {
 func (l *launcher) chooseAndPrepare(ctx context.Context, request chooserRequest) (*runtime.LaunchSpec, error) {
 	a := l.app
 	for {
-		choice, err := a.runChooser(l.chooserConfig(ctx, request))
+		choice, err := a.runChooser(l.chooserConfig(request))
+		l.recordUpdate()
 		if err != nil {
 			return nil, err
 		}
@@ -282,10 +290,8 @@ func (l *launcher) apply(ctx context.Context, edits tui.Edits) error {
 }
 
 // chooserConfig describes the next chooser: the choices made so far.
-func (l *launcher) chooserConfig(ctx context.Context, request chooserRequest) tui.ChooserConfig {
+func (l *launcher) chooserConfig(request chooserRequest) tui.ChooserConfig {
 	a := l.app
-	harnesses := a.harnessOptions()
-	enterpriseSSOAvailable := l.discoverSSO(ctx, l.profile.BaseURL)
 	agentToken, agentIdentity := a.storedSession(l.profile.ID)
 
 	a.reloadClaudeModels()
@@ -296,17 +302,19 @@ func (l *launcher) chooserConfig(ctx context.Context, request chooserRequest) tu
 		ConfigSrc:     a.configSource,
 		Message:       request.message,
 		Failure:       request.failure,
-		UpdateVersion: l.updateVersion,
+		UpdateVersion: l.availableUpdate(),
+		AwaitUpdate:   l.awaitUpdate,
 		Saved: tui.Selection{
 			BaseURL: l.profile.BaseURL, VirtualKey: l.virtualKey, Harness: l.selection.Harness,
 			Model: l.selection.Model, ClaudeModels: l.profile.ClaudeModels, Worktree: l.worktree,
 			WorktreeBase: l.worktreeBase,
 		},
-		EnterpriseSSOAvailable: enterpriseSSOAvailable,
+		EnterpriseSSOAvailable: l.knownSSO(l.profile.BaseURL),
 		AgentSignedIn:          strings.TrimSpace(agentToken) != "",
 		AgentIdentity:          agentIdentity,
 		AfterSession:           request.afterSession,
-		Harnesses:              harnesses,
+		Harnesses:              l.harnessOptions(),
+		DetectVersions:         l.detectVersions,
 		Edits:                  request.edits,
 		Worktree:               l.worktreeFlow(),
 		WorktreeFallback:       request.worktreeFallback,

@@ -36,7 +36,8 @@ func (m chooserModel) writeSummaryRows(body *strings.Builder, st chooserStyles) 
 		}
 		switch state {
 		case pending: // dimmed only: it is usually over within a few frames
-			nameStyle, valueStyle = st.hint, st.hint
+			highlighted := row.action == current
+			nameStyle, valueStyle = st.hint.Bold(highlighted), st.hint.Bold(highlighted)
 		case unmet:
 			cursor, nameStyle, valueStyle = st.errorStyle.Render("✗ "), st.blocked, st.blocked
 		}
@@ -55,9 +56,12 @@ func (m chooserModel) writeSummaryRows(body *strings.Builder, st chooserStyles) 
 }
 
 // baseURLSummary is the gateway URL, or its input while it is edited.
-func (m chooserModel) baseURLSummary(chooserStyles) string {
+func (m chooserModel) baseURLSummary(st chooserStyles) string {
 	if m.editing == fieldBaseURL {
 		return m.baseInput.View()
+	}
+	if m.gateway.Status == GatewayChecking {
+		return m.chosen.BaseURL + "  " + st.hint.Render(m.pendingMark()+" checking")
 	}
 	return m.chosen.BaseURL
 }
@@ -65,7 +69,10 @@ func (m chooserModel) baseURLSummary(chooserStyles) string {
 // harnessSummary names the agent and its version.
 func (m chooserModel) harnessSummary(chooserStyles) string {
 	ho := m.currentHarness()
-	if ho.Version == "" {
+	switch {
+	case ho.Version == "" && m.versionsPending:
+		return ho.Label + " " + m.pendingMark()
+	case ho.Version == "":
 		return ho.Label
 	}
 	return ho.Label + " (" + ho.Version + ")"
@@ -89,7 +96,17 @@ func (m chooserModel) modelWarning(st chooserStyles) string {
 		indent + st.warnStyle.Render("  Claude Code and may not work as intended") + "\n"
 }
 
-func (m chooserModel) startSummary(chooserStyles) string { return m.currentHarness().Label }
+// startSummary names the agent, and why it does not start yet.
+func (m chooserModel) startSummary(chooserStyles) string {
+	label := m.currentHarness().Label
+	switch {
+	case m.startQueued:
+		return label + "  starting when ready"
+	case m.gateway.Status == GatewayChecking:
+		return label + "  checking the gateway"
+	}
+	return label
+}
 
 func (m chooserModel) dashboardSummary(chooserStyles) string { return m.chosen.BaseURL }
 
@@ -121,7 +138,14 @@ func (m chooserModel) claudeRolesSummary(chooserStyles) string {
 }
 
 // enterpriseSSOSummary describes the Enterprise SSO session.
-func (m chooserModel) enterpriseSSOSummary(chooserStyles) string {
+func (m chooserModel) enterpriseSSOSummary(st chooserStyles) string {
+	switch {
+	case m.enterpriseSSOVisible():
+	case m.gateway.Status == GatewayChecking:
+		return st.hint.Render(m.pendingMark())
+	default:
+		return st.hint.Render("not available")
+	}
 	if !m.enterpriseSignedIn() {
 		return "sign in"
 	}
@@ -146,6 +170,9 @@ func (m chooserModel) virtualKeySummary(chooserStyles) string {
 func (m chooserModel) summaryFooter(st chooserStyles) string {
 	if m.editing != fieldNone {
 		return st.hint.Render("editing  enter: save  esc: cancel")
+	}
+	if m.startQueued {
+		return st.hint.Render("any other key: cancel the start")
 	}
 	if m.currentSummaryAction() == summaryActionEnterpriseSSO && m.enterpriseSignedIn() {
 		return st.hint.Render("Press Enter to sign out")

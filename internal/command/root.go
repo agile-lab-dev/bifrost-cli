@@ -260,7 +260,7 @@ func (r *Runner) runLauncher(ctx context.Context, args []string) error {
 		return fmt.Errorf("unexpected launcher arguments: %s", strings.Join(rest, " "))
 	}
 	options.Version, options.Commit = r.Build.Version, r.Build.Commit
-	application := app.New(r.In, r.Out, r.ErrOut, options)
+	application := app.New(r.Out, r.ErrOut, options)
 	return application.Run(ctx)
 }
 

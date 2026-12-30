@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/maximhq/bifrost/cli/internal/config"
@@ -41,6 +42,7 @@ type runFixture struct {
 	calls    []string
 	choosers []chooserStep // answers in order; once exhausted the user quits
 	configs  []tui.ChooserConfig
+	updates  []string // the version each chooser learned of
 	specs    []cliruntime.LaunchSpec
 
 	updateResult *update.CheckResult
@@ -49,6 +51,7 @@ type runFixture struct {
 	idpConfigured bool
 	logoutStatus  int
 	userJSON      string
+	requestsMu    sync.Mutex // the gateway check asks two things at once
 	requests      []string
 }
 
@@ -62,7 +65,7 @@ func newRunFixture(t *testing.T, opts Options) *runFixture {
 	testenv.SetHome(t, f.home)
 	t.Setenv("PATH", f.bin) // no real agent or npm is ever found or run
 	opts.Version, opts.Commit = "v1.0.0", "abc123"
-	f.app = New(strings.NewReader(""), &f.out, &f.errOut, opts)
+	f.app = New(&f.out, &f.errOut, opts)
 	f.app.sessionStore = f.store
 	f.app.httpClient = &http.Client{Transport: testRoundTripper(f.roundTrip)}
 	f.app.openBrowser = f.browse
@@ -70,10 +73,6 @@ func newRunFixture(t *testing.T, opts Options) *runFixture {
 		runChooser: f.choose,
 		confirmInstall: func(string, string) (bool, error) {
 			t.Error("unexpected install prompt")
-			return false, nil
-		},
-		confirmUpdate: func(string, io.Reader, io.Writer) (bool, error) {
-			t.Error("unexpected update prompt")
 			return false, nil
 		},
 		runInteractive: f.runSession,
@@ -119,9 +118,13 @@ func (f *runFixture) writers(out, errOut io.Writer) {
 	}
 }
 
+// choose stands in for the chooser. Like the real one it runs the update and
+// gateway checks while it is open; the user answers once they are done.
 func (f *runFixture) choose(cfg tui.ChooserConfig) (tui.ChooserResult, error) {
 	f.call("chooser")
 	f.configs = append(f.configs, cfg)
+	f.updates = append(f.updates, cfg.AwaitUpdate())
+	cfg.CheckGateway(context.Background(), cfg.Saved.BaseURL, cfg.Saved.VirtualKey)
 	if len(f.choosers) == 0 {
 		return tui.ChooserResult{Exit: tui.ExitDiscard}, nil
 	}
@@ -144,7 +147,9 @@ func (f *runFixture) runSession(_ context.Context, out, errOut io.Writer, spec c
 
 // roundTrip is the gateway: SSO discovery, token exchange, logout and models.
 func (f *runFixture) roundTrip(request *http.Request) (*http.Response, error) {
+	f.requestsMu.Lock()
 	f.requests = append(f.requests, request.Method+" "+request.URL.String()+" "+request.Header.Get("Authorization"))
+	f.requestsMu.Unlock()
 	status, body := http.StatusOK, `{}`
 	switch request.URL.Path {
 	case "/api/agent/auth/status":
@@ -187,9 +192,19 @@ func (f *runFixture) browse(target string) error {
 // install puts a stub agent on PATH.
 func (f *runFixture) install(binary string) {
 	f.t.Helper()
-	name, script := binary, "#!/bin/sh\necho stub\n"
+	script := "#!/bin/sh\necho stub\n"
 	if runtime.GOOS == "windows" {
-		name, script = binary+".bat", "@echo stub\r\n"
+		script = "@echo stub\r\n"
+	}
+	f.installScript(binary, script)
+}
+
+// installScript puts an agent that runs script on PATH.
+func (f *runFixture) installScript(binary, script string) {
+	f.t.Helper()
+	name := binary
+	if runtime.GOOS == "windows" {
+		name += ".bat"
 	}
 	if err := os.WriteFile(filepath.Join(f.bin, name), []byte(script), 0o755); err != nil {
 		f.t.Fatal(err)

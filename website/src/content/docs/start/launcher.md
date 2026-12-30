@@ -45,6 +45,12 @@ virtual key. When the gateway rejects that (HTTP 401 or 403, or a refused SSO re
 or start one until you add a virtual key (`v`) or sign in (`a`). A gateway that needs no credential works without one.
 When the check fails for another reason, the launcher warns and stays usable.
 
+The launcher does not wait for this check, the agent versions or the update check: a spinner marks each value until it arrives.
+Press `Enter` on **Start** during the gateway check and the agent starts once the gateway answers, unless it rejects you.
+Any other key cancels that start.
+
+When a newer Bifrost version exists, the launcher says so and `y` installs it.
+
 ## Saving changes
 
 `Enter` confirms a choice and `Esc` cancels it. Confirmed choices are saved when you leave the launcher:

@@ -36,7 +36,10 @@ type summaryRow struct {
 	inert func(chooserModel) bool
 	// requires lists what must be met before the row can be used.
 	requires []prerequisite
-	value    func(chooserModel, chooserStyles) string
+	// waits lets the row be run while a prerequisite is pending: it then runs
+	// once the prerequisite is met.
+	waits bool
+	value func(chooserModel, chooserStyles) string
 	// note is written under the row.
 	note     func(chooserModel, chooserStyles) string
 	accented bool // the highlighted value takes the accent colour
@@ -59,7 +62,8 @@ func summaryRows() []summaryRow {
 			value: chooserModel.claudeRolesSummary, run: chooserModel.showClaudeModels,
 		},
 		{
-			action: summaryActionEnterpriseSSO, label: "Enterprise SSO", shown: chooserModel.enterpriseSSOVisible,
+			action: summaryActionEnterpriseSSO, label: "Enterprise SSO", shown: chooserModel.showsSSORow,
+			inert: func(m chooserModel) bool { return !m.enterpriseSSOVisible() },
 			value: chooserModel.enterpriseSSOSummary, run: chooserModel.requestEnterpriseAuth,
 		},
 		{action: summaryActionVirtualKey, label: "Virtual key", value: chooserModel.virtualKeySummary, run: editRow(fieldVirtualKey)},
@@ -67,7 +71,7 @@ func summaryRows() []summaryRow {
 			action: summaryActionWorktree, label: "Worktree", requires: gateway, shown: chooserModel.showsWorktreeRow,
 			value: chooserModel.worktreeSummary, run: chooserModel.openWorktreeList,
 		},
-		{action: summaryActionLaunch, label: "Start", requires: gateway, gap: true, value: chooserModel.startSummary, run: chooserModel.launch},
+		{action: summaryActionLaunch, label: "Start", requires: gateway, waits: true, gap: true, value: chooserModel.startSummary, run: chooserModel.launch},
 		{
 			action: summaryActionDashboard, label: "Dashboard", value: chooserModel.dashboardSummary,
 			run: func(m chooserModel) (chooserModel, tea.Cmd) { return m, m.openDashboard() },
@@ -115,7 +119,7 @@ func (m chooserModel) visibleRows() []summaryRow {
 func (m chooserModel) summaryActions() []summaryAction {
 	var actions []summaryAction
 	for _, row := range m.visibleRows() {
-		if (row.inert == nil || !row.inert(m)) && !m.disabled(row) {
+		if (row.inert == nil || !row.inert(m)) && (!m.disabled(row) || m.canWait(row)) {
 			actions = append(actions, row.action)
 		}
 	}
@@ -133,11 +137,19 @@ func (m chooserModel) summaryIndexForAction(action summaryAction) int {
 	return max(0, slices.Index(m.summaryActions(), action))
 }
 
-// performSummaryAction runs the row of action.
+// canWait reports a row that can be run now and runs once its prerequisites are met.
+func (m chooserModel) canWait(row summaryRow) bool { return row.waits && m.readiness(row) == pending }
+
+// performSummaryAction runs the row of action, or queues it.
 func (m chooserModel) performSummaryAction(action summaryAction) (chooserModel, tea.Cmd) {
 	for _, row := range summaryRows() {
-		if row.action == action && !m.disabled(row) {
+		switch {
+		case row.action != action:
+		case !m.disabled(row):
 			return row.run(m)
+		case m.canWait(row):
+			m.startQueued = true
+			return m, nil
 		}
 	}
 	return m, nil
@@ -246,6 +258,12 @@ func (m chooserModel) enterpriseSignedIn() bool {
 func (m chooserModel) enterpriseSSOVisible() bool {
 	saved := m.chosen.BaseURL == m.saved.BaseURL
 	return m.gateway.SSO || saved && (m.cfg.AgentSignedIn || m.cfg.EnterpriseSSOAvailable)
+}
+
+// showsSSORow keeps the row while the gateway is asked and after it says no, so
+// that the answer moves nothing.
+func (m chooserModel) showsSSORow() bool {
+	return m.enterpriseSSOVisible() || m.gateway.Status != GatewayUnchecked
 }
 
 // requestEnterpriseAuth starts login outside Bubble Tea or opens the in-place

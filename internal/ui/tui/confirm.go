@@ -2,7 +2,6 @@ package tui
 
 import (
 	"fmt"
-	"io"
 	"os"
 	"strings"
 
@@ -28,17 +27,8 @@ func newConfirm(kind promptKind, question string) confirmModel {
 
 // runConfirm runs a confirm dialog with the given model and returns the user's
 // choice.
-func runConfirm(m confirmModel, in io.Reader, out io.Writer) (bool, error) {
-	opts := []tea.ProgramOption{
-		tea.WithInput(in),
-		tea.WithOutput(out),
-	}
-	// Only grab the controlling TTY when reading real stdin; injected streams
-	// (tests, or the App's redirected streams) must not open /dev/tty.
-	if in == os.Stdin {
-		opts = append(opts, tea.WithInputTTY())
-	}
-	p := tea.NewProgram(m, opts...)
+func runConfirm(m confirmModel) (bool, error) {
+	p := tea.NewProgram(m, tea.WithInput(os.Stdin), tea.WithOutput(os.Stdout), tea.WithInputTTY())
 	final, err := p.Run()
 	if err != nil {
 		return false, err
@@ -55,16 +45,7 @@ func runConfirm(m confirmModel, in io.Reader, out io.Writer) (bool, error) {
 func RunConfirmInstall(harnessLabel, command string) (bool, error) {
 	m := newConfirm(promptInstall, fmt.Sprintf("%s is not installed. Install now?", harnessLabel))
 	m.command = command
-	return runConfirm(m, os.Stdin, os.Stdout)
-}
-
-// RunConfirmUpdateIO displays the mandatory update prompt shown before the main
-// chooser when a newer Bifrost CLI version is available. It renders using the
-// provided streams instead of the global os.Stdin/os.Stdout, so the App can pass
-// its injected streams and tests can drive the prompt without a real terminal.
-func RunConfirmUpdateIO(version string, in io.Reader, out io.Writer) (bool, error) {
-	question := fmt.Sprintf("Bifrost %s is available. Update now?", strings.TrimSpace(version))
-	return runConfirm(newConfirm(promptUpdate, question), in, out)
+	return runConfirm(m)
 }
 
 // Init implements tea.Model.

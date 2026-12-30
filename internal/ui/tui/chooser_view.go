@@ -90,8 +90,10 @@ func (m chooserModel) writeViewNotices(body *strings.Builder, st chooserStyles, 
 	}
 	if updateVersion := strings.TrimSpace(m.cfg.UpdateVersion); updateVersion != "" {
 		body.WriteString(st.accent.Render("Update available: "))
-		body.WriteString(st.hint.Render("bifrost " + updateVersion + "  "))
-		body.WriteString(st.accent.Render("press y to update now"))
+		body.WriteString(st.hint.Render("bifrost " + updateVersion))
+		if !m.typing() { // where y is a letter
+			body.WriteString(st.accent.Render("  press y to update now"))
+		}
 		body.WriteString("\n\n")
 	}
 	if m.loadErr != "" {

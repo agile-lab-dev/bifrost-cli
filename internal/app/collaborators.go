@@ -17,7 +17,6 @@ import (
 type collaborators struct {
 	runChooser     func(tui.ChooserConfig) (tui.ChooserResult, error)
 	confirmInstall func(harnessLabel, command string) (bool, error)
-	confirmUpdate  func(version string, in io.Reader, out io.Writer) (bool, error)
 	runInteractive interactiveSessionRunner
 	attachMCP      func(ctx context.Context, stdout, stderr io.Writer, h harness.Harness, baseURL, vk, dir string)
 	ensureNPM      func() error
@@ -31,7 +30,6 @@ func realCollaborators() collaborators {
 	return collaborators{
 		runChooser:     tui.RunChooser,
 		confirmInstall: tui.RunConfirmInstall,
-		confirmUpdate:  tui.RunConfirmUpdateIO,
 		runInteractive: runtime.RunInteractive,
 		attachMCP:      mcp.AttachBestEffort,
 		ensureNPM:      installer.EnsureNPM,
