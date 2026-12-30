@@ -1,7 +1,7 @@
 # ADR-0014: Supply Claude Code's credential from a helper
 
 **Date**: 2026-12-30
-**Status**: proposed
+**Status**: accepted
 **Deciders**: CLI maintainers
 
 ## Context
