@@ -72,7 +72,7 @@ var coreResources = map[string]resourceDescriptor{
 			"generate":               {Method: http.MethodPost, Path: "/api/governance/virtual-keys", Auth: client.AuthManagement, AcceptsBody: true},
 			"info":                   {Method: http.MethodGet, Path: "/api/governance/virtual-keys/{vk_id}", Arguments: []string{"vk-id"}, Auth: client.AuthManagement},
 			"rotate":                 {Method: http.MethodPost, Path: "/api/governance/virtual-keys/{vk_id}/rotate", Arguments: []string{"vk-id"}, Auth: client.AuthManagement, Destructive: true},
-			"rotate-all":             {Method: http.MethodPost, Path: "/api/governance/virtual-keys/rotate", Auth: client.AuthManagement, AcceptsBody: true, Destructive: true},
+			"rotate-all":             {Method: http.MethodPost, Path: "/api/governance/virtual-keys/rotate", Auth: client.AuthManagement, AcceptsBody: true, NeedsBody: true, Destructive: true},
 			"quota":                  {Method: http.MethodGet, Path: "/api/governance/virtual-keys/quota", Auth: client.AuthInference},
 			"users":                  {Method: http.MethodGet, Path: "/api/governance/virtual-keys/{vk_id}/users", Arguments: []string{"vk-id"}, Auth: client.AuthManagement},
 			"attach-users":           {Method: http.MethodPost, Path: "/api/governance/virtual-keys/{vk_id}/users", Arguments: []string{"vk-id"}, Auth: client.AuthManagement, AcceptsBody: true, NeedsBody: true},
@@ -184,7 +184,7 @@ var coreResources = map[string]resourceDescriptor{
 	"access-profiles": {Description: "manage Enterprise access profiles", Actions: withActions(crudActions("/api/governance/access-profiles", "profile_id", client.AuthManagement), map[string]resourceAction{
 		"attach-roles": {Method: http.MethodPost, Path: "/api/governance/access-profiles/{profile_id}/roles", Arguments: []string{"profile-id"}, Auth: client.AuthManagement, AcceptsBody: true, NeedsBody: true},
 		"detach-role":  {Method: http.MethodDelete, Path: "/api/governance/access-profiles/{profile_id}/roles/{role_id}", Arguments: []string{"profile-id", "role-id"}, Auth: client.AuthManagement, Destructive: true},
-		"propagate":    {Method: http.MethodPost, Path: "/api/governance/access-profiles/{profile_id}/propagate", Arguments: []string{"profile-id"}, Auth: client.AuthManagement, AcceptsBody: true},
+		"propagate":    {Method: http.MethodPost, Path: "/api/governance/access-profiles/{profile_id}/propagate", Arguments: []string{"profile-id"}, Auth: client.AuthManagement, AcceptsBody: true, NeedsBody: true},
 		"clone":        {Method: http.MethodPost, Path: "/api/governance/access-profiles/{profile_id}/clone", Arguments: []string{"profile-id"}, Auth: client.AuthManagement, AcceptsBody: true, NeedsBody: true},
 		"activate":     {Method: http.MethodPut, Path: "/api/governance/access-profiles/{profile_id}/activate", Arguments: []string{"profile-id"}, Auth: client.AuthManagement},
 		"deactivate":   {Method: http.MethodPut, Path: "/api/governance/access-profiles/{profile_id}/deactivate", Arguments: []string{"profile-id"}, Auth: client.AuthManagement},

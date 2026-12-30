@@ -1,0 +1,488 @@
+/* The home page takes the full width and brings its own heading. The page's title
+   is hidden from view only: it is the target of "Skip to content". */
+:root:has(.bf-home) {
+  --sl-content-width: 76rem;
+}
+
+:root:has(.bf-home) .content-panel:has(#_top) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.bf-home {
+  --term-bg: #10152f;
+  --term-text: #e6e9f7;
+  --term-dim: #8f98c2;
+  --term-faint: #565f8c;
+  --term-border: #49527d;
+  --term-ok: #52d68a;
+  --term-error: #ff7b7b;
+  --term-warn: #ffad5c;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(4rem, 9vw, 7.5rem);
+  padding-block: 1rem 3rem;
+  line-height: 1.6;
+}
+
+.bf-home .mark {
+  margin-bottom: 1.25rem;
+}
+
+.bf-home h1 {
+  margin: 0 0 1rem;
+  font-size: clamp(2.1rem, 4.6vw, 3.4rem);
+  line-height: 1.08;
+  color: var(--sl-color-white);
+}
+
+.bf-home h2 {
+  margin: 0 0 0.75rem;
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--sl-color-white);
+}
+
+.bf-home h2.small {
+  margin: 1.25rem 0 0.35rem;
+  font-size: var(--sl-text-sm);
+  text-transform: none;
+}
+
+.bf-home p {
+  max-width: 62ch;
+  margin: 0 0 1rem;
+}
+
+.bf-home a {
+  color: var(--sl-color-text-accent);
+}
+
+.bf-home button,
+.bf-home input {
+  font: inherit;
+  color: inherit;
+}
+
+.bf-home button {
+  cursor: pointer;
+}
+
+.bf-home :focus-visible {
+  outline: 3px solid var(--sl-color-accent);
+  outline-offset: 2px;
+}
+
+.bf-home [hidden] {
+  display: none !important;
+}
+
+.bf-home code {
+  font-family: var(--sl-font-mono);
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2.5rem;
+  align-items: start;
+}
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem 3rem;
+}
+
+@media (min-width: 72rem) {
+  .hero {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+}
+
+@media (min-width: 60rem) {
+  .split {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+}
+
+.cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.25rem;
+  margin-top: 1.75rem !important;
+}
+
+.cta .primary {
+  padding: 0.7rem 1.5rem;
+  border-radius: 999px;
+  background: var(--al-teal);
+  color: var(--al-navy);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.bf-home .term :focus-visible,
+.bf-home .bf-code :focus-visible {
+  outline-color: var(--al-teal);
+}
+
+/* Commands */
+.bf-code {
+  position: relative;
+  margin-bottom: 0.75rem;
+  border-radius: 12px;
+  background: var(--term-bg);
+  color: var(--term-text);
+}
+
+.bf-code pre {
+  margin: 0;
+  padding: 1rem 1rem 2.75rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.82rem;
+  line-height: 1.7;
+}
+
+.bf-home .bf-copy {
+  padding: 0.15rem 0.75rem;
+  border: 1px solid var(--al-teal);
+  border-radius: 999px;
+  background: transparent;
+  font-size: var(--sl-text-xs);
+}
+
+.bf-code .bf-copy {
+  position: absolute;
+  right: 0.6rem;
+  bottom: 0.6rem;
+  color: #a8ecef;
+}
+
+/* Launcher */
+.bf-launcher {
+  margin: 0;
+  min-width: 0;
+}
+
+.term {
+  border: 1px solid var(--term-border);
+  border-radius: 14px;
+  background: var(--term-bg);
+  color: var(--term-text);
+  overflow: hidden;
+  box-shadow: 10px 10px 0 color-mix(in srgb, var(--al-teal) 35%, transparent);
+}
+
+.term-bar {
+  padding: 0.35rem 1rem;
+  border-bottom: 1px solid var(--term-border);
+  font: 0.75rem var(--sl-font-mono);
+  color: var(--term-dim);
+}
+
+.term-view {
+  container-type: inline-size;
+  padding: 0.75rem;
+  outline-offset: -3px !important;
+}
+
+.term pre {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--sl-font-mono);
+  font-variant-ligatures: none;
+  line-height: 1.25;
+  white-space: pre;
+  /* A column is 0.6em. Below 8px the screen scrolls sideways instead. */
+  font-size: clamp(8px, calc(100cqw / var(--columns) / 0.6), 0.875rem);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.term pre code {
+  font-size: 1em;
+}
+
+.term pre.wide {
+  display: none;
+}
+
+@container (min-width: 32rem) {
+  .term pre.wide {
+    display: flex;
+  }
+
+  .term pre.narrow {
+    display: none;
+  }
+}
+
+.term .cell,
+.term .ch {
+  display: inline-block;
+  width: 1ch;
+  height: 1.25em;
+  vertical-align: top;
+}
+
+.term .cell {
+  fill: currentColor;
+}
+
+.term .cell path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  vector-effect: non-scaling-stroke;
+}
+
+.term-notice {
+  min-height: 2.6rem;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0.5rem 1rem;
+  font-size: var(--sl-text-sm);
+  color: #a8ecef;
+}
+
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1.5rem;
+}
+
+.keys-gap {
+  width: 0.75rem;
+}
+
+.keycap {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0 0.6rem;
+  border: 1px solid var(--sl-color-gray-4);
+  border-bottom-width: 4px;
+  border-radius: 9px;
+  background: var(--sl-color-black);
+  font-family: var(--sl-font-mono) !important;
+}
+
+.keycap:active {
+  translate: 0 2px;
+  border-bottom-width: 2px;
+}
+
+.toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.toggles button {
+  padding: 0.4rem 1rem;
+  border: 1px solid var(--sl-color-gray-4);
+  border-radius: 999px;
+  background: transparent;
+  font-size: var(--sl-text-sm);
+}
+
+.toggles button[aria-pressed='true'],
+.finder button[aria-pressed='true'] {
+  border-color: var(--al-teal);
+  background: var(--al-teal);
+  color: var(--al-navy);
+  font-weight: 600;
+}
+
+.bf-launcher figcaption {
+  margin-top: 0.75rem;
+  font-size: var(--sl-text-xs);
+  color: var(--sl-color-gray-3);
+}
+
+.codes {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.5rem 1.25rem;
+  align-content: start;
+  margin: 0;
+}
+
+.bf-home dt {
+  font-weight: 600;
+}
+
+.bf-home dd {
+  margin: 0;
+}
+
+@media (max-width: 30rem) {
+  .codes {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.15rem;
+  }
+
+  .bf-home dd {
+    margin-bottom: 0.6rem;
+  }
+}
+
+/* Resource explorer */
+.bf-explorer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  padding: 1.25rem;
+  border-radius: 16px;
+  background: var(--sl-color-gray-6);
+}
+
+@media (min-width: 50rem) {
+  .bf-explorer {
+    grid-template-columns: 17rem minmax(0, 1fr);
+  }
+}
+
+.bf-explorer ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.finder label {
+  display: block;
+  font-weight: 600;
+}
+
+.finder input {
+  width: 100%;
+  margin-block: 0.4rem 0.6rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--sl-color-gray-4);
+  border-radius: 8px;
+  background: var(--sl-color-black);
+}
+
+.finder ul {
+  max-height: 14rem;
+  overflow-y: auto;
+}
+
+.finder button {
+  width: 100%;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  text-align: start;
+  font-size: var(--sl-text-sm);
+}
+
+.actions {
+  max-height: 24rem;
+  overflow-y: auto;
+}
+
+@media (min-width: 50rem) {
+  .finder ul {
+    max-height: 20rem;
+  }
+}
+
+.actions h3 {
+  margin: 0;
+  font-size: var(--sl-text-xl);
+  color: var(--sl-color-text-accent);
+}
+
+.actions li {
+  padding-block: 0.6rem;
+  border-top: 1px solid var(--sl-color-gray-5);
+}
+
+.actions li .bf-copy {
+  float: right;
+  margin-inline-start: 0.5rem;
+}
+
+.actions code,
+.actions small {
+  display: block;
+}
+
+.actions small {
+  color: var(--sl-color-gray-3);
+  overflow-wrap: anywhere;
+}
+
+.actions small.danger {
+  color: var(--sl-color-orange-high);
+}
+
+/* Scripting and links */
+.codes {
+  margin-top: 1rem !important;
+}
+
+.flags {
+  margin: 0;
+}
+
+.flags dd {
+  margin-bottom: 0.9rem;
+}
+
+.pages {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  column-gap: 3rem;
+  margin: 0 0 2rem;
+  padding: 0;
+  list-style: none;
+}
+
+.bf-home .pages a {
+  display: block;
+  padding-block: 0.9rem;
+  border-bottom: 2px solid var(--sl-color-gray-5);
+  color: var(--sl-color-white);
+  text-decoration: none;
+  transition: border-color 0.2s ease, padding 0.2s ease;
+}
+
+.bf-home .pages a:hover {
+  border-color: var(--al-teal);
+  padding-inline-start: 0.5rem;
+}
+
+.pages b,
+.pages span {
+  display: block;
+}
+
+.pages span,
+.fork {
+  color: var(--sl-color-gray-3);
+  font-size: var(--sl-text-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bf-home .pages a {
+    transition: none;
+  }
+}

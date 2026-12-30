@@ -9,9 +9,10 @@
   },
   "dependencies": {
     "@astrojs/starlight": "0.43.4",
-    "@fontsource-variable/manrope": "6.0.0",
+    "@fontsource/cascadia-code": "6.0.1",
     "@fontsource/poppins": "6.0.0",
     "astro": "7.5.3",
+    "mermaid": "13.0.0",
     "sharp": "0.35.6",
     "starlight-links-validator": "0.27.2"
   }

@@ -13,7 +13,8 @@ the gateway (OpenCode needs both the context and the output limit). Rerun
 `configure` to refresh the list: it also removes OpenCode's Bifrost models that the
 gateway no longer lists, including ones you added (Copilot CLI too). If the list
 is unavailable, Bifrost warns, keeps the configured models and adds the selected
-one if missing.
+one if missing. An OpenCode launch does this only when a model is set (`--model`
+or a default).
 
 ## Cost stats
 

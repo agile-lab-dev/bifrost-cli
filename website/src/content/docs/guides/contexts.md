@@ -50,6 +50,10 @@ The following environment variables provide temporary or CI configuration:
 | `BIFROST_NO_UPDATE_CHECK` | `1` or `true` skips the launcher's update check |
 <!-- /generated -->
 
+The interactive launcher (`bifrost` with no command) does not read the gateway,
+context, model or credential variables. Use `bifrost <agent>` for
+environment-only setups.
+
 ## Precedence
 
 - The gateway URL comes from `--base-url` or `BIFROST_BASE_URL`, then the context.

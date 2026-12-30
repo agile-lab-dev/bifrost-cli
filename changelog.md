@@ -1,4 +1,7 @@
 [feat]: the model pickers of VS Code and GitHub Copilot CLI offer reasoning effort levels, as the gateway reports them per model or a default set; VS Code now sends `medium` by default (`high` for Claude models); rerun `bifrost configure vscode` or `configure copilot` to add them
+[fix]: in a repository whose default branch is not `main`, `master`, `develop` or `dev`, a new worktree forks from that branch, not from `origin`
+[fix]: `logs delete`, `mcp-logs delete`, `virtual-keys rotate-all`, `access-profiles propagate` and `prompt-sessions commit` ask for the `--body` or `--file` that the gateway requires, instead of sending a request without it
+[feat]: the documentation site has its own logo and a new home page with a playable launcher and a resource explorer, drawn from data that `go test` keeps current, and it renders the worktree flowchart
 [feat]: the launcher's Ready screen fits 80x24: a one-line logo, a Start button on top, the choices grouped under Agent, Gateway and More with their keys beside them, and a dot that says whether the gateway accepts you
 [feat]: in the launcher, `q` or `Esc` on Quit & Discard quits, so pressing it twice leaves without saving
 [feat]: the launcher opens at once, on **Start**, and runs its update, agent version and gateway checks together while you use it; `Enter` during the gateway check starts the agent as soon as the gateway accepts you

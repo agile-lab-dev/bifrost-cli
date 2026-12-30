@@ -1,0 +1,67 @@
+---
+import Default from '@astrojs/starlight/components/Footer.astro';
+import dark from '../assets/agilelab-dark.png';
+import light from '../assets/agilelab-light.png';
+---
+
+<Default><slot /></Default>
+
+<a class="bf-maker not-content" href="https://www.agilelab.it">
+  <span>Made by</span>
+  <img class="dark:sl-hidden" src={light.src} width="125" height="27" alt="Agile Lab" />
+  <img class="light:sl-hidden" src={dark.src} width="125" height="27" alt="Agile Lab" />
+</a>
+
+<script>
+  // Draws the guides' mermaid blocks. The library loads only on a page that has one.
+  const blocks = document.querySelectorAll<HTMLPreElement>('pre[data-language="mermaid"]');
+  if (blocks.length) {
+    const { default: mermaid } = await import('mermaid');
+    const figures = Array.from(blocks, (block) => {
+      const source = Array.from(block.querySelectorAll('.ec-line'), (line) => line.textContent?.replace(/\n$/, '')).join('\n');
+      const figure = document.createElement('div');
+      figure.className = 'bf-diagram not-content';
+      // A press enlarges the diagram, which then scrolls.
+      const zoom = document.createElement('button');
+      zoom.type = 'button';
+      zoom.textContent = 'Zoom the diagram';
+      zoom.setAttribute('aria-pressed', 'false');
+      const canvas = document.createElement('div');
+      const toggle = () => zoom.setAttribute('aria-pressed', String(zoom.getAttribute('aria-pressed') !== 'true'));
+      zoom.addEventListener('click', toggle);
+      canvas.addEventListener('click', toggle);
+      figure.append(zoom, canvas);
+      return { block: block.closest('.expressive-code')!, figure, canvas, source };
+    });
+
+    let drawn = 0;
+    const draw = async () => {
+      const dark = document.documentElement.dataset.theme !== 'light';
+      mermaid.initialize({
+        startOnLoad: false,
+        suppressErrorRendering: true,
+        theme: 'base',
+        themeVariables: {
+          darkMode: dark,
+          fontFamily: 'Poppins',
+          background: dark ? '#151b38' : '#ffffff',
+          primaryColor: dark ? '#20284d' : '#eef9fa',
+          primaryTextColor: dark ? '#eef1fb' : '#20284d',
+          primaryBorderColor: '#00acc4',
+          lineColor: dark ? '#6cdce0' : '#007083',
+        },
+      });
+      for (const { block, figure, canvas, source } of figures) {
+        // The source stays on the page unless its diagram draws.
+        try {
+          canvas.innerHTML = (await mermaid.render(`bf-diagram-${drawn++}`, source)).svg;
+          if (!figure.isConnected) block.replaceWith(figure);
+        } catch (error) {
+          console.error(error);
+        }
+      }
+    };
+    await draw();
+    new MutationObserver(draw).observe(document.documentElement, { attributeFilter: ['data-theme'] });
+  }
+</script>

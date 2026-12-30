@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -132,6 +133,21 @@ func TestLocalBranchAndRemote(t *testing.T) {
 		}
 		if RemoteRefExists("origin/nope") {
 			t.Error("RemoteRefExists(origin/nope) = true")
+		}
+	})
+}
+
+func TestDefaultBaseIsOriginsDefaultBranch(t *testing.T) {
+	r := newRepo(t).withOrigin()
+	r.git("push", "origin", "main:Alpha", "main:trunk")
+	r.git("update-ref", "-d", "refs/remotes/origin/main")
+	r.git("remote", "set-head", "origin", "trunk")
+	inDir(t, r.path, func() {
+		if got := DefaultBase(); got != "origin/trunk" {
+			t.Errorf("DefaultBase() = %q, want origin/trunk", got)
+		}
+		if got := Bases(); slices.Contains(got, "origin") {
+			t.Errorf("Bases() = %q lists origin/HEAD", got)
 		}
 	})
 }

@@ -1,0 +1,32 @@
+---
+const { code } = Astro.props;
+---
+
+<div class="bf-code">
+  <pre tabindex="0"><code>{code}</code></pre>
+  <button type="button" class="bf-copy" data-copy={code}>Copy</button>
+</div>
+
+<script>
+  const status = document.body.appendChild(document.createElement('p'));
+  status.className = 'sr-only';
+  status.setAttribute('role', 'status');
+  const announce = (text: string) => (status.textContent = text);
+
+  // One listener also serves code that a script swaps in.
+  document.addEventListener('click', async (event) => {
+    const button = (event.target as Element).closest<HTMLButtonElement>('.bf-copy');
+    if (!button) return;
+    // Without data-copy, the button copies the code beside it.
+    const text = button.dataset.copy ?? button.parentElement?.querySelector('code')?.textContent ?? '';
+    try {
+      await navigator.clipboard.writeText(text);
+      button.textContent = 'Copied';
+      announce('Copied');
+    } catch {
+      button.textContent = 'Select and copy';
+      announce('Copy failed: select the text instead');
+    }
+    setTimeout(() => (button.textContent = 'Copy'), 1600);
+  });
+</script>

@@ -19,7 +19,7 @@ func (l *launcher) harnessOptions() []tui.HarnessOption {
 		h, _ := harness.Get(id)
 		option := tui.HarnessOption{
 			ID: h.ID, Label: h.Label, Installed: installer.IsInstalled(h), Version: harness.NotInstalled,
-			SupportsModelOverride: h.RunArgsForMod != nil || h.ModelEnv != "" || h.PreLaunch != nil,
+			SupportsModelOverride: h.SupportsModelOverride(),
 		}
 		if option.Installed {
 			version, _ := l.versions.Load(h.ID)

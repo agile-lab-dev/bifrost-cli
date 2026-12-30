@@ -1,0 +1,2820 @@
+{
+ "agents": [
+  "Antigravity CLI",
+  "Claude Code",
+  "Codex CLI",
+  "GitHub Copilot CLI",
+  "Opencode",
+  "Pi"
+ ],
+ "flags": [
+  {
+   "name": "--context NAME",
+   "text": "Select a named gateway context"
+  },
+  {
+   "name": "--base-url URL",
+   "text": "Override the gateway URL"
+  },
+  {
+   "name": "--output FORMAT",
+   "text": "table, json, yaml, or raw"
+  },
+  {
+   "name": "--timeout DURATION",
+   "text": "Request timeout; header timeout for streams (default 30s)"
+  },
+  {
+   "name": "--debug",
+   "text": "Print request diagnostics"
+  },
+  {
+   "name": "--quiet",
+   "text": "Suppress successful response output"
+  }
+ ],
+ "exitCodes": [
+  {
+   "name": "0",
+   "text": "success"
+  },
+  {
+   "name": "1",
+   "text": "general/usage error"
+  },
+  {
+   "name": "3",
+   "text": "authentication/authorization"
+  },
+  {
+   "name": "4",
+   "text": "not found"
+  },
+  {
+   "name": "5",
+   "text": "conflict"
+  },
+  {
+   "name": "6",
+   "text": "timeout or gateway/server unavailable"
+  }
+ ],
+ "resources": [
+  {
+   "name": "access-profiles",
+   "description": "manage Enterprise access profiles",
+   "actions": [
+    {
+     "method": "PUT",
+     "path": "/api/governance/access-profiles/{profile_id}/activate",
+     "command": "bifrost access-profiles activate \u003cprofile-id\u003e"
+    },
+    {
+     "method": "POST",
+     "path": "/api/governance/access-profiles/{profile_id}/roles",
+     "command": "bifrost access-profiles attach-roles \u003cprofile-id\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/access-profiles/{profile_id}/audit-logs",
+     "command": "bifrost access-profiles audit-logs \u003cprofile-id\u003e"
+    },
+    {
+     "method": "POST",
+     "path": "/api/governance/access-profiles/{profile_id}/clone",
+     "command": "bifrost access-profiles clone \u003cprofile-id\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "POST",
+     "path": "/api/governance/access-profiles",
+     "command": "bifrost access-profiles create --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/governance/access-profiles/{profile_id}/deactivate",
+     "command": "bifrost access-profiles deactivate \u003cprofile-id\u003e"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/governance/access-profiles/{profile_id}",
+     "command": "bifrost access-profiles delete \u003cprofile-id\u003e",
+     "destructive": true
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/governance/access-profiles/{profile_id}/roles/{role_id}",
+     "command": "bifrost access-profiles detach-role \u003cprofile-id\u003e \u003crole-id\u003e",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/access-profiles/{profile_id}",
+     "command": "bifrost access-profiles get \u003cprofile-id\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/access-profiles",
+     "command": "bifrost access-profiles list"
+    },
+    {
+     "method": "POST",
+     "path": "/api/governance/access-profiles/{profile_id}/propagate",
+     "command": "bifrost access-profiles propagate \u003cprofile-id\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/governance/access-profiles/{profile_id}",
+     "command": "bifrost access-profiles update \u003cprofile-id\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/access-profiles/{profile_id}/versions/{version}",
+     "command": "bifrost access-profiles version \u003cprofile-id\u003e \u003cversion\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/access-profiles/{profile_id}/versions",
+     "command": "bifrost access-profiles versions \u003cprofile-id\u003e"
+    }
+   ]
+  },
+  {
+   "name": "adaptive-routing",
+   "description": "manage Enterprise adaptive routing",
+   "actions": [
+    {
+     "method": "POST",
+     "path": "/api/adaptive-routing/conditions/clear",
+     "command": "bifrost adaptive-routing clear-conditions --body '\u003cjson\u003e'",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/adaptive-routing/conditions",
+     "command": "bifrost adaptive-routing conditions"
+    },
+    {
+     "method": "GET",
+     "path": "/api/adaptive-routing/config",
+     "command": "bifrost adaptive-routing get"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/adaptive-routing/config",
+     "command": "bifrost adaptive-routing update --body '\u003cjson\u003e'"
+    }
+   ]
+  },
+  {
+   "name": "adaptive-routing-history",
+   "description": "inspect Enterprise adaptive routing history",
+   "actions": [
+    {
+     "method": "GET",
+     "path": "/api/adaptive-routing/history/entities",
+     "command": "bifrost adaptive-routing-history entities"
+    },
+    {
+     "method": "GET",
+     "path": "/api/adaptive-routing/history/events",
+     "command": "bifrost adaptive-routing-history events"
+    },
+    {
+     "method": "GET",
+     "path": "/api/adaptive-routing/history/issues",
+     "command": "bifrost adaptive-routing-history issues"
+    },
+    {
+     "method": "GET",
+     "path": "/api/adaptive-routing/history/logs",
+     "command": "bifrost adaptive-routing-history logs"
+    },
+    {
+     "method": "GET",
+     "path": "/api/adaptive-routing/history/nodes",
+     "command": "bifrost adaptive-routing-history nodes"
+    },
+    {
+     "method": "GET",
+     "path": "/api/adaptive-routing/history/series",
+     "command": "bifrost adaptive-routing-history series"
+    },
+    {
+     "method": "GET",
+     "path": "/api/adaptive-routing/history/settings",
+     "command": "bifrost adaptive-routing-history settings"
+    },
+    {
+     "method": "GET",
+     "path": "/api/adaptive-routing/history/snapshot",
+     "command": "bifrost adaptive-routing-history snapshot"
+    },
+    {
+     "method": "GET",
+     "path": "/api/adaptive-routing/history/timeline",
+     "command": "bifrost adaptive-routing-history timeline"
+    }
+   ]
+  },
+  {
+   "name": "agent-gateway",
+   "description": "manage agent gateway registrations and pushed configs",
+   "actions": [
+    {
+     "method": "GET",
+     "path": "/api/agents/{name}/access-profiles",
+     "command": "bifrost agent-gateway access-profiles \u003cname\u003e"
+    },
+    {
+     "method": "POST",
+     "path": "/api/agents",
+     "command": "bifrost agent-gateway create --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/agents/{name}",
+     "command": "bifrost agent-gateway delete \u003cname\u003e",
+     "destructive": true
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/agents/push-configs/{agent}/{task}/{config}",
+     "command": "bifrost agent-gateway delete-push-config \u003cagent\u003e \u003ctask\u003e \u003cconfig\u003e",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/agents/{name}",
+     "command": "bifrost agent-gateway get \u003cname\u003e"
+    },
+    {
+     "method": "POST",
+     "path": "/api/agents/inspect",
+     "command": "bifrost agent-gateway inspect --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "POST",
+     "path": "/api/agents/{name}/inspect",
+     "command": "bifrost agent-gateway inspect-saved \u003cname\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "GET",
+     "path": "/api/agents",
+     "command": "bifrost agent-gateway list"
+    },
+    {
+     "method": "GET",
+     "path": "/api/agents/push-configs",
+     "command": "bifrost agent-gateway push-configs"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/agents/{name}",
+     "command": "bifrost agent-gateway update \u003cname\u003e --body '\u003cjson\u003e'"
+    }
+   ]
+  },
+  {
+   "name": "agent-history",
+   "description": "inspect agent gateway history",
+   "actions": [
+    {
+     "method": "DELETE",
+     "path": "/api/agents/history",
+     "command": "bifrost agent-history delete --body '\u003cjson\u003e'",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/agents/history/filterdata",
+     "command": "bifrost agent-history filterdata"
+    },
+    {
+     "method": "GET",
+     "path": "/api/agents/history/{id}",
+     "command": "bifrost agent-history get \u003cid\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/agents/history/histogram",
+     "command": "bifrost agent-history histogram"
+    },
+    {
+     "method": "GET",
+     "path": "/api/agents/history",
+     "command": "bifrost agent-history list"
+    },
+    {
+     "method": "GET",
+     "path": "/api/agents/history/stats",
+     "command": "bifrost agent-history stats"
+    },
+    {
+     "method": "GET",
+     "path": "/api/agents/history/top-agents",
+     "command": "bifrost agent-history top-agents"
+    }
+   ]
+  },
+  {
+   "name": "alert-channels",
+   "description": "manage Enterprise alert channels",
+   "actions": [
+    {
+     "method": "POST",
+     "path": "/api/alerting/channels",
+     "command": "bifrost alert-channels create --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/alerting/channels/{id}",
+     "command": "bifrost alert-channels delete \u003cid\u003e",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/alerting/channels/{id}",
+     "command": "bifrost alert-channels get \u003cid\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/alerting/channels",
+     "command": "bifrost alert-channels list"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/alerting/channels/{id}",
+     "command": "bifrost alert-channels update \u003cid\u003e --body '\u003cjson\u003e'"
+    }
+   ]
+  },
+  {
+   "name": "alert-history",
+   "description": "inspect Enterprise alert history",
+   "actions": [
+    {
+     "method": "GET",
+     "path": "/api/alerting/history",
+     "command": "bifrost alert-history list"
+    }
+   ]
+  },
+  {
+   "name": "alert-rules",
+   "description": "manage Enterprise alert rules",
+   "actions": [
+    {
+     "method": "POST",
+     "path": "/api/alerting/rules",
+     "command": "bifrost alert-rules create --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/alerting/rules/{id}",
+     "command": "bifrost alert-rules delete \u003cid\u003e",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/alerting/rules/{id}",
+     "command": "bifrost alert-rules get \u003cid\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/alerting/rules",
+     "command": "bifrost alert-rules list"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/alerting/rules/{id}",
+     "command": "bifrost alert-rules update \u003cid\u003e --body '\u003cjson\u003e'"
+    }
+   ]
+  },
+  {
+   "name": "audit-logs",
+   "description": "inspect Enterprise administrative audit logs",
+   "actions": [
+    {
+     "method": "GET",
+     "path": "/api/governance/audit-logs/export",
+     "command": "bifrost audit-logs export"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/audit-logs/filterdata",
+     "command": "bifrost audit-logs filter-data"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/audit-logs/{id}",
+     "command": "bifrost audit-logs get \u003cid\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/audit-logs",
+     "command": "bifrost audit-logs list"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/audit-logs/{id}/verify",
+     "command": "bifrost audit-logs verify \u003cid\u003e"
+    }
+   ]
+  },
+  {
+   "name": "branding",
+   "description": "manage Enterprise dashboard branding",
+   "actions": [
+    {
+     "method": "GET",
+     "path": "/api/branding/asset/{kind}",
+     "command": "bifrost branding asset \u003ckind\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/branding",
+     "command": "bifrost branding get"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/branding",
+     "command": "bifrost branding reset",
+     "destructive": true
+    },
+    {
+     "method": "PUT",
+     "path": "/api/branding",
+     "command": "bifrost branding update --body '\u003cjson\u003e'"
+    }
+   ]
+  },
+  {
+   "name": "budget-requests",
+   "description": "review Enterprise budget requests",
+   "actions": [
+    {
+     "method": "POST",
+     "path": "/api/governance/budget-requests/{request_id}/approve",
+     "command": "bifrost budget-requests approve \u003crequest-id\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "POST",
+     "path": "/api/governance/budget-requests/{request_id}/deny",
+     "command": "bifrost budget-requests deny \u003crequest-id\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/budget-requests",
+     "command": "bifrost budget-requests list"
+    }
+   ]
+  },
+  {
+   "name": "budgets",
+   "description": "inspect effective governance budgets",
+   "actions": [
+    {
+     "method": "GET",
+     "path": "/api/governance/budgets",
+     "command": "bifrost budgets list"
+    }
+   ]
+  },
+  {
+   "name": "business-units",
+   "description": "manage Enterprise business units",
+   "actions": [
+    {
+     "method": "GET",
+     "path": "/api/governance/business-units/{business_unit_id}/access-profile",
+     "command": "bifrost business-units access-profile \u003cbusiness-unit-id\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/business-units/access-profiles",
+     "command": "bifrost business-units access-profile-limits"
+    },
+    {
+     "method": "POST",
+     "path": "/api/governance/business-units/{business_unit_id}/users",
+     "command": "bifrost business-units add-user \u003cbusiness-unit-id\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "POST",
+     "path": "/api/governance/business-units/{business_unit_id}/access-profile/virtual-keys/{vk_id}",
+     "command": "bifrost business-units adopt-virtual-key \u003cbusiness-unit-id\u003e \u003cvk-id\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "POST",
+     "path": "/api/governance/business-units/{business_unit_id}/access-profile",
+     "command": "bifrost business-units attach-access-profile \u003cbusiness-unit-id\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "POST",
+     "path": "/api/governance/business-units/{business_unit_id}/customers",
+     "command": "bifrost business-units attach-customer \u003cbusiness-unit-id\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/governance/business-units/{business_unit_id}/access-profile/budgets/{budget_id}/override",
+     "command": "bifrost business-units clear-access-profile-budget-override \u003cbusiness-unit-id\u003e \u003cbudget-id\u003e",
+     "destructive": true
+    },
+    {
+     "method": "POST",
+     "path": "/api/governance/business-units",
+     "command": "bifrost business-units create --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "POST",
+     "path": "/api/governance/business-units/{business_unit_id}/governance",
+     "command": "bifrost business-units create-governance \u003cbusiness-unit-id\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/business-units/{business_unit_id}/customers",
+     "command": "bifrost business-units customers \u003cbusiness-unit-id\u003e"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/governance/business-units/{business_unit_id}",
+     "command": "bifrost business-units delete \u003cbusiness-unit-id\u003e",
+     "destructive": true
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/governance/business-units/{business_unit_id}/governance",
+     "command": "bifrost business-units delete-governance \u003cbusiness-unit-id\u003e",
+     "destructive": true
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/governance/business-units/{business_unit_id}/access-profile",
+     "command": "bifrost business-units detach-access-profile \u003cbusiness-unit-id\u003e",
+     "destructive": true
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/governance/business-units/{business_unit_id}/customers/{customer_id}",
+     "command": "bifrost business-units detach-customer \u003cbusiness-unit-id\u003e \u003ccustomer-id\u003e",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/business-units/{business_unit_id}",
+     "command": "bifrost business-units get \u003cbusiness-unit-id\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/business-units",
+     "command": "bifrost business-units list"
+    },
+    {
+     "method": "POST",
+     "path": "/api/governance/business-units/{business_unit_id}/access-profile/migrate",
+     "command": "bifrost business-units migrate-access-profile \u003cbusiness-unit-id\u003e --body '\u003cjson\u003e'",
+     "destructive": true
+    },
+    {
+     "method": "PUT",
+     "path": "/api/governance/business-units/{business_unit_id}/access-profile/budgets/{budget_id}/override",
+     "command": "bifrost business-units override-access-profile-budget \u003cbusiness-unit-id\u003e \u003cbudget-id\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/governance/business-units/{business_unit_id}/users/{user_id}",
+     "command": "bifrost business-units remove-user \u003cbusiness-unit-id\u003e \u003cuser-id\u003e",
+     "destructive": true
+    },
+    {
+     "method": "PUT",
+     "path": "/api/governance/business-units/{business_unit_id}",
+     "command": "bifrost business-units update \u003cbusiness-unit-id\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/governance/business-units/{business_unit_id}/governance",
+     "command": "bifrost business-units update-governance \u003cbusiness-unit-id\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/business-units/{business_unit_id}/users",
+     "command": "bifrost business-units users \u003cbusiness-unit-id\u003e"
+    }
+   ]
+  },
+  {
+   "name": "circuit-breakers",
+   "description": "manage Enterprise circuit-breaker policies",
+   "actions": [
+    {
+     "method": "POST",
+     "path": "/api/circuit-breaker/policies",
+     "command": "bifrost circuit-breakers create --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/circuit-breaker/policies/{name}",
+     "command": "bifrost circuit-breakers delete \u003cname\u003e",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/circuit-breaker/policies",
+     "command": "bifrost circuit-breakers list"
+    },
+    {
+     "method": "GET",
+     "path": "/api/circuit-breaker/state",
+     "command": "bifrost circuit-breakers state"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/circuit-breaker/policies/{name}",
+     "command": "bifrost circuit-breakers update \u003cname\u003e --body '\u003cjson\u003e'"
+    }
+   ]
+  },
+  {
+   "name": "cluster",
+   "description": "inspect and administer an Enterprise cluster",
+   "actions": [
+    {
+     "method": "POST",
+     "path": "/api/cluster/diagnostic",
+     "command": "bifrost cluster diagnostic"
+    },
+    {
+     "method": "GET",
+     "path": "/api/cluster/governance-introspection",
+     "command": "bifrost cluster governance-introspection"
+    },
+    {
+     "method": "GET",
+     "path": "/api/cluster/health",
+     "command": "bifrost cluster health"
+    },
+    {
+     "method": "GET",
+     "path": "/api/cluster/nodes",
+     "command": "bifrost cluster nodes"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/cluster/ghost-nodes",
+     "command": "bifrost cluster remove-ghost-nodes",
+     "destructive": true
+    }
+   ]
+  },
+  {
+   "name": "complexity-analyzer",
+   "description": "list or delete the exemplar generations model routers keep in the vector store",
+   "actions": [
+    {
+     "method": "DELETE",
+     "path": "/api/routing/complexity-analyzer-generations/{namespace}",
+     "command": "bifrost complexity-analyzer delete-generation \u003cnamespace\u003e",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/routing/complexity-analyzer-generations",
+     "command": "bifrost complexity-analyzer generations"
+    }
+   ]
+  },
+  {
+   "name": "credentials",
+   "description": "manage provider credentials",
+   "actions": [
+    {
+     "method": "POST",
+     "path": "/api/providers/{provider}/keys",
+     "command": "bifrost credentials create \u003cprovider\u003e --name \u003cname\u003e --value-stdin"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/providers/{provider}/keys/{key_id}",
+     "command": "bifrost credentials delete \u003cprovider\u003e \u003ckey-id\u003e",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/providers/{provider}/keys/{key_id}",
+     "command": "bifrost credentials get \u003cprovider\u003e \u003ckey-id\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/providers/{provider}/keys",
+     "command": "bifrost credentials list \u003cprovider\u003e"
+    },
+    {
+     "method": "POST",
+     "path": "/api/providers/{provider}/keys/{key_id}/refresh-models",
+     "command": "bifrost credentials refresh-models \u003cprovider\u003e \u003ckey-id\u003e"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/providers/{provider}/keys/{key_id}",
+     "command": "bifrost credentials update \u003cprovider\u003e \u003ckey-id\u003e --body '\u003cjson\u003e'"
+    }
+   ]
+  },
+  {
+   "name": "customers",
+   "description": "manage governance customers",
+   "actions": [
+    {
+     "method": "GET",
+     "path": "/api/governance/customers/{customer_id}/access-profile",
+     "command": "bifrost customers access-profile \u003ccustomer-id\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/customers/access-profiles",
+     "command": "bifrost customers access-profile-limits"
+    },
+    {
+     "method": "POST",
+     "path": "/api/governance/customers/{customer_id}/access-profile/virtual-keys/{vk_id}",
+     "command": "bifrost customers adopt-virtual-key \u003ccustomer-id\u003e \u003cvk-id\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "POST",
+     "path": "/api/governance/customers/{customer_id}/access-profile",
+     "command": "bifrost customers attach-access-profile \u003ccustomer-id\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/customers/{customer_id}/business-units",
+     "command": "bifrost customers business-units \u003ccustomer-id\u003e"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/governance/customers/{customer_id}/access-profile/budgets/{budget_id}/override",
+     "command": "bifrost customers clear-access-profile-budget-override \u003ccustomer-id\u003e \u003cbudget-id\u003e",
+     "destructive": true
+    },
+    {
+     "method": "POST",
+     "path": "/api/governance/customers",
+     "command": "bifrost customers create --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/governance/customers/{customer_id}",
+     "command": "bifrost customers delete \u003ccustomer-id\u003e",
+     "destructive": true
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/governance/customers/{customer_id}/access-profile",
+     "command": "bifrost customers detach-access-profile \u003ccustomer-id\u003e",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/customers/{customer_id}",
+     "command": "bifrost customers get \u003ccustomer-id\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/customers",
+     "command": "bifrost customers list"
+    },
+    {
+     "method": "POST",
+     "path": "/api/governance/customers/{customer_id}/access-profile/migrate",
+     "command": "bifrost customers migrate-access-profile \u003ccustomer-id\u003e --body '\u003cjson\u003e'",
+     "destructive": true
+    },
+    {
+     "method": "PUT",
+     "path": "/api/governance/customers/{customer_id}/access-profile/budgets/{budget_id}/override",
+     "command": "bifrost customers override-access-profile-budget \u003ccustomer-id\u003e \u003cbudget-id\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/customers/{customer_id}/teams",
+     "command": "bifrost customers teams \u003ccustomer-id\u003e"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/governance/customers/{customer_id}",
+     "command": "bifrost customers update \u003ccustomer-id\u003e --body '\u003cjson\u003e'"
+    }
+   ]
+  },
+  {
+   "name": "devices",
+   "description": "inspect and remove Enterprise managed devices",
+   "actions": [
+    {
+     "method": "GET",
+     "path": "/api/devices/{id}/apps",
+     "command": "bifrost devices apps \u003cid\u003e"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/devices/{id}",
+     "command": "bifrost devices delete \u003cid\u003e",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/devices/{id}",
+     "command": "bifrost devices get \u003cid\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/devices",
+     "command": "bifrost devices list"
+    },
+    {
+     "method": "GET",
+     "path": "/api/devices/{id}/mcp-servers",
+     "command": "bifrost devices mcp-servers \u003cid\u003e"
+    }
+   ]
+  },
+  {
+   "name": "edge",
+   "description": "manage Enterprise edge-agent policy",
+   "actions": [
+    {
+     "method": "POST",
+     "path": "/api/edge/config/domains",
+     "command": "bifrost edge add-domain --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "GET",
+     "path": "/api/edge/config",
+     "command": "bifrost edge config"
+    },
+    {
+     "method": "GET",
+     "path": "/api/edge/config/domains",
+     "command": "bifrost edge domains"
+    },
+    {
+     "method": "POST",
+     "path": "/api/edge/ca/generate",
+     "command": "bifrost edge generate-ca",
+     "destructive": true
+    },
+    {
+     "method": "POST",
+     "path": "/api/edge/ca/import",
+     "command": "bifrost edge import-ca --body '\u003cjson\u003e'",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/edge/interception/scopes",
+     "command": "bifrost edge interception-scopes"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/edge/config/domains/{domain}",
+     "command": "bifrost edge remove-domain \u003cdomain\u003e",
+     "destructive": true
+    },
+    {
+     "method": "POST",
+     "path": "/api/edge/ca/rotate",
+     "command": "bifrost edge rotate-ca",
+     "destructive": true
+    },
+    {
+     "method": "PUT",
+     "path": "/api/edge/interception",
+     "command": "bifrost edge set-interception --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/edge/virtual-key-auth",
+     "command": "bifrost edge set-virtual-key-auth --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "GET",
+     "path": "/api/edge/stats",
+     "command": "bifrost edge stats"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/edge/config",
+     "command": "bifrost edge update-config --body '\u003cjson\u003e'"
+    }
+   ]
+  },
+  {
+   "name": "feature-flags",
+   "description": "inspect or update gateway feature flags",
+   "actions": [
+    {
+     "method": "GET",
+     "path": "/api/feature-flags",
+     "command": "bifrost feature-flags list"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/feature-flags/{id}",
+     "command": "bifrost feature-flags update \u003cid\u003e --body '\u003cjson\u003e'"
+    }
+   ]
+  },
+  {
+   "name": "gateway-config",
+   "description": "inspect or update gateway configuration",
+   "actions": [
+    {
+     "method": "GET",
+     "path": "/api/config",
+     "command": "bifrost gateway-config get"
+    },
+    {
+     "method": "POST",
+     "path": "/api/config/metadata",
+     "command": "bifrost gateway-config metadata --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "POST",
+     "path": "/api/pricing/force-sync",
+     "command": "bifrost gateway-config sync-pricing"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/config",
+     "command": "bifrost gateway-config update --body '\u003cjson\u003e'"
+    }
+   ]
+  },
+  {
+   "name": "governance-providers",
+   "description": "manage provider-level governance",
+   "actions": [
+    {
+     "method": "DELETE",
+     "path": "/api/governance/providers/{provider_name}",
+     "command": "bifrost governance-providers delete \u003cprovider-name\u003e",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/providers",
+     "command": "bifrost governance-providers list"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/governance/providers/{provider_name}",
+     "command": "bifrost governance-providers update \u003cprovider-name\u003e --body '\u003cjson\u003e'"
+    }
+   ]
+  },
+  {
+   "name": "guardrail-rules",
+   "description": "manage Enterprise guardrail routing rules",
+   "actions": [
+    {
+     "method": "POST",
+     "path": "/api/guardrails/rules",
+     "command": "bifrost guardrail-rules create --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/guardrails/rules/{id}",
+     "command": "bifrost guardrail-rules delete \u003cid\u003e",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/guardrails/rules",
+     "command": "bifrost guardrail-rules list"
+    },
+    {
+     "method": "PATCH",
+     "path": "/api/guardrails/rules/{id}/toggle",
+     "command": "bifrost guardrail-rules toggle \u003cid\u003e"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/guardrails/rules/{id}",
+     "command": "bifrost guardrail-rules update \u003cid\u003e --body '\u003cjson\u003e'"
+    }
+   ]
+  },
+  {
+   "name": "guardrails",
+   "description": "manage Enterprise guardrail provider configurations",
+   "actions": [
+    {
+     "method": "POST",
+     "path": "/api/guardrails/{name}",
+     "command": "bifrost guardrails create \u003cname\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/guardrails/{name}",
+     "command": "bifrost guardrails delete \u003cname\u003e",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/guardrails/{name}",
+     "command": "bifrost guardrails get \u003cname\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/guardrails",
+     "command": "bifrost guardrails list"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/guardrails/{name}",
+     "command": "bifrost guardrails update \u003cname\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "POST",
+     "path": "/api/guardrails/{name}/verify",
+     "command": "bifrost guardrails verify \u003cname\u003e"
+    }
+   ]
+  },
+  {
+   "name": "identity-providers",
+   "description": "manage Enterprise identity providers",
+   "actions": [
+    {
+     "method": "POST",
+     "path": "/api/scim/providers/{name}",
+     "command": "bifrost identity-providers create \u003cname\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/scim/providers/{name}",
+     "command": "bifrost identity-providers delete \u003cname\u003e",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/scim/providers/{name}",
+     "command": "bifrost identity-providers get \u003cname\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/scim/providers",
+     "command": "bifrost identity-providers list"
+    },
+    {
+     "method": "POST",
+     "path": "/api/scim/providers/{name}/provisioning-token/rotate",
+     "command": "bifrost identity-providers rotate-token \u003cname\u003e",
+     "destructive": true
+    },
+    {
+     "method": "POST",
+     "path": "/api/scim/providers/{name}/team-mapping-collisions",
+     "command": "bifrost identity-providers team-mapping-collisions \u003cname\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/scim/providers/{name}",
+     "command": "bifrost identity-providers update \u003cname\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "POST",
+     "path": "/api/scim/providers/{name}/verify",
+     "command": "bifrost identity-providers verify \u003cname\u003e --body '\u003cjson\u003e'"
+    }
+   ]
+  },
+  {
+   "name": "jobs",
+   "description": "inspect and cancel background jobs",
+   "actions": [
+    {
+     "method": "POST",
+     "path": "/api/sidekiq/jobs/{id}/cancel",
+     "command": "bifrost jobs cancel \u003cid\u003e",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/sidekiq/jobs",
+     "command": "bifrost jobs list"
+    }
+   ]
+  },
+  {
+   "name": "large-payload-config",
+   "description": "manage Enterprise large-payload configuration",
+   "actions": [
+    {
+     "method": "GET",
+     "path": "/api/large-payload-config",
+     "command": "bifrost large-payload-config get"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/large-payload-config",
+     "command": "bifrost large-payload-config update --body '\u003cjson\u003e'"
+    }
+   ]
+  },
+  {
+   "name": "license",
+   "description": "inspect or upload an Enterprise license",
+   "actions": [
+    {
+     "method": "GET",
+     "path": "/api/license/status",
+     "command": "bifrost license status"
+    },
+    {
+     "method": "POST",
+     "path": "/api/license",
+     "command": "bifrost license upload --file \u003cpath\u003e"
+    }
+   ]
+  },
+  {
+   "name": "load-balancer-config",
+   "description": "manage Enterprise load-balancer configuration",
+   "actions": [
+    {
+     "method": "GET",
+     "path": "/api/load-balancer-config",
+     "command": "bifrost load-balancer-config get"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/load-balancer-config",
+     "command": "bifrost load-balancer-config update --body '\u003cjson\u003e'"
+    }
+   ]
+  },
+  {
+   "name": "logs",
+   "description": "query and administer inference logs",
+   "actions": [
+    {
+     "method": "POST",
+     "path": "/api/logs/user-agent-mappings",
+     "command": "bifrost logs create-user-agent-mapping --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "GET",
+     "path": "/api/logs/dashboard",
+     "command": "bifrost logs dashboard"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/logs",
+     "command": "bifrost logs delete --body '\u003cjson\u003e'",
+     "destructive": true
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/logs/user-agent-mappings/{id}",
+     "command": "bifrost logs delete-user-agent-mapping \u003cid\u003e",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/logs/dropped",
+     "command": "bifrost logs dropped"
+    },
+    {
+     "method": "GET",
+     "path": "/api/logs/filterdata",
+     "command": "bifrost logs filter-data"
+    },
+    {
+     "method": "GET",
+     "path": "/api/logs/{id}",
+     "command": "bifrost logs get \u003cid\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/logs/histogram",
+     "command": "bifrost logs histogram"
+    },
+    {
+     "method": "GET",
+     "path": "/api/logs",
+     "command": "bifrost logs list"
+    },
+    {
+     "method": "GET",
+     "path": "/api/logs/rankings",
+     "command": "bifrost logs rankings"
+    },
+    {
+     "method": "POST",
+     "path": "/api/logs/recalculate-cost/cancel",
+     "command": "bifrost logs recalculate-cancel",
+     "destructive": true
+    },
+    {
+     "method": "POST",
+     "path": "/api/logs/recalculate-cost",
+     "command": "bifrost logs recalculate-cost"
+    },
+    {
+     "method": "GET",
+     "path": "/api/logs/recalculate-cost/status",
+     "command": "bifrost logs recalculate-status"
+    },
+    {
+     "method": "GET",
+     "path": "/api/logs/sessions/{session_id}",
+     "command": "bifrost logs session \u003csession-id\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/logs/sessions/{session_id}/summary",
+     "command": "bifrost logs session-summary \u003csession-id\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/logs/stats",
+     "command": "bifrost logs stats"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/logs/user-agent-mappings/{id}",
+     "command": "bifrost logs update-user-agent-mapping \u003cid\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "GET",
+     "path": "/api/logs/user-agent-mappings",
+     "command": "bifrost logs user-agent-mappings"
+    }
+   ]
+  },
+  {
+   "name": "managed-apps",
+   "description": "manage Enterprise application approvals",
+   "actions": [
+    {
+     "method": "GET",
+     "path": "/api/apps/{id}/approval-scopes",
+     "command": "bifrost managed-apps approval-scopes \u003cid\u003e"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/apps/approval/batch",
+     "command": "bifrost managed-apps batch-approval --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "GET",
+     "path": "/api/apps",
+     "command": "bifrost managed-apps list"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/apps/{id}/approval",
+     "command": "bifrost managed-apps set-approval \u003cid\u003e --body '\u003cjson\u003e'"
+    }
+   ]
+  },
+  {
+   "name": "managed-mcp-servers",
+   "description": "manage Enterprise MCP server approvals",
+   "actions": [
+    {
+     "method": "GET",
+     "path": "/api/mcp-servers/{id}/approval-scopes",
+     "command": "bifrost managed-mcp-servers approval-scopes \u003cid\u003e"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/mcp-servers/approval/batch",
+     "command": "bifrost managed-mcp-servers batch-approval --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "GET",
+     "path": "/api/mcp-servers",
+     "command": "bifrost managed-mcp-servers list"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/mcp-servers/{id}/approval",
+     "command": "bifrost managed-mcp-servers set-approval \u003cid\u003e --body '\u003cjson\u003e'"
+    }
+   ]
+  },
+  {
+   "name": "management-keys",
+   "description": "manage Enterprise administrative API keys",
+   "actions": [
+    {
+     "method": "POST",
+     "path": "/api/api-keys",
+     "command": "bifrost management-keys create --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/api-keys/{id}",
+     "command": "bifrost management-keys delete \u003cid\u003e",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/api-keys/{id}",
+     "command": "bifrost management-keys get \u003cid\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/api-keys",
+     "command": "bifrost management-keys list"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/api-keys/{id}",
+     "command": "bifrost management-keys update \u003cid\u003e --body '\u003cjson\u003e'"
+    }
+   ]
+  },
+  {
+   "name": "mcp-clients",
+   "description": "manage MCP client connections",
+   "actions": [
+    {
+     "method": "POST",
+     "path": "/api/mcp/client/{id}/complete-oauth",
+     "command": "bifrost mcp-clients complete-oauth \u003cid\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "POST",
+     "path": "/api/mcp/client",
+     "command": "bifrost mcp-clients create --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/mcp/client/{id}",
+     "command": "bifrost mcp-clients delete \u003cid\u003e",
+     "destructive": true
+    },
+    {
+     "method": "POST",
+     "path": "/api/mcp/client/{id}/initiate-verification",
+     "command": "bifrost mcp-clients initiate-verification \u003cid\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/mcp/clients",
+     "command": "bifrost mcp-clients list"
+    },
+    {
+     "method": "GET",
+     "path": "/api/mcp/client/{id}/openapi-spec",
+     "command": "bifrost mcp-clients openapi-spec \u003cid\u003e"
+    },
+    {
+     "method": "POST",
+     "path": "/api/mcp/openapi/preview",
+     "command": "bifrost mcp-clients preview-openapi --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "POST",
+     "path": "/api/mcp/client/{id}/reauthorize",
+     "command": "bifrost mcp-clients reauthorize \u003cid\u003e"
+    },
+    {
+     "method": "POST",
+     "path": "/api/mcp/client/{id}/reconnect",
+     "command": "bifrost mcp-clients reconnect \u003cid\u003e"
+    },
+    {
+     "method": "POST",
+     "path": "/api/mcp/client/{id}/refresh-tools",
+     "command": "bifrost mcp-clients refresh-tools \u003cid\u003e"
+    },
+    {
+     "method": "POST",
+     "path": "/api/mcp/client/{id}/reregister",
+     "command": "bifrost mcp-clients reregister \u003cid\u003e"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/mcp/client/{id}",
+     "command": "bifrost mcp-clients update \u003cid\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "POST",
+     "path": "/api/mcp/client/{id}/verify-exchange",
+     "command": "bifrost mcp-clients verify-exchange \u003cid\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "POST",
+     "path": "/api/mcp/client/{id}/verify-headers",
+     "command": "bifrost mcp-clients verify-headers \u003cid\u003e --body '\u003cjson\u003e'"
+    }
+   ]
+  },
+  {
+   "name": "mcp-library",
+   "description": "manage the MCP server library",
+   "actions": [
+    {
+     "method": "POST",
+     "path": "/api/mcp/library",
+     "command": "bifrost mcp-library create --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/mcp/library/{id}",
+     "command": "bifrost mcp-library delete \u003cid\u003e",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/mcp/library/filterdata",
+     "command": "bifrost mcp-library filter-data"
+    },
+    {
+     "method": "POST",
+     "path": "/api/mcp/library/force-sync",
+     "command": "bifrost mcp-library force-sync"
+    },
+    {
+     "method": "GET",
+     "path": "/api/mcp/library",
+     "command": "bifrost mcp-library list"
+    }
+   ]
+  },
+  {
+   "name": "mcp-logs",
+   "description": "query and administer MCP logs",
+   "actions": [
+    {
+     "method": "DELETE",
+     "path": "/api/mcp-logs",
+     "command": "bifrost mcp-logs delete --body '\u003cjson\u003e'",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/mcp-logs/filterdata",
+     "command": "bifrost mcp-logs filter-data"
+    },
+    {
+     "method": "GET",
+     "path": "/api/mcp-logs/{id}",
+     "command": "bifrost mcp-logs get \u003cid\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/mcp-logs/histogram",
+     "command": "bifrost mcp-logs histogram"
+    },
+    {
+     "method": "GET",
+     "path": "/api/mcp-logs",
+     "command": "bifrost mcp-logs list"
+    },
+    {
+     "method": "GET",
+     "path": "/api/mcp-logs/stats",
+     "command": "bifrost mcp-logs stats"
+    }
+   ]
+  },
+  {
+   "name": "mcp-sessions",
+   "description": "manage per-user MCP sessions",
+   "actions": [
+    {
+     "method": "GET",
+     "path": "/api/mcp/sessions",
+     "command": "bifrost mcp-sessions list"
+    },
+    {
+     "method": "POST",
+     "path": "/api/mcp/sessions/{id}/reauth",
+     "command": "bifrost mcp-sessions reauth \u003cid\u003e"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/mcp/sessions/{id}",
+     "command": "bifrost mcp-sessions revoke \u003cid\u003e",
+     "destructive": true
+    }
+   ]
+  },
+  {
+   "name": "model-configs",
+   "description": "manage governance model configurations",
+   "actions": [
+    {
+     "method": "POST",
+     "path": "/api/governance/model-configs",
+     "command": "bifrost model-configs create --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/governance/model-configs/{mc_id}",
+     "command": "bifrost model-configs delete \u003cmc-id\u003e",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/model-configs/{mc_id}",
+     "command": "bifrost model-configs get \u003cmc-id\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/model-configs",
+     "command": "bifrost model-configs list"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/governance/model-configs/{mc_id}",
+     "command": "bifrost model-configs update \u003cmc-id\u003e --body '\u003cjson\u003e'"
+    }
+   ]
+  },
+  {
+   "name": "model-groups",
+   "description": "list routable Bifrost model IDs",
+   "actions": [
+    {
+     "method": "GET",
+     "path": "/v1/models",
+     "command": "bifrost model-groups list"
+    }
+   ]
+  },
+  {
+   "name": "models",
+   "description": "discover gateway and catalog models",
+   "actions": [
+    {
+     "method": "GET",
+     "path": "/api/models/base",
+     "command": "bifrost models base"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/models/catalog",
+     "command": "bifrost models catalog-update --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/models",
+     "command": "bifrost models claude-pricing"
+    },
+    {
+     "method": "GET",
+     "path": "/api/models/details",
+     "command": "bifrost models details"
+    },
+    {
+     "method": "GET",
+     "path": "/api/models/details",
+     "command": "bifrost models info"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/models",
+     "command": "bifrost models list"
+    },
+    {
+     "method": "GET",
+     "path": "/api/models/parameters",
+     "command": "bifrost models parameters"
+    }
+   ]
+  },
+  {
+   "name": "my-budget-requests",
+   "description": "manage personal Enterprise budget requests",
+   "actions": [
+    {
+     "method": "POST",
+     "path": "/api/governance/users/me/budget-requests/{request_id}/cancel",
+     "command": "bifrost my-budget-requests cancel \u003crequest-id\u003e",
+     "destructive": true
+    },
+    {
+     "method": "POST",
+     "path": "/api/governance/users/me/budget-requests",
+     "command": "bifrost my-budget-requests create --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/users/me/budget-requests",
+     "command": "bifrost my-budget-requests list"
+    }
+   ]
+  },
+  {
+   "name": "network-trust",
+   "description": "manage Enterprise trusted networks",
+   "actions": [
+    {
+     "method": "POST",
+     "path": "/api/network-trust",
+     "command": "bifrost network-trust add --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "GET",
+     "path": "/api/network-trust",
+     "command": "bifrost network-trust list"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/network-trust",
+     "command": "bifrost network-trust remove --body '\u003cjson\u003e'",
+     "destructive": true
+    }
+   ]
+  },
+  {
+   "name": "notifications",
+   "description": "manage gateway notifications",
+   "actions": [
+    {
+     "method": "POST",
+     "path": "/api/notifications",
+     "command": "bifrost notifications create --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "GET",
+     "path": "/api/notifications",
+     "command": "bifrost notifications list"
+    }
+   ]
+  },
+  {
+   "name": "oauth2-sessions",
+   "description": "manage gateway OAuth sessions",
+   "actions": [
+    {
+     "method": "GET",
+     "path": "/api/oauth2/sessions",
+     "command": "bifrost oauth2-sessions list"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/oauth2/sessions/{id}",
+     "command": "bifrost oauth2-sessions revoke \u003cid\u003e",
+     "destructive": true
+    }
+   ]
+  },
+  {
+   "name": "org-chart",
+   "description": "inspect Enterprise organization hierarchy",
+   "actions": [
+    {
+     "method": "GET",
+     "path": "/api/governance/org-chart/children",
+     "command": "bifrost org-chart children"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/org-chart/cycles",
+     "command": "bifrost org-chart cycles"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/org-chart/search",
+     "command": "bifrost org-chart search"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/org-chart/summary",
+     "command": "bifrost org-chart summary"
+    }
+   ]
+  },
+  {
+   "name": "plugins",
+   "description": "manage gateway plugins",
+   "actions": [
+    {
+     "method": "GET",
+     "path": "/api/plugins/builtins",
+     "command": "bifrost plugins builtins"
+    },
+    {
+     "method": "POST",
+     "path": "/api/plugins",
+     "command": "bifrost plugins create --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/plugins/{name}",
+     "command": "bifrost plugins delete \u003cname\u003e",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/plugins/{name}",
+     "command": "bifrost plugins get \u003cname\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/plugins",
+     "command": "bifrost plugins list"
+    },
+    {
+     "method": "GET",
+     "path": "/api/plugins/loaded",
+     "command": "bifrost plugins loaded"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/plugins/{name}",
+     "command": "bifrost plugins update \u003cname\u003e --body '\u003cjson\u003e'"
+    }
+   ]
+  },
+  {
+   "name": "pricing-overrides",
+   "description": "manage governance pricing overrides",
+   "actions": [
+    {
+     "method": "POST",
+     "path": "/api/governance/pricing-overrides",
+     "command": "bifrost pricing-overrides create --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/governance/pricing-overrides/{id}",
+     "command": "bifrost pricing-overrides delete \u003cid\u003e",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/pricing-overrides",
+     "command": "bifrost pricing-overrides list"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/governance/pricing-overrides/{id}",
+     "command": "bifrost pricing-overrides update \u003cid\u003e --body '\u003cjson\u003e'"
+    }
+   ]
+  },
+  {
+   "name": "projects",
+   "description": "manage Enterprise governance projects",
+   "actions": [
+    {
+     "method": "POST",
+     "path": "/api/governance/projects/{project_id}/members",
+     "command": "bifrost projects add-members \u003cproject-id\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "POST",
+     "path": "/api/governance/projects",
+     "command": "bifrost projects create --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/governance/projects/{project_id}",
+     "command": "bifrost projects delete \u003cproject-id\u003e",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/projects/{project_id}",
+     "command": "bifrost projects get \u003cproject-id\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/projects",
+     "command": "bifrost projects list"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/projects/{project_id}/members",
+     "command": "bifrost projects members \u003cproject-id\u003e"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/governance/projects/{project_id}/members/{member_id}",
+     "command": "bifrost projects remove-member \u003cproject-id\u003e \u003cmember-id\u003e",
+     "destructive": true
+    },
+    {
+     "method": "PUT",
+     "path": "/api/governance/projects/{project_id}",
+     "command": "bifrost projects update \u003cproject-id\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/governance/projects/{project_id}/members/{member_id}",
+     "command": "bifrost projects update-member \u003cproject-id\u003e \u003cmember-id\u003e --body '\u003cjson\u003e'"
+    }
+   ]
+  },
+  {
+   "name": "prompt-deployments",
+   "description": "manage Enterprise prompt deployment strategies",
+   "actions": [
+    {
+     "method": "POST",
+     "path": "/api/prompt-repo/deployments",
+     "command": "bifrost prompt-deployments create --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/prompt-repo/deployments/{id}",
+     "command": "bifrost prompt-deployments delete \u003cid\u003e",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/prompt-repo/deployments/{id}",
+     "command": "bifrost prompt-deployments get \u003cid\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/prompt-repo/deployments",
+     "command": "bifrost prompt-deployments list"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/prompt-repo/deployments/{id}",
+     "command": "bifrost prompt-deployments update \u003cid\u003e --body '\u003cjson\u003e'"
+    }
+   ]
+  },
+  {
+   "name": "prompt-folders",
+   "description": "manage prompt repository folders",
+   "actions": [
+    {
+     "method": "POST",
+     "path": "/api/prompt-repo/folders",
+     "command": "bifrost prompt-folders create --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/prompt-repo/folders/{id}",
+     "command": "bifrost prompt-folders delete \u003cid\u003e",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/prompt-repo/folders/{id}",
+     "command": "bifrost prompt-folders get \u003cid\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/prompt-repo/folders",
+     "command": "bifrost prompt-folders list"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/prompt-repo/folders/{id}",
+     "command": "bifrost prompt-folders update \u003cid\u003e --body '\u003cjson\u003e'"
+    }
+   ]
+  },
+  {
+   "name": "prompt-sessions",
+   "description": "manage prompt editing sessions",
+   "actions": [
+    {
+     "method": "POST",
+     "path": "/api/prompt-repo/sessions/{id}/commit",
+     "command": "bifrost prompt-sessions commit \u003cid\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/prompt-repo/sessions/{id}",
+     "command": "bifrost prompt-sessions delete \u003cid\u003e",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/prompt-repo/sessions/{id}",
+     "command": "bifrost prompt-sessions get \u003cid\u003e"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/prompt-repo/sessions/{id}/rename",
+     "command": "bifrost prompt-sessions rename \u003cid\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/prompt-repo/sessions/{id}",
+     "command": "bifrost prompt-sessions update \u003cid\u003e --body '\u003cjson\u003e'"
+    }
+   ]
+  },
+  {
+   "name": "prompt-versions",
+   "description": "inspect prompt repository versions",
+   "actions": [
+    {
+     "method": "DELETE",
+     "path": "/api/prompt-repo/versions/{id}",
+     "command": "bifrost prompt-versions delete \u003cid\u003e",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/prompt-repo/versions/{id}",
+     "command": "bifrost prompt-versions get \u003cid\u003e"
+    }
+   ]
+  },
+  {
+   "name": "prompts",
+   "description": "manage prompt repository prompts",
+   "actions": [
+    {
+     "method": "POST",
+     "path": "/api/prompt-repo/prompts",
+     "command": "bifrost prompts create --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "POST",
+     "path": "/api/prompt-repo/prompts/{id}/sessions",
+     "command": "bifrost prompts create-session \u003cid\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "POST",
+     "path": "/api/prompt-repo/prompts/{id}/versions",
+     "command": "bifrost prompts create-version \u003cid\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/prompt-repo/prompts/{id}",
+     "command": "bifrost prompts delete \u003cid\u003e",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/prompt-repo/prompts/{id}",
+     "command": "bifrost prompts get \u003cid\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/prompt-repo/prompts",
+     "command": "bifrost prompts list"
+    },
+    {
+     "method": "GET",
+     "path": "/api/prompt-repo/prompts/{id}/sessions",
+     "command": "bifrost prompts sessions \u003cid\u003e"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/prompt-repo/prompts/{id}",
+     "command": "bifrost prompts update \u003cid\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "GET",
+     "path": "/api/prompt-repo/prompts/{id}/versions",
+     "command": "bifrost prompts versions \u003cid\u003e"
+    }
+   ]
+  },
+  {
+   "name": "providers",
+   "description": "manage configured providers",
+   "actions": [
+    {
+     "method": "POST",
+     "path": "/api/providers",
+     "command": "bifrost providers create --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/providers/{provider}",
+     "command": "bifrost providers delete \u003cprovider\u003e",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/providers/{provider}",
+     "command": "bifrost providers get \u003cprovider\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/providers",
+     "command": "bifrost providers list"
+    },
+    {
+     "method": "POST",
+     "path": "/api/providers/{provider}/refresh-models",
+     "command": "bifrost providers refresh-models \u003cprovider\u003e"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/providers/{provider}",
+     "command": "bifrost providers update \u003cprovider\u003e --body '\u003cjson\u003e'"
+    }
+   ]
+  },
+  {
+   "name": "provisioning",
+   "description": "manage Enterprise directory provisioning",
+   "actions": [
+    {
+     "method": "GET",
+     "path": "/api/scim/provision/filters",
+     "command": "bifrost provisioning filters"
+    },
+    {
+     "method": "POST",
+     "path": "/api/scim/provision/import",
+     "command": "bifrost provisioning import --body '\u003cjson\u003e'",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/scim/provision/jobs/{operation_id}",
+     "command": "bifrost provisioning job \u003coperation-id\u003e"
+    },
+    {
+     "method": "POST",
+     "path": "/api/scim/provision/preview",
+     "command": "bifrost provisioning preview --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "POST",
+     "path": "/api/scim/provision/reconcile",
+     "command": "bifrost provisioning reconcile --body '\u003cjson\u003e'",
+     "destructive": true
+    },
+    {
+     "method": "POST",
+     "path": "/api/scim/provision/reconcile/preview",
+     "command": "bifrost provisioning reconcile-preview --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "POST",
+     "path": "/api/scim/provision/reconcile/preview/user",
+     "command": "bifrost provisioning reconcile-preview-user --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "POST",
+     "path": "/api/scim/provision/sync",
+     "command": "bifrost provisioning sync --body '\u003cjson\u003e'",
+     "destructive": true
+    },
+    {
+     "method": "POST",
+     "path": "/api/scim/provision/sync-business-units",
+     "command": "bifrost provisioning sync-business-units --body '\u003cjson\u003e'",
+     "destructive": true
+    },
+    {
+     "method": "POST",
+     "path": "/api/scim/provision/sync-teams",
+     "command": "bifrost provisioning sync-teams --body '\u003cjson\u003e'",
+     "destructive": true
+    }
+   ]
+  },
+  {
+   "name": "proxy-config",
+   "description": "inspect or update proxy configuration",
+   "actions": [
+    {
+     "method": "GET",
+     "path": "/api/proxy-config",
+     "command": "bifrost proxy-config get"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/proxy-config",
+     "command": "bifrost proxy-config update --body '\u003cjson\u003e'"
+    }
+   ]
+  },
+  {
+   "name": "rate-limits",
+   "description": "inspect effective governance rate limits",
+   "actions": [
+    {
+     "method": "GET",
+     "path": "/api/governance/rate-limits",
+     "command": "bifrost rate-limits list"
+    }
+   ]
+  },
+  {
+   "name": "rbac",
+   "description": "inspect Enterprise RBAC metadata",
+   "actions": [
+    {
+     "method": "GET",
+     "path": "/api/governance/rbac/operations",
+     "command": "bifrost rbac operations"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/rbac/permissions",
+     "command": "bifrost rbac permissions"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/rbac/resources",
+     "command": "bifrost rbac resources"
+    }
+   ]
+  },
+  {
+   "name": "responses",
+   "description": "create and manage stored Responses API results",
+   "actions": [
+    {
+     "method": "POST",
+     "path": "/v1/responses/{response_id}/cancel",
+     "command": "bifrost responses cancel \u003cresponse-id\u003e",
+     "destructive": true
+    },
+    {
+     "method": "POST",
+     "path": "/v1/responses/compact",
+     "command": "bifrost responses compact --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/responses/input_tokens",
+     "command": "bifrost responses count-tokens --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/responses",
+     "command": "bifrost responses create --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "DELETE",
+     "path": "/v1/responses/{response_id}",
+     "command": "bifrost responses delete \u003cresponse-id\u003e",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/v1/responses/{response_id}",
+     "command": "bifrost responses get \u003cresponse-id\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/responses/{response_id}/input_items",
+     "command": "bifrost responses input-items \u003cresponse-id\u003e"
+    }
+   ]
+  },
+  {
+   "name": "roles",
+   "description": "manage Enterprise RBAC roles",
+   "actions": [
+    {
+     "method": "POST",
+     "path": "/api/governance/rbac/roles",
+     "command": "bifrost roles create --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/governance/rbac/roles/{role_id}",
+     "command": "bifrost roles delete \u003crole-id\u003e",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/rbac/roles/{role_id}",
+     "command": "bifrost roles get \u003crole-id\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/rbac/roles",
+     "command": "bifrost roles list"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/rbac/roles/{role_id}/permissions",
+     "command": "bifrost roles permissions \u003crole-id\u003e"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/governance/rbac/roles/{role_id}/permissions",
+     "command": "bifrost roles set-permissions \u003crole-id\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/governance/rbac/roles/{role_id}",
+     "command": "bifrost roles update \u003crole-id\u003e --body '\u003cjson\u003e'"
+    }
+   ]
+  },
+  {
+   "name": "rss",
+   "description": "inspect feed items and manage RSS settings",
+   "actions": [
+    {
+     "method": "GET",
+     "path": "/api/rss/items",
+     "command": "bifrost rss items"
+    },
+    {
+     "method": "GET",
+     "path": "/api/rss/settings",
+     "command": "bifrost rss settings"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/rss/settings",
+     "command": "bifrost rss update-settings --body '\u003cjson\u003e'"
+    }
+   ]
+  },
+  {
+   "name": "rss-feeds",
+   "description": "manage RSS sources",
+   "actions": [
+    {
+     "method": "POST",
+     "path": "/api/rss/feeds",
+     "command": "bifrost rss-feeds create --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/rss/feeds/{id}",
+     "command": "bifrost rss-feeds delete \u003cid\u003e",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/rss/feeds",
+     "command": "bifrost rss-feeds list"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/rss/feeds/{id}",
+     "command": "bifrost rss-feeds update \u003cid\u003e --body '\u003cjson\u003e'"
+    }
+   ]
+  },
+  {
+   "name": "skills",
+   "description": "manage gateway skills",
+   "actions": [
+    {
+     "method": "GET",
+     "path": "/api/skills/all/version",
+     "command": "bifrost skills all-version"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/skills/all/version",
+     "command": "bifrost skills bump-all-version"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/skills/files/orphans",
+     "command": "bifrost skills cleanup-files",
+     "destructive": true
+    },
+    {
+     "method": "POST",
+     "path": "/api/skills",
+     "command": "bifrost skills create --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/skills/{id}",
+     "command": "bifrost skills delete \u003cid\u003e",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/skills/{id}",
+     "command": "bifrost skills get \u003cid\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/skills",
+     "command": "bifrost skills list"
+    },
+    {
+     "method": "POST",
+     "path": "/api/skills/{id}/shift-version",
+     "command": "bifrost skills shift-version \u003cid\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/skills/{id}",
+     "command": "bifrost skills update \u003cid\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "GET",
+     "path": "/api/skills/{id}/versions",
+     "command": "bifrost skills versions \u003cid\u003e"
+    }
+   ]
+  },
+  {
+   "name": "teams",
+   "description": "manage governance teams",
+   "actions": [
+    {
+     "method": "GET",
+     "path": "/api/governance/teams/{team_id}/access-profile",
+     "command": "bifrost teams access-profile \u003cteam-id\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/teams/access-profiles",
+     "command": "bifrost teams access-profile-limits"
+    },
+    {
+     "method": "POST",
+     "path": "/api/governance/teams/{team_id}/members",
+     "command": "bifrost teams add-member \u003cteam-id\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "POST",
+     "path": "/api/governance/teams/{team_id}/access-profile/virtual-keys/{vk_id}",
+     "command": "bifrost teams adopt-virtual-key \u003cteam-id\u003e \u003cvk-id\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "POST",
+     "path": "/api/governance/teams/{team_id}/access-profile",
+     "command": "bifrost teams attach-access-profile \u003cteam-id\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "POST",
+     "path": "/api/governance/teams/{team_id}/customers",
+     "command": "bifrost teams attach-customer \u003cteam-id\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/governance/teams/{team_id}/access-profile/budgets/{budget_id}/override",
+     "command": "bifrost teams clear-access-profile-budget-override \u003cteam-id\u003e \u003cbudget-id\u003e",
+     "destructive": true
+    },
+    {
+     "method": "POST",
+     "path": "/api/governance/teams",
+     "command": "bifrost teams create --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/teams/{team_id}/customers",
+     "command": "bifrost teams customers \u003cteam-id\u003e"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/governance/teams/{team_id}",
+     "command": "bifrost teams delete \u003cteam-id\u003e",
+     "destructive": true
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/governance/teams/{team_id}/access-profile",
+     "command": "bifrost teams detach-access-profile \u003cteam-id\u003e",
+     "destructive": true
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/governance/teams/{team_id}/customers/{customer_id}",
+     "command": "bifrost teams detach-customer \u003cteam-id\u003e \u003ccustomer-id\u003e",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/teams/{team_id}",
+     "command": "bifrost teams get \u003cteam-id\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/teams",
+     "command": "bifrost teams list"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/teams/{team_id}/members",
+     "command": "bifrost teams members \u003cteam-id\u003e"
+    },
+    {
+     "method": "POST",
+     "path": "/api/governance/teams/{team_id}/access-profile/migrate",
+     "command": "bifrost teams migrate-access-profile \u003cteam-id\u003e --body '\u003cjson\u003e'",
+     "destructive": true
+    },
+    {
+     "method": "PUT",
+     "path": "/api/governance/teams/{team_id}/access-profile/budgets/{budget_id}/override",
+     "command": "bifrost teams override-access-profile-budget \u003cteam-id\u003e \u003cbudget-id\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/governance/teams/{team_id}/members/{user_id}",
+     "command": "bifrost teams remove-member \u003cteam-id\u003e \u003cuser-id\u003e",
+     "destructive": true
+    },
+    {
+     "method": "PUT",
+     "path": "/api/governance/teams/{team_id}",
+     "command": "bifrost teams update \u003cteam-id\u003e --body '\u003cjson\u003e'"
+    }
+   ]
+  },
+  {
+   "name": "users",
+   "description": "manage Enterprise users",
+   "actions": [
+    {
+     "method": "GET",
+     "path": "/api/governance/users/{user_id}/business-units",
+     "command": "bifrost users business-units \u003cuser-id\u003e"
+    },
+    {
+     "method": "POST",
+     "path": "/api/governance/users",
+     "command": "bifrost users create --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/governance/users/{user_id}",
+     "command": "bifrost users delete \u003cuser-id\u003e",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/users/{user_id}/entity-access-profiles",
+     "command": "bifrost users entity-access-profiles \u003cuser-id\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/users/{user_id}",
+     "command": "bifrost users get \u003cuser-id\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/users/email/{email}",
+     "command": "bifrost users get-by-email \u003cemail\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/users",
+     "command": "bifrost users list"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/users/me",
+     "command": "bifrost users me"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/users/me/permissions",
+     "command": "bifrost users permissions"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/users/me/rank",
+     "command": "bifrost users rank"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/governance/users/{user_id}/role",
+     "command": "bifrost users set-role \u003cuser-id\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/governance/users/{user_id}/teams",
+     "command": "bifrost users set-teams \u003cuser-id\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/users/{user_id}/teams",
+     "command": "bifrost users teams \u003cuser-id\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/users/me/vk-creation-policy",
+     "command": "bifrost users vk-policy"
+    }
+   ]
+  },
+  {
+   "name": "videos",
+   "description": "create and manage video generations",
+   "actions": [
+    {
+     "method": "POST",
+     "path": "/v1/videos",
+     "command": "bifrost videos create --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "DELETE",
+     "path": "/v1/videos/{video_id}",
+     "command": "bifrost videos delete \u003cvideo-id\u003e",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/v1/videos/{video_id}/content",
+     "command": "bifrost videos download \u003cvideo-id\u003e"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/videos/edits",
+     "command": "bifrost videos edit --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/videos/{video_id}",
+     "command": "bifrost videos get \u003cvideo-id\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/videos",
+     "command": "bifrost videos list"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/videos/{video_id}/remix",
+     "command": "bifrost videos remix \u003cvideo-id\u003e --body '\u003cjson\u003e'"
+    }
+   ]
+  },
+  {
+   "name": "virtual-keys",
+   "description": "manage inference virtual keys",
+   "actions": [
+    {
+     "method": "GET",
+     "path": "/api/agent/virtual-keys",
+     "command": "bifrost virtual-keys assigned"
+    },
+    {
+     "method": "POST",
+     "path": "/api/governance/virtual-keys/{vk_id}/users",
+     "command": "bifrost virtual-keys attach-users \u003cvk-id\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/virtual-keys/{vk_id}/copy",
+     "command": "bifrost virtual-keys copy \u003cvk-id\u003e"
+    },
+    {
+     "method": "POST",
+     "path": "/api/governance/virtual-keys",
+     "command": "bifrost virtual-keys create --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/governance/virtual-keys/{vk_id}",
+     "command": "bifrost virtual-keys delete \u003cvk-id\u003e",
+     "destructive": true
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/governance/virtual-keys/{vk_id}/budgets/{budget_id}/override",
+     "command": "bifrost virtual-keys delete-budget-override \u003cvk-id\u003e \u003cbudget-id\u003e",
+     "destructive": true
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/governance/virtual-keys/{vk_id}/users/{user_id}",
+     "command": "bifrost virtual-keys detach-user \u003cvk-id\u003e \u003cuser-id\u003e",
+     "destructive": true
+    },
+    {
+     "method": "POST",
+     "path": "/api/governance/virtual-keys",
+     "command": "bifrost virtual-keys generate --name \u003cname\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/virtual-keys/{vk_id}",
+     "command": "bifrost virtual-keys get \u003cvk-id\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/virtual-keys/{vk_id}",
+     "command": "bifrost virtual-keys info \u003cvk-id\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/virtual-keys",
+     "command": "bifrost virtual-keys list"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/virtual-keys/quota",
+     "command": "bifrost virtual-keys quota"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/virtual-keys/{vk_id}/reveal",
+     "command": "bifrost virtual-keys reveal \u003cvk-id\u003e"
+    },
+    {
+     "method": "POST",
+     "path": "/api/governance/virtual-keys/{vk_id}/rotate",
+     "command": "bifrost virtual-keys rotate \u003cvk-id\u003e",
+     "destructive": true
+    },
+    {
+     "method": "POST",
+     "path": "/api/governance/virtual-keys/rotate",
+     "command": "bifrost virtual-keys rotate-all --body '\u003cjson\u003e'",
+     "destructive": true
+    },
+    {
+     "method": "PUT",
+     "path": "/api/governance/virtual-keys/{vk_id}/budgets/{budget_id}/override",
+     "command": "bifrost virtual-keys set-budget-override \u003cvk-id\u003e \u003cbudget-id\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/governance/virtual-keys/{vk_id}",
+     "command": "bifrost virtual-keys update \u003cvk-id\u003e --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "GET",
+     "path": "/api/governance/virtual-keys/{vk_id}/users",
+     "command": "bifrost virtual-keys users \u003cvk-id\u003e"
+    }
+   ]
+  },
+  {
+   "name": "virtual-mcps",
+   "description": "manage virtual MCP servers",
+   "actions": [
+    {
+     "method": "GET",
+     "path": "/api/mcp/virtual-mcps/{id}/access-profiles",
+     "command": "bifrost virtual-mcps access-profiles \u003cid\u003e"
+    },
+    {
+     "method": "POST",
+     "path": "/api/mcp/virtual-mcps/{id}/virtual-keys/{vk_id}",
+     "command": "bifrost virtual-mcps attach-key \u003cid\u003e \u003cvk-id\u003e"
+    },
+    {
+     "method": "POST",
+     "path": "/api/mcp/virtual-mcps",
+     "command": "bifrost virtual-mcps create --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/mcp/virtual-mcps/{id}",
+     "command": "bifrost virtual-mcps delete \u003cid\u003e",
+     "destructive": true
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/mcp/virtual-mcps/{id}/virtual-keys/{vk_id}",
+     "command": "bifrost virtual-mcps detach-key \u003cid\u003e \u003cvk-id\u003e",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/mcp/virtual-mcps/{id}",
+     "command": "bifrost virtual-mcps get \u003cid\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/mcp/virtual-mcps",
+     "command": "bifrost virtual-mcps list"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/mcp/virtual-mcps/{id}",
+     "command": "bifrost virtual-mcps update \u003cid\u003e --body '\u003cjson\u003e'"
+    }
+   ]
+  },
+  {
+   "name": "warp-config",
+   "description": "manage Warp configuration",
+   "actions": [
+    {
+     "method": "GET",
+     "path": "/api/warp/config",
+     "command": "bifrost warp-config get"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/warp/config",
+     "command": "bifrost warp-config update --body '\u003cjson\u003e'"
+    }
+   ]
+  },
+  {
+   "name": "warp-conversations",
+   "description": "inspect Warp conversations",
+   "actions": [
+    {
+     "method": "DELETE",
+     "path": "/api/warp/conversations/{id}",
+     "command": "bifrost warp-conversations delete \u003cid\u003e",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/warp/conversations/{id}",
+     "command": "bifrost warp-conversations get \u003cid\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/warp/conversations",
+     "command": "bifrost warp-conversations list"
+    }
+   ]
+  },
+  {
+   "name": "warp-log-index",
+   "description": "manage Warp log indexing",
+   "actions": [
+    {
+     "method": "POST",
+     "path": "/api/warp/log-index/backfill",
+     "command": "bifrost warp-log-index backfill --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "GET",
+     "path": "/api/warp/log-index/backfill/status",
+     "command": "bifrost warp-log-index backfill-status"
+    },
+    {
+     "method": "POST",
+     "path": "/api/warp/log-index/backfill/cancel",
+     "command": "bifrost warp-log-index cancel-backfill",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/warp/log-index/status",
+     "command": "bifrost warp-log-index status"
+    }
+   ]
+  },
+  {
+   "name": "webhooks",
+   "description": "manage outbound webhooks",
+   "actions": [
+    {
+     "method": "POST",
+     "path": "/api/webhooks",
+     "command": "bifrost webhooks create --body '\u003cjson\u003e'"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/webhooks/{id}",
+     "command": "bifrost webhooks delete \u003cid\u003e",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/webhooks/{id}/deliveries",
+     "command": "bifrost webhooks deliveries \u003cid\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/webhooks/{id}",
+     "command": "bifrost webhooks get \u003cid\u003e"
+    },
+    {
+     "method": "GET",
+     "path": "/api/webhooks",
+     "command": "bifrost webhooks list"
+    },
+    {
+     "method": "POST",
+     "path": "/api/webhooks/deliveries/{id}/redeliver",
+     "command": "bifrost webhooks redeliver \u003cid\u003e",
+     "destructive": true
+    },
+    {
+     "method": "POST",
+     "path": "/api/webhooks/{id}/rotate-secret",
+     "command": "bifrost webhooks rotate-secret \u003cid\u003e",
+     "destructive": true
+    },
+    {
+     "method": "GET",
+     "path": "/api/webhooks/deliveries",
+     "command": "bifrost webhooks search-deliveries"
+    },
+    {
+     "method": "POST",
+     "path": "/api/webhooks/{id}/test",
+     "command": "bifrost webhooks test \u003cid\u003e"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/webhooks/{id}",
+     "command": "bifrost webhooks update \u003cid\u003e --body '\u003cjson\u003e'"
+    }
+   ]
+  }
+ ]
+}

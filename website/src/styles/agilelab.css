@@ -1,20 +1,40 @@
-/* Agile Lab: teal #02a4bd, navy #0e1f53, Poppins headings, Manrope text. */
+/* Agile Lab brand: navy #20284D, teal #00ACC4, light teal #6CDCE0, tint #EEF9FA; Poppins, Cascadia Code. */
 :root {
-  --sl-font: 'Manrope Variable';
-  --sl-color-accent-low: #07323f;
-  --sl-color-accent: #02a4bd;
-  --sl-color-accent-high: #a9e6ef;
-  --sl-color-black: #0a1330;
-  --sl-color-gray-6: #101b42;
+  --sl-font: 'Poppins';
+  --sl-font-mono: 'Cascadia Code';
+  --al-navy: #20284d;
+  --al-teal: #00acc4;
+  --al-teal-soft: #6cdce0;
+  --sl-color-white: #ffffff;
+  --sl-color-gray-1: #eef1fb;
+  --sl-color-gray-2: #cbd1ea;
+  --sl-color-gray-3: #99a1c6;
+  --sl-color-gray-4: #535c86;
+  --sl-color-gray-5: #303a66;
+  --sl-color-gray-6: #20284d;
+  --sl-color-black: #151b38;
+  --sl-color-accent-low: #0b3f52;
+  --sl-color-accent: #00acc4;
+  --sl-color-accent-high: #a8ecef;
+  --sl-color-text-accent: #6cdce0;
+  --sl-content-width: 48rem;
 }
 
 :root[data-theme='light'] {
-  --sl-color-accent-low: #d5f2f6;
-  --sl-color-accent: #017a8c;
-  --sl-color-accent-high: #0e1f53;
-  --sl-color-white: #0e1f53;
+  --sl-color-white: #20284d;
+  --sl-color-gray-1: #262f57;
+  --sl-color-gray-2: #353e66;
+  --sl-color-gray-3: #555d80;
+  --sl-color-gray-4: #8a91ad;
+  --sl-color-gray-5: #d3e6ec;
+  --sl-color-gray-6: #eef9fa;
+  --sl-color-gray-7: #f6fcfc;
   --sl-color-black: #ffffff;
-  --sl-color-gray-6: #f3f5fb;
+  --sl-color-accent-low: #d9f4f6;
+  /* Darker than the brand teal, so that text passes contrast on white. */
+  --sl-color-accent: #007083;
+  --sl-color-accent-high: #20284d;
+  --sl-color-text-accent: #007083;
 }
 
 h1,
@@ -23,4 +43,130 @@ h3,
 h4,
 .site-title {
   font-family: 'Poppins', var(--sl-font-system);
+  text-wrap: balance;
+}
+
+h1,
+h2 {
+  text-transform: uppercase;
+}
+
+h1 {
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+h1 code,
+h2 code {
+  text-transform: none;
+}
+
+.sl-markdown-content h2 {
+  font-size: var(--sl-text-2xl);
+}
+
+.sl-markdown-content h3 {
+  color: var(--sl-color-text-accent);
+}
+
+/* Inline code reads as a key on a keyboard. */
+.sl-markdown-content :not(pre) > code:not(:where(.not-content *)) {
+  border: 1px solid var(--sl-color-gray-5);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+}
+
+.sl-markdown-content table th {
+  color: var(--sl-color-white);
+  border-bottom: 3px solid var(--al-teal);
+}
+
+.sl-markdown-content tbody tr:hover {
+  background: color-mix(in srgb, var(--al-teal) 10%, transparent);
+}
+
+.expressive-code .frame pre {
+  border-radius: 10px;
+}
+
+.pagination-links a {
+  border-radius: 14px;
+  transition: translate 0.2s ease, border-color 0.2s ease;
+}
+
+.pagination-links a:hover {
+  border-color: var(--al-teal);
+  translate: 0 -3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pagination-links a {
+    transition: none;
+  }
+}
+
+.bf-diagram > div {
+  overflow-x: auto;
+  cursor: zoom-in;
+}
+
+.bf-diagram svg {
+  display: block;
+  margin-inline: auto;
+}
+
+.bf-diagram:has([aria-pressed='true']) > div {
+  cursor: zoom-out;
+}
+
+.bf-diagram:has([aria-pressed='true']) svg {
+  min-width: 90rem;
+}
+
+.bf-title {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.bf-title > a:last-child {
+  padding: 0.2rem 0.85rem;
+  border: 2px solid var(--al-teal);
+  border-radius: 999px;
+  color: var(--sl-color-white);
+  font-size: var(--sl-text-sm);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.bf-title > a:last-child:hover {
+  background: var(--al-teal);
+  color: var(--al-navy);
+}
+
+.bf-title .site-title {
+  white-space: nowrap;
+}
+
+.bf-maker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 3rem;
+  color: var(--sl-color-gray-3);
+  font-size: var(--sl-text-sm);
+  text-decoration: none;
+}
+
+/* The logo alone leaves room for the Docs link on a phone. */
+@media (max-width: 30rem) {
+  .bf-title .site-title span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }

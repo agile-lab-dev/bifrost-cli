@@ -1,6 +1,7 @@
 package command
 
 import (
+	"encoding/json"
 	"fmt"
 	"io/fs"
 	"os"
@@ -15,6 +16,7 @@ import (
 	"github.com/maximhq/bifrost/cli/internal/envvar"
 	"github.com/maximhq/bifrost/cli/internal/output"
 	"github.com/maximhq/bifrost/cli/internal/secrets"
+	"github.com/maximhq/bifrost/cli/internal/testenv"
 	"github.com/maximhq/bifrost/cli/internal/update"
 )
 
@@ -38,23 +40,35 @@ func TestDocsFacts(t *testing.T) {
 			browserauth.CallbackPath + "?code=",
 			"`" + strings.Join(usageViews[:len(usageViews)-1], "`, `") + "`, and `" + usageViews[len(usageViews)-1] + "` views",
 		},
+		docsRoot + "reference/development.md":         {"Node " + astroNode(t) + " or later"},
+		"../../agent-instructions/DOCS_GUIDELINES.md": {"`" + testenv.Regenerate + "`"},
+		"../../website/astro.config.mjs":              {"site: 'https://agile-lab-dev.github.io'", "base: '/bifrost-cli'"},
 		"../../docs/ARCHITECTURE.md": {
 			"**Env set for harnesses**: `" + strings.Join([]string{
 				envvar.Session, envvar.BaseURL, envvar.Context, envvar.StatePath, envvar.Model, envvar.ClaudeRoleEnv,
 			}, "`, `") + "`",
 		},
 	} {
-		body, err := os.ReadFile(page)
-		if err != nil {
-			t.Fatal(err)
-		}
-		text := strings.Join(strings.Fields(string(body)), " ")
-		for _, fact := range facts {
-			if !strings.Contains(text, fact) {
-				t.Errorf("%s does not say %q", page, fact)
-			}
+		testenv.CheckSays(t, page, facts...)
+	}
+}
+
+// astroNode is the lowest Node version that the locked Astro runs on.
+func astroNode(t *testing.T) string {
+	t.Helper()
+	body, err := os.ReadFile("../../website/package-lock.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lock struct {
+		Packages map[string]struct {
+			Engines struct{ Node string }
 		}
 	}
+	if err := json.Unmarshal(body, &lock); err != nil {
+		t.Fatal(err)
+	}
+	return strings.TrimPrefix(lock.Packages["node_modules/astro"].Engines.Node, ">=")
 }
 
 // goSource is the non-test Go code of the module.

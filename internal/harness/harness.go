@@ -56,6 +56,11 @@ type Harness struct {
 	AuthCommandEnv string
 }
 
+// SupportsModelOverride reports whether Bifrost can choose the agent's model.
+func (h Harness) SupportsModelOverride() bool {
+	return h.RunArgsForMod != nil || h.ModelEnv != "" || h.PreLaunch != nil
+}
+
 // SupportsConfigure reports whether configure can persist a connection for the
 // agent. Copilot has its own per-entry writer instead of WriteNativeConfig.
 func (h Harness) SupportsConfigure() bool {

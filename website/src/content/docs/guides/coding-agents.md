@@ -53,12 +53,15 @@ Start an agent in a git worktree with `--worktree`:
 
 ```bash
 bifrost run codex --worktree feature/x --worktree-base main
-bifrost --worktree feature/x codex
+bifrost codex --worktree feature/x
 ```
 
-After an agent alias, `--worktree` belongs to the agent: `bifrost codex --worktree x`
-passes the flag to Codex. Put Bifrost flags before the agent name. See
+An agent alias takes the same Bifrost flags. To pass `--worktree` to the agent
+itself, put it after `--`: `bifrost codex -- --worktree x`. See
 [Worktrees](/bifrost-cli/guides/worktrees/).
+
+Claude Code launches and `configure claude` set `ENABLE_TOOL_SEARCH=true` and
+`CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY=1`, unless you set them.
 
 Launcher sessions use temporary configuration where required. Persistent native
 configuration is explicit and reversible:
@@ -104,6 +107,11 @@ claude --bare --settings ~/.claude/settings.json
 bifrost claude -- --bare
 ```
 
+When the launcher starts Claude Code, it adds an MCP server named `bifrost`, with
+your virtual key if you have one. The server stays after the session and after
+`unconfigure`. Remove it with `claude mcp remove bifrost` from the same
+directory. For other agents the launcher prints the `/mcp` URL.
+
 A Claude Code configured by an earlier version keeps its key in `settings.json`
 until you rerun `configure claude` or `unconfigure claude`. The launcher's MCP
 attach still passes the virtual key to `claude mcp add-json`, which saves it in
@@ -126,8 +134,10 @@ rest of your `settings.json` and of your own `--settings`. Keys that the project
 `.claude/settings.json` or `settings.local.json` set are left out of the copy of
 your `settings.json`, so the project's value applies.
 
-Codex embeds the key in its custom provider and preserves `auth.json`. Short-lived
-Enterprise SSO tokens are never persisted by `configure`.
+`configure codex`, `configure opencode` and `configure antigravity` save the
+virtual key in plain text: in `config.toml`, `opencode.json` and your shell
+startup file. Codex keeps `auth.json`. `configure` never saves Enterprise SSO
+tokens.
 
 A Codex launch uses a temporary `CODEX_HOME` started from your `config.toml`, so
 MCP servers, project trust entries and preferences remain available, while

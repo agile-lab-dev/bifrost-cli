@@ -42,7 +42,7 @@ var platformResources = map[string]resourceDescriptor{
 		"update": {Method: http.MethodPut, Path: "/api/prompt-repo/sessions/{id}", Arguments: []string{"id"}, Auth: client.AuthManagement, AcceptsBody: true, NeedsBody: true},
 		"delete": {Method: http.MethodDelete, Path: "/api/prompt-repo/sessions/{id}", Arguments: []string{"id"}, Auth: client.AuthManagement, Destructive: true},
 		"rename": {Method: http.MethodPut, Path: "/api/prompt-repo/sessions/{id}/rename", Arguments: []string{"id"}, Auth: client.AuthManagement, AcceptsBody: true, NeedsBody: true},
-		"commit": {Method: http.MethodPost, Path: "/api/prompt-repo/sessions/{id}/commit", Arguments: []string{"id"}, Auth: client.AuthManagement, AcceptsBody: true},
+		"commit": {Method: http.MethodPost, Path: "/api/prompt-repo/sessions/{id}/commit", Arguments: []string{"id"}, Auth: client.AuthManagement, AcceptsBody: true, NeedsBody: true},
 	}},
 	"prompt-deployments": {Description: "manage Enterprise prompt deployment strategies", Actions: crudActions("/api/prompt-repo/deployments", "id", client.AuthManagement)},
 	"logs": {Description: "query and administer inference logs", Actions: map[string]resourceAction{
@@ -64,7 +64,7 @@ var platformResources = map[string]resourceDescriptor{
 		"recalculate-cost":   {Method: http.MethodPost, Path: "/api/logs/recalculate-cost", Auth: client.AuthManagement, AcceptsBody: true},
 		"recalculate-status": {Method: http.MethodGet, Path: "/api/logs/recalculate-cost/status", Auth: client.AuthManagement},
 		"recalculate-cancel": {Method: http.MethodPost, Path: "/api/logs/recalculate-cost/cancel", Auth: client.AuthManagement, Destructive: true},
-		"delete":             {Method: http.MethodDelete, Path: "/api/logs", Auth: client.AuthManagement, AcceptsBody: true, Destructive: true},
+		"delete":             {Method: http.MethodDelete, Path: "/api/logs", Auth: client.AuthManagement, AcceptsBody: true, NeedsBody: true, Destructive: true},
 	}},
 	"mcp-logs": {Description: "query and administer MCP logs", Actions: map[string]resourceAction{
 		"list":        {Method: http.MethodGet, Path: "/api/mcp-logs", Auth: client.AuthManagement},
@@ -72,7 +72,7 @@ var platformResources = map[string]resourceDescriptor{
 		"stats":       {Method: http.MethodGet, Path: "/api/mcp-logs/stats", Auth: client.AuthManagement},
 		"histogram":   {Method: http.MethodGet, Path: "/api/mcp-logs/histogram", Auth: client.AuthManagement},
 		"filter-data": {Method: http.MethodGet, Path: "/api/mcp-logs/filterdata", Auth: client.AuthManagement},
-		"delete":      {Method: http.MethodDelete, Path: "/api/mcp-logs", Auth: client.AuthManagement, AcceptsBody: true, Destructive: true},
+		"delete":      {Method: http.MethodDelete, Path: "/api/mcp-logs", Auth: client.AuthManagement, AcceptsBody: true, NeedsBody: true, Destructive: true},
 	}},
 	"mcp-clients": {Description: "manage MCP client connections", Actions: map[string]resourceAction{
 		"refresh-tools":   {Method: http.MethodPost, Path: "/api/mcp/client/{id}/refresh-tools", Auth: client.AuthManagement, Arguments: []string{"id"}},
