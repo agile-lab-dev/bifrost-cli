@@ -11,17 +11,19 @@ import Default from '@astrojs/starlight/components/Footer.astro';
     const { default: mermaid } = await import('mermaid');
     const figures = Array.from(blocks, (block) => {
       const source = Array.from(block.querySelectorAll('.ec-line'), (line) => line.textContent?.replace(/\n$/, '')).join('\n');
-      // A press enlarges the diagram, which then scrolls.
-      const figure = document.createElement('button');
-      figure.type = 'button';
+      const figure = document.createElement('div');
       figure.className = 'bf-diagram not-content';
-      figure.title = 'Zoom the diagram';
-      figure.setAttribute('aria-pressed', 'false');
-      figure.addEventListener('click', () =>
-        figure.setAttribute('aria-pressed', String(figure.getAttribute('aria-pressed') !== 'true')),
-      );
-      block.closest('.expressive-code')!.replaceWith(figure);
-      return { figure, source };
+      // A press enlarges the diagram, which then scrolls.
+      const zoom = document.createElement('button');
+      zoom.type = 'button';
+      zoom.textContent = 'Zoom the diagram';
+      zoom.setAttribute('aria-pressed', 'false');
+      const canvas = document.createElement('div');
+      const toggle = () => zoom.setAttribute('aria-pressed', String(zoom.getAttribute('aria-pressed') !== 'true'));
+      zoom.addEventListener('click', toggle);
+      canvas.addEventListener('click', toggle);
+      figure.append(zoom, canvas);
+      return { block: block.closest('.expressive-code')!, figure, canvas, source };
     });
 
     let drawn = 0;
@@ -29,6 +31,7 @@ import Default from '@astrojs/starlight/components/Footer.astro';
       const dark = document.documentElement.dataset.theme !== 'light';
       mermaid.initialize({
         startOnLoad: false,
+        suppressErrorRendering: true,
         theme: 'base',
         themeVariables: {
           darkMode: dark,
@@ -40,8 +43,14 @@ import Default from '@astrojs/starlight/components/Footer.astro';
           lineColor: dark ? '#6cdce0' : '#007083',
         },
       });
-      for (const { figure, source } of figures) {
-        figure.innerHTML = (await mermaid.render(`bf-diagram-${drawn++}`, source)).svg;
+      for (const { block, figure, canvas, source } of figures) {
+        // The source stays on the page unless its diagram draws.
+        try {
+          canvas.innerHTML = (await mermaid.render(`bf-diagram-${drawn++}`, source)).svg;
+          if (!figure.isConnected) block.replaceWith(figure);
+        } catch (error) {
+          console.error(error);
+        }
       }
     };
     await draw();

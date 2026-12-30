@@ -105,13 +105,8 @@ h2 code {
   }
 }
 
-.bf-diagram {
-  display: block;
-  width: 100%;
+.bf-diagram > div {
   overflow-x: auto;
-  padding: 0;
-  border: 0;
-  background: none;
   cursor: zoom-in;
 }
 
@@ -120,11 +115,11 @@ h2 code {
   margin-inline: auto;
 }
 
-.bf-diagram[aria-pressed='true'] {
+.bf-diagram:has([aria-pressed='true']) > div {
   cursor: zoom-out;
 }
 
-.bf-diagram[aria-pressed='true'] svg {
+.bf-diagram:has([aria-pressed='true']) svg {
   min-width: 90rem;
 }
 

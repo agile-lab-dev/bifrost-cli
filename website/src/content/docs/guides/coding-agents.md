@@ -107,6 +107,11 @@ claude --bare --settings ~/.claude/settings.json
 bifrost claude -- --bare
 ```
 
+When the launcher starts Claude Code, it adds an MCP server named `bifrost`, with
+your virtual key if you have one. The server stays after the session and after
+`unconfigure`. Remove it with `claude mcp remove bifrost` from the same
+directory. For other agents the launcher prints the `/mcp` URL.
+
 A Claude Code configured by an earlier version keeps its key in `settings.json`
 until you rerun `configure claude` or `unconfigure claude`. The launcher's MCP
 attach still passes the virtual key to `claude mcp add-json`, which saves it in

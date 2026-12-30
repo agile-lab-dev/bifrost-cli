@@ -1,87 +1,12 @@
 {
  "agents": [
-  {
-   "id": "antigravity",
-   "label": "Antigravity CLI",
-   "aliases": [
-    "agui",
-    "agy",
-    "anti-gravity"
-   ],
-   "sso": false,
-   "helper": false,
-   "configure": true,
-   "projects": false,
-   "files": [
-    "~/.gemini/antigravity-cli/settings.json",
-    "shell startup file"
-   ]
-  },
-  {
-   "id": "claude",
-   "label": "Claude Code",
-   "aliases": [],
-   "sso": true,
-   "helper": true,
-   "configure": true,
-   "projects": true,
-   "files": [
-    "~/.claude/settings.json"
-   ]
-  },
-  {
-   "id": "codex",
-   "label": "Codex CLI",
-   "aliases": [],
-   "sso": true,
-   "helper": false,
-   "configure": true,
-   "projects": true,
-   "files": [
-    "~/.codex/config.toml"
-   ]
-  },
-  {
-   "id": "copilot",
-   "label": "GitHub Copilot CLI",
-   "aliases": [],
-   "sso": true,
-   "helper": true,
-   "configure": true,
-   "projects": true,
-   "files": [
-    "~/.copilot/providers.json",
-    "~/.copilot/settings.json"
-   ]
-  },
-  {
-   "id": "opencode",
-   "label": "Opencode",
-   "aliases": [],
-   "sso": true,
-   "helper": false,
-   "configure": true,
-   "projects": true,
-   "files": [
-    "~/.config/opencode/opencode.json"
-   ]
-  },
-  {
-   "id": "pi",
-   "label": "Pi",
-   "aliases": [],
-   "sso": true,
-   "helper": true,
-   "configure": true,
-   "projects": true,
-   "files": [
-    "~/.pi/agent/models.json",
-    "~/.pi/agent/settings.json",
-    "~/.pi/agent/extensions/bifrost-auth.ts"
-   ]
-  }
+  "Antigravity CLI",
+  "Claude Code",
+  "Codex CLI",
+  "GitHub Copilot CLI",
+  "Opencode",
+  "Pi"
  ],
- "commands": null,
  "flags": [
   {
    "name": "--context NAME",
@@ -172,13 +97,13 @@
     {
      "method": "DELETE",
      "path": "/api/governance/access-profiles/{profile_id}",
-     "command": "bifrost access-profiles delete \u003cprofile-id\u003e --yes",
+     "command": "bifrost access-profiles delete \u003cprofile-id\u003e",
      "destructive": true
     },
     {
      "method": "DELETE",
      "path": "/api/governance/access-profiles/{profile_id}/roles/{role_id}",
-     "command": "bifrost access-profiles detach-role \u003cprofile-id\u003e \u003crole-id\u003e --yes",
+     "command": "bifrost access-profiles detach-role \u003cprofile-id\u003e \u003crole-id\u003e",
      "destructive": true
     },
     {
@@ -220,7 +145,7 @@
     {
      "method": "POST",
      "path": "/api/adaptive-routing/conditions/clear",
-     "command": "bifrost adaptive-routing clear-conditions --body '\u003cjson\u003e' --yes",
+     "command": "bifrost adaptive-routing clear-conditions --body '\u003cjson\u003e'",
      "destructive": true
     },
     {
@@ -308,13 +233,13 @@
     {
      "method": "DELETE",
      "path": "/api/agents/{name}",
-     "command": "bifrost agent-gateway delete \u003cname\u003e --yes",
+     "command": "bifrost agent-gateway delete \u003cname\u003e",
      "destructive": true
     },
     {
      "method": "DELETE",
      "path": "/api/agents/push-configs/{agent}/{task}/{config}",
-     "command": "bifrost agent-gateway delete-push-config \u003cagent\u003e \u003ctask\u003e \u003cconfig\u003e --yes",
+     "command": "bifrost agent-gateway delete-push-config \u003cagent\u003e \u003ctask\u003e \u003cconfig\u003e",
      "destructive": true
     },
     {
@@ -356,7 +281,7 @@
     {
      "method": "DELETE",
      "path": "/api/agents/history",
-     "command": "bifrost agent-history delete --body '\u003cjson\u003e' --yes",
+     "command": "bifrost agent-history delete --body '\u003cjson\u003e'",
      "destructive": true
     },
     {
@@ -403,7 +328,7 @@
     {
      "method": "DELETE",
      "path": "/api/alerting/channels/{id}",
-     "command": "bifrost alert-channels delete \u003cid\u003e --yes",
+     "command": "bifrost alert-channels delete \u003cid\u003e",
      "destructive": true
     },
     {
@@ -446,7 +371,7 @@
     {
      "method": "DELETE",
      "path": "/api/alerting/rules/{id}",
-     "command": "bifrost alert-rules delete \u003cid\u003e --yes",
+     "command": "bifrost alert-rules delete \u003cid\u003e",
      "destructive": true
     },
     {
@@ -514,7 +439,7 @@
     {
      "method": "DELETE",
      "path": "/api/branding",
-     "command": "bifrost branding reset --yes",
+     "command": "bifrost branding reset",
      "destructive": true
     },
     {
@@ -593,7 +518,7 @@
     {
      "method": "DELETE",
      "path": "/api/governance/business-units/{business_unit_id}/access-profile/budgets/{budget_id}/override",
-     "command": "bifrost business-units clear-access-profile-budget-override \u003cbusiness-unit-id\u003e \u003cbudget-id\u003e --yes",
+     "command": "bifrost business-units clear-access-profile-budget-override \u003cbusiness-unit-id\u003e \u003cbudget-id\u003e",
      "destructive": true
     },
     {
@@ -614,25 +539,25 @@
     {
      "method": "DELETE",
      "path": "/api/governance/business-units/{business_unit_id}",
-     "command": "bifrost business-units delete \u003cbusiness-unit-id\u003e --yes",
+     "command": "bifrost business-units delete \u003cbusiness-unit-id\u003e",
      "destructive": true
     },
     {
      "method": "DELETE",
      "path": "/api/governance/business-units/{business_unit_id}/governance",
-     "command": "bifrost business-units delete-governance \u003cbusiness-unit-id\u003e --yes",
+     "command": "bifrost business-units delete-governance \u003cbusiness-unit-id\u003e",
      "destructive": true
     },
     {
      "method": "DELETE",
      "path": "/api/governance/business-units/{business_unit_id}/access-profile",
-     "command": "bifrost business-units detach-access-profile \u003cbusiness-unit-id\u003e --yes",
+     "command": "bifrost business-units detach-access-profile \u003cbusiness-unit-id\u003e",
      "destructive": true
     },
     {
      "method": "DELETE",
      "path": "/api/governance/business-units/{business_unit_id}/customers/{customer_id}",
-     "command": "bifrost business-units detach-customer \u003cbusiness-unit-id\u003e \u003ccustomer-id\u003e --yes",
+     "command": "bifrost business-units detach-customer \u003cbusiness-unit-id\u003e \u003ccustomer-id\u003e",
      "destructive": true
     },
     {
@@ -648,7 +573,7 @@
     {
      "method": "POST",
      "path": "/api/governance/business-units/{business_unit_id}/access-profile/migrate",
-     "command": "bifrost business-units migrate-access-profile \u003cbusiness-unit-id\u003e --body '\u003cjson\u003e' --yes",
+     "command": "bifrost business-units migrate-access-profile \u003cbusiness-unit-id\u003e --body '\u003cjson\u003e'",
      "destructive": true
     },
     {
@@ -659,7 +584,7 @@
     {
      "method": "DELETE",
      "path": "/api/governance/business-units/{business_unit_id}/users/{user_id}",
-     "command": "bifrost business-units remove-user \u003cbusiness-unit-id\u003e \u003cuser-id\u003e --yes",
+     "command": "bifrost business-units remove-user \u003cbusiness-unit-id\u003e \u003cuser-id\u003e",
      "destructive": true
     },
     {
@@ -691,7 +616,7 @@
     {
      "method": "DELETE",
      "path": "/api/circuit-breaker/policies/{name}",
-     "command": "bifrost circuit-breakers delete \u003cname\u003e --yes",
+     "command": "bifrost circuit-breakers delete \u003cname\u003e",
      "destructive": true
     },
     {
@@ -738,7 +663,7 @@
     {
      "method": "DELETE",
      "path": "/api/cluster/ghost-nodes",
-     "command": "bifrost cluster remove-ghost-nodes --yes",
+     "command": "bifrost cluster remove-ghost-nodes",
      "destructive": true
     }
    ]
@@ -750,7 +675,7 @@
     {
      "method": "DELETE",
      "path": "/api/routing/complexity-analyzer-generations/{namespace}",
-     "command": "bifrost complexity-analyzer delete-generation \u003cnamespace\u003e --yes",
+     "command": "bifrost complexity-analyzer delete-generation \u003cnamespace\u003e",
      "destructive": true
     },
     {
@@ -772,7 +697,7 @@
     {
      "method": "DELETE",
      "path": "/api/providers/{provider}/keys/{key_id}",
-     "command": "bifrost credentials delete \u003cprovider\u003e \u003ckey-id\u003e --yes",
+     "command": "bifrost credentials delete \u003cprovider\u003e \u003ckey-id\u003e",
      "destructive": true
     },
     {
@@ -829,7 +754,7 @@
     {
      "method": "DELETE",
      "path": "/api/governance/customers/{customer_id}/access-profile/budgets/{budget_id}/override",
-     "command": "bifrost customers clear-access-profile-budget-override \u003ccustomer-id\u003e \u003cbudget-id\u003e --yes",
+     "command": "bifrost customers clear-access-profile-budget-override \u003ccustomer-id\u003e \u003cbudget-id\u003e",
      "destructive": true
     },
     {
@@ -840,13 +765,13 @@
     {
      "method": "DELETE",
      "path": "/api/governance/customers/{customer_id}",
-     "command": "bifrost customers delete \u003ccustomer-id\u003e --yes",
+     "command": "bifrost customers delete \u003ccustomer-id\u003e",
      "destructive": true
     },
     {
      "method": "DELETE",
      "path": "/api/governance/customers/{customer_id}/access-profile",
-     "command": "bifrost customers detach-access-profile \u003ccustomer-id\u003e --yes",
+     "command": "bifrost customers detach-access-profile \u003ccustomer-id\u003e",
      "destructive": true
     },
     {
@@ -862,7 +787,7 @@
     {
      "method": "POST",
      "path": "/api/governance/customers/{customer_id}/access-profile/migrate",
-     "command": "bifrost customers migrate-access-profile \u003ccustomer-id\u003e --body '\u003cjson\u003e' --yes",
+     "command": "bifrost customers migrate-access-profile \u003ccustomer-id\u003e --body '\u003cjson\u003e'",
      "destructive": true
     },
     {
@@ -894,7 +819,7 @@
     {
      "method": "DELETE",
      "path": "/api/devices/{id}",
-     "command": "bifrost devices delete \u003cid\u003e --yes",
+     "command": "bifrost devices delete \u003cid\u003e",
      "destructive": true
     },
     {
@@ -936,13 +861,13 @@
     {
      "method": "POST",
      "path": "/api/edge/ca/generate",
-     "command": "bifrost edge generate-ca --yes",
+     "command": "bifrost edge generate-ca",
      "destructive": true
     },
     {
      "method": "POST",
      "path": "/api/edge/ca/import",
-     "command": "bifrost edge import-ca --body '\u003cjson\u003e' --yes",
+     "command": "bifrost edge import-ca --body '\u003cjson\u003e'",
      "destructive": true
     },
     {
@@ -953,13 +878,13 @@
     {
      "method": "DELETE",
      "path": "/api/edge/config/domains/{domain}",
-     "command": "bifrost edge remove-domain \u003cdomain\u003e --yes",
+     "command": "bifrost edge remove-domain \u003cdomain\u003e",
      "destructive": true
     },
     {
      "method": "POST",
      "path": "/api/edge/ca/rotate",
-     "command": "bifrost edge rotate-ca --yes",
+     "command": "bifrost edge rotate-ca",
      "destructive": true
     },
     {
@@ -1033,7 +958,7 @@
     {
      "method": "DELETE",
      "path": "/api/governance/providers/{provider_name}",
-     "command": "bifrost governance-providers delete \u003cprovider-name\u003e --yes",
+     "command": "bifrost governance-providers delete \u003cprovider-name\u003e",
      "destructive": true
     },
     {
@@ -1060,7 +985,7 @@
     {
      "method": "DELETE",
      "path": "/api/guardrails/rules/{id}",
-     "command": "bifrost guardrail-rules delete \u003cid\u003e --yes",
+     "command": "bifrost guardrail-rules delete \u003cid\u003e",
      "destructive": true
     },
     {
@@ -1092,7 +1017,7 @@
     {
      "method": "DELETE",
      "path": "/api/guardrails/{name}",
-     "command": "bifrost guardrails delete \u003cname\u003e --yes",
+     "command": "bifrost guardrails delete \u003cname\u003e",
      "destructive": true
     },
     {
@@ -1129,7 +1054,7 @@
     {
      "method": "DELETE",
      "path": "/api/scim/providers/{name}",
-     "command": "bifrost identity-providers delete \u003cname\u003e --yes",
+     "command": "bifrost identity-providers delete \u003cname\u003e",
      "destructive": true
     },
     {
@@ -1145,7 +1070,7 @@
     {
      "method": "POST",
      "path": "/api/scim/providers/{name}/provisioning-token/rotate",
-     "command": "bifrost identity-providers rotate-token \u003cname\u003e --yes",
+     "command": "bifrost identity-providers rotate-token \u003cname\u003e",
      "destructive": true
     },
     {
@@ -1172,7 +1097,7 @@
     {
      "method": "POST",
      "path": "/api/sidekiq/jobs/{id}/cancel",
-     "command": "bifrost jobs cancel \u003cid\u003e --yes",
+     "command": "bifrost jobs cancel \u003cid\u003e",
      "destructive": true
     },
     {
@@ -1247,13 +1172,13 @@
     {
      "method": "DELETE",
      "path": "/api/logs",
-     "command": "bifrost logs delete --yes",
+     "command": "bifrost logs delete",
      "destructive": true
     },
     {
      "method": "DELETE",
      "path": "/api/logs/user-agent-mappings/{id}",
-     "command": "bifrost logs delete-user-agent-mapping \u003cid\u003e --yes",
+     "command": "bifrost logs delete-user-agent-mapping \u003cid\u003e",
      "destructive": true
     },
     {
@@ -1289,7 +1214,7 @@
     {
      "method": "POST",
      "path": "/api/logs/recalculate-cost/cancel",
-     "command": "bifrost logs recalculate-cancel --yes",
+     "command": "bifrost logs recalculate-cancel",
      "destructive": true
     },
     {
@@ -1393,7 +1318,7 @@
     {
      "method": "DELETE",
      "path": "/api/api-keys/{id}",
-     "command": "bifrost management-keys delete \u003cid\u003e --yes",
+     "command": "bifrost management-keys delete \u003cid\u003e",
      "destructive": true
     },
     {
@@ -1430,7 +1355,7 @@
     {
      "method": "DELETE",
      "path": "/api/mcp/client/{id}",
-     "command": "bifrost mcp-clients delete \u003cid\u003e --yes",
+     "command": "bifrost mcp-clients delete \u003cid\u003e",
      "destructive": true
     },
     {
@@ -1502,7 +1427,7 @@
     {
      "method": "DELETE",
      "path": "/api/mcp/library/{id}",
-     "command": "bifrost mcp-library delete \u003cid\u003e --yes",
+     "command": "bifrost mcp-library delete \u003cid\u003e",
      "destructive": true
     },
     {
@@ -1529,7 +1454,7 @@
     {
      "method": "DELETE",
      "path": "/api/mcp-logs",
-     "command": "bifrost mcp-logs delete --yes",
+     "command": "bifrost mcp-logs delete",
      "destructive": true
     },
     {
@@ -1576,7 +1501,7 @@
     {
      "method": "DELETE",
      "path": "/api/mcp/sessions/{id}",
-     "command": "bifrost mcp-sessions revoke \u003cid\u003e --yes",
+     "command": "bifrost mcp-sessions revoke \u003cid\u003e",
      "destructive": true
     }
    ]
@@ -1593,7 +1518,7 @@
     {
      "method": "DELETE",
      "path": "/api/governance/model-configs/{mc_id}",
-     "command": "bifrost model-configs delete \u003cmc-id\u003e --yes",
+     "command": "bifrost model-configs delete \u003cmc-id\u003e",
      "destructive": true
     },
     {
@@ -1672,7 +1597,7 @@
     {
      "method": "POST",
      "path": "/api/governance/users/me/budget-requests/{request_id}/cancel",
-     "command": "bifrost my-budget-requests cancel \u003crequest-id\u003e --yes",
+     "command": "bifrost my-budget-requests cancel \u003crequest-id\u003e",
      "destructive": true
     },
     {
@@ -1704,7 +1629,7 @@
     {
      "method": "DELETE",
      "path": "/api/network-trust",
-     "command": "bifrost network-trust remove --body '\u003cjson\u003e' --yes",
+     "command": "bifrost network-trust remove --body '\u003cjson\u003e'",
      "destructive": true
     }
    ]
@@ -1737,7 +1662,7 @@
     {
      "method": "DELETE",
      "path": "/api/oauth2/sessions/{id}",
-     "command": "bifrost oauth2-sessions revoke \u003cid\u003e --yes",
+     "command": "bifrost oauth2-sessions revoke \u003cid\u003e",
      "destructive": true
     }
    ]
@@ -1785,7 +1710,7 @@
     {
      "method": "DELETE",
      "path": "/api/plugins/{name}",
-     "command": "bifrost plugins delete \u003cname\u003e --yes",
+     "command": "bifrost plugins delete \u003cname\u003e",
      "destructive": true
     },
     {
@@ -1822,7 +1747,7 @@
     {
      "method": "DELETE",
      "path": "/api/governance/pricing-overrides/{id}",
-     "command": "bifrost pricing-overrides delete \u003cid\u003e --yes",
+     "command": "bifrost pricing-overrides delete \u003cid\u003e",
      "destructive": true
     },
     {
@@ -1854,7 +1779,7 @@
     {
      "method": "DELETE",
      "path": "/api/governance/projects/{project_id}",
-     "command": "bifrost projects delete \u003cproject-id\u003e --yes",
+     "command": "bifrost projects delete \u003cproject-id\u003e",
      "destructive": true
     },
     {
@@ -1875,7 +1800,7 @@
     {
      "method": "DELETE",
      "path": "/api/governance/projects/{project_id}/members/{member_id}",
-     "command": "bifrost projects remove-member \u003cproject-id\u003e \u003cmember-id\u003e --yes",
+     "command": "bifrost projects remove-member \u003cproject-id\u003e \u003cmember-id\u003e",
      "destructive": true
     },
     {
@@ -1902,7 +1827,7 @@
     {
      "method": "DELETE",
      "path": "/api/prompt-repo/deployments/{id}",
-     "command": "bifrost prompt-deployments delete \u003cid\u003e --yes",
+     "command": "bifrost prompt-deployments delete \u003cid\u003e",
      "destructive": true
     },
     {
@@ -1934,7 +1859,7 @@
     {
      "method": "DELETE",
      "path": "/api/prompt-repo/folders/{id}",
-     "command": "bifrost prompt-folders delete \u003cid\u003e --yes",
+     "command": "bifrost prompt-folders delete \u003cid\u003e",
      "destructive": true
     },
     {
@@ -1966,7 +1891,7 @@
     {
      "method": "DELETE",
      "path": "/api/prompt-repo/sessions/{id}",
-     "command": "bifrost prompt-sessions delete \u003cid\u003e --yes",
+     "command": "bifrost prompt-sessions delete \u003cid\u003e",
      "destructive": true
     },
     {
@@ -1993,7 +1918,7 @@
     {
      "method": "DELETE",
      "path": "/api/prompt-repo/versions/{id}",
-     "command": "bifrost prompt-versions delete \u003cid\u003e --yes",
+     "command": "bifrost prompt-versions delete \u003cid\u003e",
      "destructive": true
     },
     {
@@ -2025,7 +1950,7 @@
     {
      "method": "DELETE",
      "path": "/api/prompt-repo/prompts/{id}",
-     "command": "bifrost prompts delete \u003cid\u003e --yes",
+     "command": "bifrost prompts delete \u003cid\u003e",
      "destructive": true
     },
     {
@@ -2067,7 +1992,7 @@
     {
      "method": "DELETE",
      "path": "/api/providers/{provider}",
-     "command": "bifrost providers delete \u003cprovider\u003e --yes",
+     "command": "bifrost providers delete \u003cprovider\u003e",
      "destructive": true
     },
     {
@@ -2104,7 +2029,7 @@
     {
      "method": "POST",
      "path": "/api/scim/provision/import",
-     "command": "bifrost provisioning import --body '\u003cjson\u003e' --yes",
+     "command": "bifrost provisioning import --body '\u003cjson\u003e'",
      "destructive": true
     },
     {
@@ -2120,7 +2045,7 @@
     {
      "method": "POST",
      "path": "/api/scim/provision/reconcile",
-     "command": "bifrost provisioning reconcile --body '\u003cjson\u003e' --yes",
+     "command": "bifrost provisioning reconcile --body '\u003cjson\u003e'",
      "destructive": true
     },
     {
@@ -2136,19 +2061,19 @@
     {
      "method": "POST",
      "path": "/api/scim/provision/sync",
-     "command": "bifrost provisioning sync --body '\u003cjson\u003e' --yes",
+     "command": "bifrost provisioning sync --body '\u003cjson\u003e'",
      "destructive": true
     },
     {
      "method": "POST",
      "path": "/api/scim/provision/sync-business-units",
-     "command": "bifrost provisioning sync-business-units --body '\u003cjson\u003e' --yes",
+     "command": "bifrost provisioning sync-business-units --body '\u003cjson\u003e'",
      "destructive": true
     },
     {
      "method": "POST",
      "path": "/api/scim/provision/sync-teams",
-     "command": "bifrost provisioning sync-teams --body '\u003cjson\u003e' --yes",
+     "command": "bifrost provisioning sync-teams --body '\u003cjson\u003e'",
      "destructive": true
     }
    ]
@@ -2208,7 +2133,7 @@
     {
      "method": "POST",
      "path": "/v1/responses/{response_id}/cancel",
-     "command": "bifrost responses cancel \u003cresponse-id\u003e --yes",
+     "command": "bifrost responses cancel \u003cresponse-id\u003e",
      "destructive": true
     },
     {
@@ -2229,7 +2154,7 @@
     {
      "method": "DELETE",
      "path": "/v1/responses/{response_id}",
-     "command": "bifrost responses delete \u003cresponse-id\u003e --yes",
+     "command": "bifrost responses delete \u003cresponse-id\u003e",
      "destructive": true
     },
     {
@@ -2256,7 +2181,7 @@
     {
      "method": "DELETE",
      "path": "/api/governance/rbac/roles/{role_id}",
-     "command": "bifrost roles delete \u003crole-id\u003e --yes",
+     "command": "bifrost roles delete \u003crole-id\u003e",
      "destructive": true
     },
     {
@@ -2319,7 +2244,7 @@
     {
      "method": "DELETE",
      "path": "/api/rss/feeds/{id}",
-     "command": "bifrost rss-feeds delete \u003cid\u003e --yes",
+     "command": "bifrost rss-feeds delete \u003cid\u003e",
      "destructive": true
     },
     {
@@ -2351,7 +2276,7 @@
     {
      "method": "DELETE",
      "path": "/api/skills/files/orphans",
-     "command": "bifrost skills cleanup-files --yes",
+     "command": "bifrost skills cleanup-files",
      "destructive": true
     },
     {
@@ -2362,7 +2287,7 @@
     {
      "method": "DELETE",
      "path": "/api/skills/{id}",
-     "command": "bifrost skills delete \u003cid\u003e --yes",
+     "command": "bifrost skills delete \u003cid\u003e",
      "destructive": true
     },
     {
@@ -2429,7 +2354,7 @@
     {
      "method": "DELETE",
      "path": "/api/governance/teams/{team_id}/access-profile/budgets/{budget_id}/override",
-     "command": "bifrost teams clear-access-profile-budget-override \u003cteam-id\u003e \u003cbudget-id\u003e --yes",
+     "command": "bifrost teams clear-access-profile-budget-override \u003cteam-id\u003e \u003cbudget-id\u003e",
      "destructive": true
     },
     {
@@ -2445,19 +2370,19 @@
     {
      "method": "DELETE",
      "path": "/api/governance/teams/{team_id}",
-     "command": "bifrost teams delete \u003cteam-id\u003e --yes",
+     "command": "bifrost teams delete \u003cteam-id\u003e",
      "destructive": true
     },
     {
      "method": "DELETE",
      "path": "/api/governance/teams/{team_id}/access-profile",
-     "command": "bifrost teams detach-access-profile \u003cteam-id\u003e --yes",
+     "command": "bifrost teams detach-access-profile \u003cteam-id\u003e",
      "destructive": true
     },
     {
      "method": "DELETE",
      "path": "/api/governance/teams/{team_id}/customers/{customer_id}",
-     "command": "bifrost teams detach-customer \u003cteam-id\u003e \u003ccustomer-id\u003e --yes",
+     "command": "bifrost teams detach-customer \u003cteam-id\u003e \u003ccustomer-id\u003e",
      "destructive": true
     },
     {
@@ -2478,7 +2403,7 @@
     {
      "method": "POST",
      "path": "/api/governance/teams/{team_id}/access-profile/migrate",
-     "command": "bifrost teams migrate-access-profile \u003cteam-id\u003e --body '\u003cjson\u003e' --yes",
+     "command": "bifrost teams migrate-access-profile \u003cteam-id\u003e --body '\u003cjson\u003e'",
      "destructive": true
     },
     {
@@ -2489,7 +2414,7 @@
     {
      "method": "DELETE",
      "path": "/api/governance/teams/{team_id}/members/{user_id}",
-     "command": "bifrost teams remove-member \u003cteam-id\u003e \u003cuser-id\u003e --yes",
+     "command": "bifrost teams remove-member \u003cteam-id\u003e \u003cuser-id\u003e",
      "destructive": true
     },
     {
@@ -2516,7 +2441,7 @@
     {
      "method": "DELETE",
      "path": "/api/governance/users/{user_id}",
-     "command": "bifrost users delete \u003cuser-id\u003e --yes",
+     "command": "bifrost users delete \u003cuser-id\u003e",
      "destructive": true
     },
     {
@@ -2588,7 +2513,7 @@
     {
      "method": "DELETE",
      "path": "/v1/videos/{video_id}",
-     "command": "bifrost videos delete \u003cvideo-id\u003e --yes",
+     "command": "bifrost videos delete \u003cvideo-id\u003e",
      "destructive": true
     },
     {
@@ -2645,19 +2570,19 @@
     {
      "method": "DELETE",
      "path": "/api/governance/virtual-keys/{vk_id}",
-     "command": "bifrost virtual-keys delete \u003cvk-id\u003e --yes",
+     "command": "bifrost virtual-keys delete \u003cvk-id\u003e",
      "destructive": true
     },
     {
      "method": "DELETE",
      "path": "/api/governance/virtual-keys/{vk_id}/budgets/{budget_id}/override",
-     "command": "bifrost virtual-keys delete-budget-override \u003cvk-id\u003e \u003cbudget-id\u003e --yes",
+     "command": "bifrost virtual-keys delete-budget-override \u003cvk-id\u003e \u003cbudget-id\u003e",
      "destructive": true
     },
     {
      "method": "DELETE",
      "path": "/api/governance/virtual-keys/{vk_id}/users/{user_id}",
-     "command": "bifrost virtual-keys detach-user \u003cvk-id\u003e \u003cuser-id\u003e --yes",
+     "command": "bifrost virtual-keys detach-user \u003cvk-id\u003e \u003cuser-id\u003e",
      "destructive": true
     },
     {
@@ -2693,13 +2618,13 @@
     {
      "method": "POST",
      "path": "/api/governance/virtual-keys/{vk_id}/rotate",
-     "command": "bifrost virtual-keys rotate \u003cvk-id\u003e --yes",
+     "command": "bifrost virtual-keys rotate \u003cvk-id\u003e",
      "destructive": true
     },
     {
      "method": "POST",
      "path": "/api/governance/virtual-keys/rotate",
-     "command": "bifrost virtual-keys rotate-all --yes",
+     "command": "bifrost virtual-keys rotate-all",
      "destructive": true
     },
     {
@@ -2741,13 +2666,13 @@
     {
      "method": "DELETE",
      "path": "/api/mcp/virtual-mcps/{id}",
-     "command": "bifrost virtual-mcps delete \u003cid\u003e --yes",
+     "command": "bifrost virtual-mcps delete \u003cid\u003e",
      "destructive": true
     },
     {
      "method": "DELETE",
      "path": "/api/mcp/virtual-mcps/{id}/virtual-keys/{vk_id}",
-     "command": "bifrost virtual-mcps detach-key \u003cid\u003e \u003cvk-id\u003e --yes",
+     "command": "bifrost virtual-mcps detach-key \u003cid\u003e \u003cvk-id\u003e",
      "destructive": true
     },
     {
@@ -2790,7 +2715,7 @@
     {
      "method": "DELETE",
      "path": "/api/warp/conversations/{id}",
-     "command": "bifrost warp-conversations delete \u003cid\u003e --yes",
+     "command": "bifrost warp-conversations delete \u003cid\u003e",
      "destructive": true
     },
     {
@@ -2822,7 +2747,7 @@
     {
      "method": "POST",
      "path": "/api/warp/log-index/backfill/cancel",
-     "command": "bifrost warp-log-index cancel-backfill --yes",
+     "command": "bifrost warp-log-index cancel-backfill",
      "destructive": true
     },
     {
@@ -2844,7 +2769,7 @@
     {
      "method": "DELETE",
      "path": "/api/webhooks/{id}",
-     "command": "bifrost webhooks delete \u003cid\u003e --yes",
+     "command": "bifrost webhooks delete \u003cid\u003e",
      "destructive": true
     },
     {
@@ -2865,13 +2790,13 @@
     {
      "method": "POST",
      "path": "/api/webhooks/deliveries/{id}/redeliver",
-     "command": "bifrost webhooks redeliver \u003cid\u003e --yes",
+     "command": "bifrost webhooks redeliver \u003cid\u003e",
      "destructive": true
     },
     {
      "method": "POST",
      "path": "/api/webhooks/{id}/rotate-secret",
-     "command": "bifrost webhooks rotate-secret \u003cid\u003e --yes",
+     "command": "bifrost webhooks rotate-secret \u003cid\u003e",
      "destructive": true
     },
     {

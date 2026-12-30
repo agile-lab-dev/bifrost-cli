@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -158,21 +159,19 @@ func Exclude() error {
 
 // DefaultBase returns the branch a new worktree branches from: the first of
 // origin/main, origin/master, origin/develop and origin/dev that exists, then
-// the alphabetically first origin branch, and the current branch when there
-// are no origin branches. The chosen base is never remembered.
+// origin's default branch, then the alphabetically first origin branch, and the
+// current branch when there are no origin branches. The chosen base is never
+// remembered.
 func DefaultBase() string {
-	if refs, err := git("for-each-ref", "--format=%(refname:short)", "refs/remotes/origin"); err == nil {
-		branches := strings.Fields(refs)
-		for _, preferred := range []string{"origin/main", "origin/master", "origin/develop", "origin/dev"} {
-			for _, branch := range branches {
-				if branch == preferred {
-					return branch
-				}
+	if branches := originBranches(); len(branches) > 0 {
+		head, _ := git("symbolic-ref", "--quiet", "refs/remotes/origin/HEAD")
+		head = strings.TrimPrefix(head, "refs/remotes/")
+		for _, preferred := range []string{"origin/main", "origin/master", "origin/develop", "origin/dev", head} {
+			if slices.Contains(branches, preferred) {
+				return preferred
 			}
 		}
-		if len(branches) > 0 {
-			return branches[0] // for-each-ref sorts them
-		}
+		return branches[0]
 	}
 	if current, err := git("rev-parse", "--abbrev-ref", "HEAD"); err == nil && current != "HEAD" {
 		return current
@@ -195,14 +194,22 @@ func Bases() []string {
 			}
 		}
 	}
-	if refs, err := git("for-each-ref", "--format=%(refname:short)", "refs/remotes/origin"); err == nil {
-		for _, name := range strings.Fields(refs) {
-			if name != def && name != "origin/HEAD" {
-				out = append(out, name)
-			}
+	for _, name := range originBranches() {
+		if name != def {
+			out = append(out, name)
 		}
 	}
 	return out
+}
+
+// originBranches returns origin's branches, sorted, without the symbolic
+// origin/HEAD, whose short name is just "origin".
+func originBranches() []string {
+	refs, err := git("for-each-ref", "--format=%(if)%(symref)%(then)%(else)%(refname:short)%(end)", "refs/remotes/origin")
+	if err != nil {
+		return nil
+	}
+	return strings.Fields(refs)
 }
 
 // LocalBase is the base to preselect when its remote ref cannot be fetched:

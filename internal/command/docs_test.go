@@ -195,7 +195,11 @@ func TestDocsAgentFiles(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the documented paths are the Unix ones")
 	}
-	home := emptyHome(t)
+	home := t.TempDir()
+	testenv.SetHome(t, home)
+	for _, name := range overrideVariables {
+		t.Setenv(name, "")
+	}
 	var rows [][]string
 	for _, id := range harness.IDs() {
 		if agent, _ := harness.Get(id); agent.SupportsConfigure() {
@@ -208,32 +212,8 @@ func TestDocsAgentFiles(t *testing.T) {
 		testenv.MarkdownTable([]string{"Agent", "Files written by `configure`", "Moved by"}, rows))
 }
 
-// emptyHome makes an empty home the caller's, with no variable that moves files.
-func emptyHome(t *testing.T) string {
-	t.Helper()
-	home := t.TempDir()
-	testenv.SetHome(t, home)
-	for _, name := range overrideVariables {
-		t.Setenv(name, "")
-	}
-	return home
-}
-
-// configFiles lists the files of an agent for a table.
+// configFiles names the files of an agent relative to home.
 func configFiles(t *testing.T, home, id string) string {
-	t.Helper()
-	var files []string
-	for _, name := range configFileNames(t, home, id) {
-		if strings.HasPrefix(name, "~") {
-			name = code(name)
-		}
-		files = append(files, name)
-	}
-	return strings.Join(files, ", ")
-}
-
-// configFileNames names the files of an agent relative to home.
-func configFileNames(t *testing.T, home, id string) []string {
 	t.Helper()
 	t.Setenv("SHELL", "/bin/bash")
 	var files []string
@@ -246,9 +226,9 @@ func configFileNames(t *testing.T, home, id string) []string {
 		if err != nil {
 			t.Fatal(err)
 		}
-		files = append(files, "~/"+filepath.ToSlash(relative))
+		files = append(files, code("~/"+filepath.ToSlash(relative)))
 	}
-	return files
+	return strings.Join(files, ", ")
 }
 
 // movedBy names the override variables that change the files of an agent.

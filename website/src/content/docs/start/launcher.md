@@ -61,8 +61,8 @@ When a newer Bifrost version exists, the launcher says so and `y` installs it.
 ## Starting an agent
 
 - Bifrost offers to install a missing agent with npm. Antigravity shows manual instructions.
-- Claude Code gets an MCP server named `bifrost`, with your virtual key if you have one. It stays after the session and after
-  `unconfigure`. Remove it with `claude mcp remove bifrost` from the same directory. Other agents get the `/mcp` URL printed.
+- The launcher also connects the agent to the gateway's MCP server: see
+  [Coding agents](/bifrost-cli/guides/coding-agents/#launch-and-configure).
 - When the agent exits, the launcher opens again.
 
 ## Saving changes

@@ -5,17 +5,17 @@ import { base } from '../lib/site';
 import { snippet } from '../lib/snippet';
 import gettingStarted from '../content/docs/start/getting-started.md?raw';
 import worktrees from '../content/docs/guides/worktrees.md?raw';
-import Bridge from './Bridge.astro';
 import Code from './Code.astro';
 import Explorer from './Explorer.astro';
 import Launcher from './Launcher.astro';
 import '../styles/home.css';
 
-const names = reference.agents.map((agent) => agent.label);
+const names = reference.agents;
 // Titles and descriptions are the pages' own; an unknown slug fails the build.
 const docs = await getCollection('docs');
 const pages = [
   'start/launcher',
+  'guides/coding-agents',
   'guides/contexts',
   'guides/models-and-pricing',
   'guides/enterprise-sso',
@@ -43,11 +43,6 @@ const pages = [
       </p>
     </div>
     <Launcher />
-  </section>
-
-  <section>
-    <h2>Pick your agent</h2>
-    <Bridge />
   </section>
 
   <section class="split">
