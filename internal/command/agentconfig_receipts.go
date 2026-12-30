@@ -30,8 +30,9 @@ type configReceipt struct {
 	// InheritedEnv holds pre-Bifrost values of variables that Original shows
 	// as another context wrote them; nil means absent.
 	InheritedEnv map[string]any `json:"inherited_env,omitempty"`
-	// MCPServer is the user-scope MCP server that configure saved in Claude Code.
-	MCPServer *mcp.Server `json:"mcp_server,omitempty"`
+	// MCPServers are the user-scope MCP servers that configure saved in Claude
+	// Code, by the CLAUDE_CONFIG_DIR it ran with; "" is the default.
+	MCPServers map[string]mcp.Server `json:"mcp_servers,omitempty"`
 }
 
 // configSnapshot records the original and configured state of one exact file.

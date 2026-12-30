@@ -1,6 +1,7 @@
 package command
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -25,14 +26,10 @@ func TestConfigureClaudeAddsAndRemovesTheUserMCPServer(t *testing.T) {
 	store["test:virtual-key"] = "sk-bf-test"
 	saved := filepath.Join(home, ".claude.json")
 	var calls []string
-	// The fake keeps the entry where Claude Code would.
+	fake := userScope(t, home)
 	runner.runClaude = func(cmd *exec.Cmd) ([]byte, error) {
 		calls = append(calls, strings.Join(cmd.Args[1:3], " "))
-		body := `{}`
-		if cmd.Args[2] == "add-json" {
-			body = `{"mcpServers":{"bifrost":` + cmd.Args[len(cmd.Args)-1] + `}}`
-		}
-		return nil, os.WriteFile(saved, []byte(body), 0o600)
+		return fake(cmd)
 	}
 
 	runOK(t, runner, "configure", "claude")
@@ -95,5 +92,104 @@ func TestPrintTokenAsHeaders(t *testing.T) {
 				t.Errorf("stdout = %q, want %q", out, test.want)
 			}
 		})
+	}
+}
+
+// userScope fakes `claude mcp` for the user scope, in the configuration
+// directory that the command runs with.
+func userScope(t *testing.T, home string) mcp.Run {
+	return func(cmd *exec.Cmd) ([]byte, error) {
+		dir := home
+		for _, entry := range cmd.Environ() {
+			if value, ok := strings.CutPrefix(entry, "CLAUDE_CONFIG_DIR="); ok && value != "" {
+				dir = value
+			}
+		}
+		body := `{}`
+		if cmd.Args[2] == "add-json" {
+			body = `{"mcpServers":{"bifrost":` + cmd.Args[len(cmd.Args)-1] + `}}`
+		}
+		return nil, os.WriteFile(filepath.Join(dir, ".claude.json"), []byte(body), 0o600)
+	}
+}
+
+func mcpFixture(t *testing.T) (*Runner, *bytes.Buffer, string) {
+	t.Helper()
+	if mcp.Managed() {
+		t.Skip("this machine has a managed-mcp.json")
+	}
+	home := t.TempDir()
+	testenv.SetHome(t, home)
+	runner, out, store := newTestRunner(t, nil)
+	store["test:virtual-key"] = "sk-bf-test"
+	store["other:virtual-key"] = "sk-bf-other"
+	runner.runClaude = userScope(t, home)
+	return runner, out, home
+}
+
+func readServer(t *testing.T, dir string) string {
+	t.Helper()
+	body, err := os.ReadFile(filepath.Join(dir, ".claude.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(body)
+}
+
+func TestUnconfigureSaysItKeptAChangedMCPServer(t *testing.T) {
+	runner, out, home := mcpFixture(t)
+	runOK(t, runner, "configure", "claude")
+	changed := `{"mcpServers":{"bifrost":{"type":"http","url":"https://mine.example/mcp"}}}`
+	if err := os.WriteFile(filepath.Join(home, ".claude.json"), []byte(changed), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	runOK(t, runner, "unconfigure", "claude")
+	if want := "MCP: kept your user-scope server 'bifrost', because it changed since configure.\n"; !strings.Contains(out.String(), want) {
+		t.Errorf("output = %q, want %q", out, want)
+	}
+	if readServer(t, home) != changed {
+		t.Error("the changed server was not kept")
+	}
+}
+
+func TestUnconfigureRemovesTheServerFromTheConfiguredDirectory(t *testing.T) {
+	runner, _, home := mcpFixture(t)
+	configured := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", configured)
+	runOK(t, runner, "configure", "claude")
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
+	runOK(t, runner, "unconfigure", "claude")
+	if got := readServer(t, configured); got != `{}` {
+		t.Errorf("configured directory = %s", got)
+	}
+	if _, err := os.Stat(filepath.Join(home, ".claude.json")); err == nil {
+		t.Error("the default directory was touched")
+	}
+}
+
+func TestUnconfigureSaysWhichContextLostTheMCPServer(t *testing.T) {
+	runner, out, _ := mcpFixture(t)
+	runOK(t, runner, "context", "add", "other", "--base-url", "https://other.example")
+	runOK(t, runner, "--context=test", "configure", "claude")
+	runOK(t, runner, "--context=other", "configure", "claude")
+	out.Reset()
+	runOK(t, runner, "--context=other", "unconfigure", "claude")
+	if want := "MCP: context \"test\" is still configured; run 'bifrost --context test configure claude' to restore its MCP server.\n"; !strings.Contains(out.String(), want) {
+		t.Errorf("output = %q, want %q", out, want)
+	}
+}
+
+func TestUnconfigureNamesOnlyContextsOfTheSameDirectory(t *testing.T) {
+	runner, out, _ := mcpFixture(t)
+	runOK(t, runner, "context", "add", "other", "--base-url", "https://other.example")
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	runOK(t, runner, "--context=test", "configure", "claude")
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	runOK(t, runner, "--context=other", "configure", "claude")
+	out.Reset()
+	runOK(t, runner, "--context=other", "unconfigure", "claude")
+	if strings.Contains(out.String(), "still configured") {
+		t.Errorf("output = %q", out)
 	}
 }

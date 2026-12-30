@@ -148,8 +148,9 @@ verified. [MCP docs](https://code.claude.com/docs/en/mcp), [managed MCP](https:/
 - A user-scope `headersHelper` needs no folder trust either; a local-scope one does. Local scope outranks user scope.
 - `mcp add-json -s user` exits 1 when the name exists there. It writes `mcpServers` in `.claude.json`, under
   `CLAUDE_CONFIG_DIR` or the home directory.
-- `mcp get` prints the local entry first, with `Scope`, `Type`, `URL`, header names, `OAuth` and `Timeout`; not
-  `headersHelper`. It connects to the server; `env.MCP_TIMEOUT` in settings outranks the variable.
+- A local server is keyed in `.claude.json` by the main checkout for a linked worktree, by the checkout for a
+  submodule or a separate git directory, and by the directory outside git. A linked worktree of the last two is
+  keyed by the common git directory.
 
 ## Claude Code settings precedence
 

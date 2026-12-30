@@ -79,7 +79,7 @@ or a default.
 | Agent | Files written by `configure` | Moved by |
 |---|---|---|
 | Antigravity CLI | `~/.gemini/antigravity-cli/settings.json`, shell startup file | `ZDOTDIR` |
-| Claude Code | `~/.claude/settings.json` | — |
+| Claude Code | `~/.claude/settings.json`, `~/.claude.json` (MCP server) | `CLAUDE_CONFIG_DIR` (`.claude.json` only) |
 | Codex CLI | `~/.codex/config.toml` | `CODEX_HOME` |
 | GitHub Copilot CLI | `~/.copilot/providers.json`, `~/.copilot/settings.json` | `COPILOT_HOME`, `COPILOT_PROVIDERS_CONFIG` |
 | Opencode | `~/.config/opencode/opencode.json` | `OPENCODE_CONFIG`, `XDG_CONFIG_HOME` |
@@ -116,18 +116,21 @@ accepts it on `/mcp`.
   `--mcp-config`. It replaces a `bifrost` server of your own for the session and
   leaves what you saved. `bifrost claude` passes none.
 - `configure claude` adds it as a user-scope server, for `claude` started directly;
-  `unconfigure claude` removes it. A user-scope `bifrost` server that you added or
-  changed is kept.
+  `unconfigure claude` removes it, from the `CLAUDE_CONFIG_DIR` that `configure`
+  used. A user-scope `bifrost` server that you added or changed is kept. There is
+  one such server: after `unconfigure` in one context, rerun `configure claude` in
+  another that needs it.
 - With a `managed-mcp.json`, your organization controls the MCP servers and Bifrost
   adds none.
 
 For other agents the launcher prints the `/mcp` URL.
 
 An earlier version saved your key in a local `bifrost` server of each project. The
-launcher removes it when you next start Claude Code there. It keeps a server with
-another type, path or header, or with OAuth or timeout settings. In other projects,
-run `claude mcp remove -s local bifrost`. A saved server without a key stays, and
-outranks the user-scope one.
+launcher removes it when you next start Claude Code there, only if it is exactly
+what was saved: an HTTP server at `/mcp` whose one header is `Bearer sk-bf-…`,
+with no other setting. It keeps anything else. In other projects, and for a key of
+another form, run `claude mcp remove -s local bifrost`. A saved server without a
+key stays, and outranks the user-scope one.
 
 A Claude Code configured by an earlier version keeps its key in `settings.json`
 until you rerun `configure claude` or `unconfigure claude`.

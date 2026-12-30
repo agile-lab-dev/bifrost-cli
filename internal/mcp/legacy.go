@@ -7,17 +7,22 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
+	"time"
 )
 
 // removeSavedKey removes the server that an earlier version saved for dir's
-// project with the virtual key in it.
+// project with the virtual key in it. When in doubt, it removes nothing.
 func removeSavedKey(ctx context.Context, stdout, stderr io.Writer, run Run, dir string) {
-	if !savesKey() {
+	// Git is asked for the project only when some project holds a key.
+	saved, err := readClaudeConfig(os.Getenv("CLAUDE_CONFIG_DIR"))
+	if err != nil || !saved.anyProject(holdsSavedKey) {
 		return
 	}
-	entry, err := getEntry(ctx, run, dir)
-	if err != nil || !holdsSavedKey(string(entry)) {
+	if !holdsSavedKey(saved.Projects[projectKey(ctx, dir)].Servers[Name]) {
 		return
 	}
 	if _, err := command(ctx, run, dir, "mcp", "remove", "-s", "local", Name); err != nil {
@@ -27,24 +32,10 @@ func removeSavedKey(ctx context.Context, stdout, stderr io.Writer, run Run, dir 
 	fmt.Fprintf(stdout, "MCP: removed the '%s' server that saved your key for this project.\n", Name)
 }
 
-// savesKey reports whether any project may still have a server with a key, so
-// that a launch asks claude only then.
-func savesKey() bool {
-	saved, err := readClaudeConfig()
-	if err != nil {
-		return true
-	}
-	for _, project := range saved.Projects {
-		if keyedEntry(project.Servers[Name]) {
-			return true
-		}
-	}
-	return false
-}
-
-// keyedEntry reports whether a saved entry has the shape of one that an earlier
-// version saved with a key.
-func keyedEntry(entry json.RawMessage) bool {
+// holdsSavedKey reports whether a saved entry is exactly what an earlier version
+// saved with a virtual key: an HTTP server at a /mcp path whose only header is
+// that key, and no other field.
+func holdsSavedKey(entry json.RawMessage) bool {
 	var saved struct {
 		Type    string            `json:"type"`
 		URL     string            `json:"url"`
@@ -52,48 +43,60 @@ func keyedEntry(entry json.RawMessage) bool {
 	}
 	decoder := json.NewDecoder(bytes.NewReader(entry))
 	decoder.DisallowUnknownFields()
-	if decoder.Decode(&saved) != nil {
+	if decoder.Decode(&saved) != nil || saved.Type != "http" || len(saved.Headers) != 1 {
 		return false
 	}
-	_, hasKey := saved.Headers["Authorization"]
-	return hasKey && len(saved.Headers) == 1 && saved.Type == "http" && atMCPPath(saved.URL)
+	address, err := url.Parse(saved.URL)
+	return err == nil && strings.HasSuffix(address.Path, "/mcp") &&
+		strings.HasPrefix(saved.Headers["Authorization"], "Bearer sk-bf-")
 }
 
-func atMCPPath(address string) bool {
-	parsed, err := url.Parse(address)
-	return err == nil && strings.HasSuffix(parsed.Path, "/mcp")
-}
-
-// getEntry is `claude mcp get`, which finds the project of dir as Claude Code
-// does. It also connects to the server: --settings cuts the wait, because the
-// user's settings outrank the environment.
-func getEntry(ctx context.Context, run Run, dir string) ([]byte, error) {
-	return command(ctx, run, dir, "--settings", `{"env":{"MCP_TIMEOUT":"1"}}`, "mcp", "get", Name)
-}
-
-// holdsSavedKey reports whether the entry that `claude mcp get` shows is what an
-// earlier version saved with a key: a local HTTP server at a /mcp path whose
-// only header is Authorization, with no other setting that get prints.
-func holdsSavedKey(entry string) bool {
-	var isLocal, isHTTP, atMCP, inHeaders, hasKey bool
-	for line := range strings.Lines(entry) {
-		field := strings.TrimSpace(line)
-		if inHeaders && strings.HasPrefix(line, "    ") {
-			if !strings.HasPrefix(field, "Authorization:") {
-				return false
-			}
-			hasKey = true
-			continue
+// projectKey is the key of dir's project in .claude.json, as Claude Code 2.1.358
+// gives it: the main checkout for a worktree, the checkout itself for a submodule
+// or a separate git directory, and dir outside git. It is "" when unsure.
+func projectKey(ctx context.Context, dir string) string {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "git", "rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir", "--show-toplevel")
+	cmd.Dir = dir
+	output, err := cmd.Output()
+	lines := strings.Split(strings.TrimSpace(strings.ReplaceAll(string(output), "\r", "")), "\n")
+	if err != nil || len(lines) != 3 {
+		// A checkout that git cannot read has a key that cannot be known.
+		if inCheckout(dir) {
+			return ""
 		}
-		inHeaders = field == "Headers:"
-		if strings.HasPrefix(field, "OAuth:") || strings.HasPrefix(field, "Timeout:") {
+		if absolute, err := filepath.Abs(dir); err == nil {
+			dir = absolute
+		}
+		if resolved, err := filepath.EvalSymlinks(dir); err == nil {
+			dir = resolved
+		}
+		return filepath.ToSlash(dir)
+	}
+	gitDir, commonDir, checkout := lines[0], lines[1], lines[2]
+	switch {
+	case gitDir == commonDir:
+		return checkout
+	case filepath.Base(commonDir) == ".git":
+		return filepath.ToSlash(filepath.Dir(commonDir))
+	default:
+		return commonDir
+	}
+}
+
+// inCheckout reports whether dir or a parent of it holds .git.
+func inCheckout(dir string) bool {
+	dir, err := filepath.Abs(dir)
+	for err == nil {
+		if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
+			return true
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
 			return false
 		}
-		isLocal = isLocal || strings.HasPrefix(field, "Scope: Local config")
-		isHTTP = isHTTP || field == "Type: http"
-		if address, ok := strings.CutPrefix(field, "URL: "); ok {
-			atMCP = atMCPPath(address)
-		}
+		dir = parent
 	}
-	return isLocal && isHTTP && atMCP && hasKey
+	return true
 }

@@ -324,7 +324,7 @@ func (r *Runner) unconfigureHarness(ctx context.Context, env *environment, args 
 		if !force {
 			return fmt.Errorf("configuration receipt for %s in context %q has a stale file manifest; rerun with --force to discard it without restoring files", agentID, env.ProfileID)
 		}
-		r.removeClaudeMCP(ctx, receipt)
+		r.removeClaudeMCP(ctx, receipt, receiptPath)
 		if err := os.Remove(receiptPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("discard stale configuration receipt: %w", err)
 		}
@@ -335,7 +335,7 @@ func (r *Runner) unconfigureHarness(ctx context.Context, env *environment, args 
 	if err != nil {
 		return err
 	}
-	r.removeClaudeMCP(ctx, receipt)
+	r.removeClaudeMCP(ctx, receipt, receiptPath)
 	if err := os.Remove(receiptPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("remove configuration receipt: %w", err)
 	}

@@ -38,7 +38,8 @@ user scope with `claude mcp add-json`, records it in the receipt, and `unconfigu
 ### Negative
 - `claude` started directly has no server unless `configure claude` added it.
 - A launcher session overrides a user's own `bifrost` server.
-- Removing keys saved earlier reads the human output of `claude mcp get`.
+- Removing keys saved earlier reads `.claude.json` and repeats how Claude Code keys a project. A server in any other
+  form stays.
 
 ### Risks
 - A change of Claude Code's scope precedence or helper behaviour leaves the server unauthenticated.
