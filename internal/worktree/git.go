@@ -356,40 +356,41 @@ func CopyIncluded(target string) error {
 	return nil
 }
 
-// copyEntry copies one .worktreeinclude entry from source to target.
+// copyEntry copies the files git ignores at one .worktreeinclude entry, a file
+// or a directory, from source to target. It never copies the worktrees.
 func copyEntry(source, target, entry string) error {
-	from := filepath.Join(source, entry)
-	to := filepath.Join(target, entry)
-	info, err := os.Stat(from)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return nil
-		}
-		return err
-	}
-	if !Ignored(entry) {
+	if !filepath.IsLocal(entry) {
 		return nil
 	}
-	if info.IsDir() {
-		return filepath.WalkDir(from, func(path string, item os.DirEntry, err error) error {
-			if err != nil {
+	out, err := git("-C", source, "--literal-pathspecs", "ls-files", "-z",
+		"--others", "--ignored", "--exclude-standard", "--", entry)
+	if err != nil {
+		return err
+	}
+	for _, name := range strings.Split(out, "\x00") {
+		if name == "" || strings.HasPrefix(name, ".worktrees/") {
+			continue
+		}
+		// Git lists a nested repository as one directory, hence the walk.
+		err := filepath.WalkDir(filepath.Join(source, name), func(path string, item os.DirEntry, err error) error {
+			if err != nil || item.IsDir() {
 				return err
 			}
 			rel, err := filepath.Rel(source, path)
 			if err != nil {
 				return err
 			}
-			if item.IsDir() || !Ignored(rel) {
-				return nil
-			}
-			info, err := item.Info()
+			info, err := os.Stat(path)
 			if err != nil {
 				return err
 			}
 			return copyFile(path, filepath.Join(target, rel), info)
 		})
+		if err != nil {
+			return err
+		}
 	}
-	return copyFile(from, to, info)
+	return nil
 }
 
 // copyFile copies one file, making the parent directories.

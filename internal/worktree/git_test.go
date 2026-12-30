@@ -324,6 +324,66 @@ func TestCopyIncludedCopiesOnlyIgnoredFiles(t *testing.T) {
 	})
 }
 
+// TestCopyIncludedCopiesTheIgnoredFilesOfADirectory lists directories git does
+// not ignore, but that hold ignored files.
+func TestCopyIncludedCopiesTheIgnoredFilesOfADirectory(t *testing.T) {
+	for entry, want := range map[string][]string{
+		"config":     {"config/deep/b.local", "config/secret.local"},
+		"config/":    {"config/deep/b.local", "config/secret.local"},
+		".":          {"cache/clone/file", "config/deep/b.local", "config/secret.local"},
+		"cache":      {"cache/clone/file"}, // a repository of its own
+		"*.local":    nil,                  // no wildcards
+		"../project": nil,
+	} {
+		t.Run(entry, func(t *testing.T) {
+			r := newRepo(t)
+			r.write(".gitignore", "*.local\ncache/\n.worktrees/\n")
+			r.write(".worktreeinclude", entry+"\n")
+			r.write("config/app.toml", "tracked\n")
+			r.git("add", ".")
+			r.git("commit", "-m", "tracked files")
+			r.write("config/secret.local", "s\n")
+			r.write("config/deep/b.local", "b\n")
+			r.write("config/untracked", "u\n")
+			r.write("cache/clone/file", "f\n")
+			r.git("init", "cache/clone")
+			r.git("worktree", "add", "-b", "other", ".worktrees/other")
+			wt := filepath.Join(r.path, ".worktrees", "new")
+			r.git("worktree", "add", "-b", "new", wt)
+			inDir(t, wt, func() {
+				if err := CopyIncluded(wt); err != nil {
+					t.Fatal(err)
+				}
+			})
+			if _, err := os.Stat(filepath.Join(wt, ".worktrees")); !os.IsNotExist(err) {
+				t.Errorf("the worktrees were copied: %v", err)
+			}
+			tracked := []string{".gitignore", ".worktreeinclude", "README.md", "config/app.toml"}
+			var got []string
+			err := filepath.WalkDir(wt, func(path string, item os.DirEntry, err error) error {
+				if err != nil {
+					return err
+				}
+				if item.Name() == ".git" && item.IsDir() {
+					return filepath.SkipDir
+				}
+				rel, err := filepath.Rel(wt, path)
+				rel = filepath.ToSlash(rel)
+				if !item.IsDir() && rel != ".git" && !slices.Contains(tracked, rel) {
+					got = append(got, rel)
+				}
+				return err
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(got, want) {
+				t.Errorf("copied %q, want %q", got, want)
+			}
+		})
+	}
+}
+
 func TestCopyIncludedFailureKeepsTheWorktree(t *testing.T) {
 	r := newRepo(t)
 	r.write(".worktreeinclude", ".env\n")
