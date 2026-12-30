@@ -169,6 +169,7 @@ update      -> config, envvar
   - Temporary harness config and env can carry the credential; Claude SSO uses a token helper instead,
     and Copilot a credential command.
   - `auth print-token` writes a token to stdout by design.
+  - `configure vscode` copies the virtual key to the clipboard in an interactive terminal, unless `--no-clipboard`.
   - Claude MCP attach passes the virtual key to `claude mcp add-json` as an argument.
 - `configure` never persists SSO tokens. For Claude with a stored session for the context's saved URL it stores a
   `print-token` helper ([ADR-0007](documents/architecture/adr/0007-configure-claude-code-with-a-token-helper.md)).

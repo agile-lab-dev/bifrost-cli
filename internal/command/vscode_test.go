@@ -12,6 +12,8 @@ import (
 	"reflect"
 	"regexp"
 	"runtime"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -608,6 +610,115 @@ func TestConfigureVSCodeEscapesSkippedModelIDs(t *testing.T) {
 	f.models = `{"data":[{"id":"a/chat","max_input_tokens":1,"max_output_tokens":1},{"id":"b\u001b[2J\nforged"}]}`
 	output := f.mustRun("configure", "vscode")
 	if strings.Contains(output, "\x1b") || strings.Contains(output, "\nforged") || !strings.Contains(output, `b\x1b[2J\nforged`) {
+		t.Fatalf("output = %q", output)
+	}
+}
+
+func TestConfigureVSCodeHandsOverTheKey(t *testing.T) {
+	const onClipboard = "The virtual key is on your clipboard."
+	const page = "https://gateway.example/workspace/governance/virtual-keys"
+	focus := []string{"vscode://"}
+	interactive := func(t *testing.T) (*vscodeFixture, *[]string) {
+		f := newVSCodeFixture(t)
+		copied := &[]string{}
+		f.runner.atTerminal = func() bool { return true }
+		f.runner.copyToClipboard = func(text string) error {
+			*copied = append(*copied, text)
+			return nil
+		}
+		return f, copied
+	}
+	assert := func(t *testing.T, f *vscodeFixture, copied *[]string, wantCopied, wantOpened []string) {
+		t.Helper()
+		if !slices.Equal(*copied, wantCopied) || !slices.Equal(f.opened, wantOpened) {
+			t.Fatalf("copied = %v, opened = %v", *copied, f.opened)
+		}
+		if got := strings.Contains(f.out.String(), onClipboard); got != (len(wantCopied) > 0) {
+			t.Fatalf("output = %s", f.out)
+		}
+		if strings.Contains(f.out.String(), "sk-bf-vscode") {
+			t.Fatal("the key was printed")
+		}
+	}
+	key := []string{"sk-bf-vscode"}
+
+	t.Run("new key reference", func(t *testing.T) {
+		f, copied := interactive(t)
+		f.mustRun("configure", "vscode")
+		assert(t, f, copied, key, focus)
+	})
+	t.Run("gateway changed", func(t *testing.T) {
+		f, copied := interactive(t)
+		f.save([]map[string]any{{
+			"name": "Bifrost", "vendor": "customendpoint", "apiKey": "${input:chat.lm.secret.0a0a0a0a}",
+			"models": []any{map[string]any{"url": "https://old.example/v1"}},
+		}})
+		f.mustRun("configure", "vscode")
+		assert(t, f, copied, key, focus)
+	})
+	t.Run("nothing to paste", func(t *testing.T) {
+		f, copied := interactive(t)
+		f.mustRun("configure", "vscode")
+		*copied, f.opened = nil, nil
+		f.mustRun("configure", "vscode")
+		assert(t, f, copied, nil, nil)
+	})
+	t.Run("not a terminal", func(t *testing.T) {
+		f, copied := interactive(t)
+		f.runner.atTerminal = nil
+		f.mustRun("configure", "vscode")
+		assert(t, f, copied, nil, nil)
+	})
+	t.Run("SSO only", func(t *testing.T) {
+		f, copied := interactive(t)
+		delete(f.secrets, "test:virtual-key")
+		f.secrets["test:agent-token"] = "sso-session-token"
+		f.mustRun("configure", "vscode")
+		assert(t, f, copied, nil, []string{page})
+	})
+	t.Run("no-clipboard", func(t *testing.T) {
+		f, copied := interactive(t)
+		f.mustRun("configure", "vscode", "--no-clipboard")
+		assert(t, f, copied, nil, focus)
+	})
+	t.Run("no-browser", func(t *testing.T) {
+		f, copied := interactive(t)
+		f.mustRun("configure", "vscode", "--no-browser")
+		assert(t, f, copied, key, nil)
+	})
+	t.Run("copy and open failures", func(t *testing.T) {
+		f, _ := interactive(t)
+		f.runner.copyToClipboard = func(string) error { return errors.New("no clipboard") }
+		f.runner.OpenBrowser = func(string) error { return errors.New("no display") }
+		output := f.mustRun("configure", "vscode")
+		if strings.Contains(output, onClipboard) || !strings.Contains(output, "Update API Key") {
+			t.Fatalf("output = %s", output)
+		}
+	})
+}
+
+func TestVSCodeKeyBanner(t *testing.T) {
+	if got := vscodeKeyBanner(false); got != vscodeKeySteps {
+		t.Fatalf("plain = %q", got)
+	}
+	banner := vscodeKeyBanner(true)
+	for i, action := range vscodeKeyActions {
+		if !strings.Contains(banner, strconv.Itoa(i+1)+"."+styleReset+" "+action) {
+			t.Fatalf("banner = %q", banner)
+		}
+	}
+	if !strings.Contains(banner, "\x1b[") || !strings.Contains(banner, "ACTION NEEDED") {
+		t.Fatalf("banner = %q", banner)
+	}
+}
+
+func TestConfigureVSCodeSuggestsStoringAKey(t *testing.T) {
+	const hint = "bifrost auth set-virtual-key"
+	f := newVSCodeFixture(t)
+	delete(f.secrets, "test:virtual-key")
+	f.secrets["test:agent-token"] = "sso-session-token"
+	f.runner.atTerminal = func() bool { return true }
+	if output := f.mustRun("configure", "vscode"); !strings.Contains(output, hint) || strings.Contains(output, "\x1b[") {
 		t.Fatalf("output = %q", output)
 	}
 }
