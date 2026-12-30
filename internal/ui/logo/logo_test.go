@@ -5,16 +5,15 @@ import (
 	"testing"
 )
 
-func TestRenderLarge(t *testing.T) {
-	got := Render(120)
-	if !strings.Contains(got, "████") {
-		t.Fatalf("expected large logo, got %q", got)
+func TestRenderDropsTheVersionFirst(t *testing.T) {
+	got := Render(40, "v1.4.0 (c2365a9)")
+	if !strings.Contains(got, "by agilelab") || strings.Contains(got, "v1.4.0") {
+		t.Fatalf("expected the logo without the version, got %q", got)
 	}
 }
 
 func TestRenderCompact(t *testing.T) {
-	got := Render(20)
-	if got != "BIFROST CLI" {
+	if got := Render(20, "v1.4.0"); got != "BIFROST CLI" {
 		t.Fatalf("expected compact logo, got %q", got)
 	}
 }
