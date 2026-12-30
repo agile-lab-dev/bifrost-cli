@@ -1,3 +1,4 @@
+[feat]: the model pickers of VS Code and GitHub Copilot CLI offer reasoning effort levels, as the gateway reports them per model or a default set; VS Code now sends `medium` by default (`high` for Claude models); rerun `bifrost configure vscode` or `configure copilot` to add them
 [feat]: the launcher's Ready screen fits 80x24: a one-line logo, a Start button on top, the choices grouped under Agent, Gateway and More with their keys beside them, and a dot that says whether the gateway accepts you
 [feat]: in the launcher, `q` or `Esc` on Quit & Discard quits, so pressing it twice leaves without saving
 [feat]: the launcher opens at once, on **Start**, and runs its update, agent version and gateway checks together while you use it; `Enter` during the gateway check starts the agent as soon as the gateway accepts you

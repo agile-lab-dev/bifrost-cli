@@ -69,6 +69,10 @@ as `bifrost/<id>`, by `--model` or `model` in `settings.json`. A file named by
 `COPILOT_PROVIDERS_CONFIG` beats `COPILOT_PROVIDER_*` variables. `COPILOT_MODEL`
 beats `model` in `settings.json`, and `--model` beats both.
 
+`capabilities.supports.reasoning_effort` lists the levels the model picker offers.
+Checked December 30, 2026 against a fake gateway: the picked level is sent. No
+level was sent until one was picked, also with a saved `effortLevel`.
+
 `apiKeyCommand`, checked December 29, 2026, with `-p` runs on the same version:
 
 - It runs before every model request, and its output is sent as
@@ -90,7 +94,10 @@ request against the generated file is not yet verified.
 `vendor` and `name`. Bifrost owns the `customendpoint` provider named `Bifrost`,
 with `apiType: chat-completions` and the full `/openai/v1/chat/completions` URL on
 each model. A model needs `id`, `name`, `url`, `toolCalling`, `vision`,
-`maxInputTokens` and `maxOutputTokens`.
+`maxInputTokens` and `maxOutputTokens`. `supportsReasoningEffort` lists the
+levels the model picker offers; VS Code 1.151.1 reads it and sends
+`reasoning_effort`, `medium` by default (`high` for Claude models). Checked
+December 30, 2026 in the installed bundle, not run live.
 
 `apiKey` is a `${input:chat.lm.secret.<id>}` reference to VS Code's secret storage.
 VS Code does not prompt for a reference that has no secret: requests fail with

@@ -39,7 +39,7 @@ func ModelLookup(fetch func() ([]byte, error), warn io.Writer) harness.ModelLook
 			if !entry.SupportsChat() && entry.ID != selected {
 				continue
 			}
-			model := harness.Model{ID: entry.ID, ContextWindow: entry.MaxInputTokens, MaxOutput: entry.MaxOutputTokens}
+			model := harness.Model{ID: entry.ID, ContextWindow: entry.MaxInputTokens, MaxOutput: entry.MaxOutputTokens, Efforts: entry.Efforts()}
 			if price, ok := entry.Price(); ok {
 				converted := harness.Price(price)
 				model.Price = &converted

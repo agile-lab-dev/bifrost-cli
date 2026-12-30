@@ -250,6 +250,7 @@ func listVSCodeModels(ctx context.Context, env *environment, only []string) ([]h
 			models = append(models, harness.VSCodeModel{
 				ID: model.ID, Name: model.ID, URL: url, ToolCalling: true, Vision: true,
 				MaxInputTokens: model.MaxInputTokens, MaxOutputTokens: model.MaxOutputTokens,
+				SupportsReasoningEffort: model.Efforts(),
 			})
 		}
 	}

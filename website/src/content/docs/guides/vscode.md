@@ -40,6 +40,11 @@ to the VS Code file. When it asks you to set the key:
 - The list shows what the CLI's credential can see, which can differ from what the
   key you paste into VS Code allows.
 - Agent mode fails on a model without tool support.
+- The model picker offers the reasoning effort levels the gateway reports for the
+  model, or `none`, `low`, `medium`, `high`, `xhigh` and `max` when it
+  reports none. VS Code sends `medium` by default (`high` for Claude models), also
+  for a model without reasoning, whose provider may reject it. Choose another
+  level in the picker.
 - A rerun keeps the provider's `apiKey` and `settings` and regenerates the rest.
   It refuses an entry edited by hand unless `--force` is supplied.
 - `unconfigure` restores only the `Bifrost` entry, keeping its current `apiKey` and

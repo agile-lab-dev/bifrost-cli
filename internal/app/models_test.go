@@ -12,7 +12,7 @@ import (
 	"github.com/maximhq/bifrost/cli/internal/harness"
 )
 
-const pricedModels = `{"data":[{"id":"p/m","pricing":{"prompt":"0.000001","completion":"0.000002"}},{"id":"p/free","max_input_tokens":9,"max_output_tokens":3},{"id":"p/embed","supported_methods":["embedding"]}]}`
+const pricedModels = `{"data":[{"id":"p/m","pricing":{"prompt":"0.000001","completion":"0.000002"}},{"id":"p/free","reasoning":{"supported_efforts":["low"]},"max_input_tokens":9,"max_output_tokens":3},{"id":"p/embed","supported_methods":["embedding"]}]}`
 
 // priced returns the price of id in models.
 func priced(models []harness.Model, id string) *harness.Price {
@@ -37,8 +37,8 @@ func TestModelLookup(t *testing.T) {
 		t.Fatal("fetched before the first lookup")
 	}
 	want := []harness.Model{
-		{ID: "p/free", ContextWindow: 9, MaxOutput: 3},
-		{ID: "p/m", Price: &harness.Price{Input: 1, Output: 2, CacheRead: 1, CacheWrite: 1}},
+		{ID: "p/free", ContextWindow: 9, MaxOutput: 3, Efforts: []string{"low"}},
+		{ID: "p/m", Price: &harness.Price{Input: 1, Output: 2, CacheRead: 1, CacheWrite: 1}, Efforts: []string{"none", "low", "medium", "high", "xhigh", "max"}},
 	}
 	if got := lookup("p/m"); !reflect.DeepEqual(got, want) || warnings.Len() != 0 {
 		t.Errorf("models = %+v, warnings = %q", got, warnings.String())
