@@ -32,6 +32,8 @@ type openAPIOperation struct {
 	Tags        []string `json:"tags"`
 	Deprecated  bool     `json:"deprecated"`
 	Destructive bool     `json:"x-cli-destructive"`
+	// BifrostDestructive is the marker of the public document.
+	BifrostDestructive bool `json:"x-bifrost-destructive"`
 }
 
 // openAPIDocument contains the subset of OpenAPI needed for catalog generation.
@@ -92,6 +94,7 @@ var destructiveOperationIDs = map[string]struct{}{
 	"geminiCancelBatch":              {},
 	"openaiCancelBatch":              {},
 	"openaiCancelResponse":           {},
+	"redeliverWebhook":               {},
 	"rotateVirtualKey":               {},
 	"rotateWebhookEndpointSecret":    {},
 }
@@ -194,7 +197,7 @@ func collectOperations(document openAPIDocument) ([]operation, error) {
 			operations = append(operations, operation{
 				Auth: source.Auth, ID: source.OperationID, Method: strings.ToUpper(method), Path: path,
 				Summary: source.Summary, Tags: source.Tags, Deprecated: source.Deprecated,
-				Destructive: method == "delete" || explicitlyDestructive || source.Destructive,
+				Destructive: method == "delete" || explicitlyDestructive || source.Destructive || source.BifrostDestructive,
 			})
 		}
 	}

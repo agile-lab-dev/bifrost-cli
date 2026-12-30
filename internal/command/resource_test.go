@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/maximhq/bifrost/cli/internal/operations"
 )
 
 // TestMergeResourcesPanicsOnDuplicateName keeps one part of the registry from
@@ -60,5 +62,22 @@ func TestResourceActionsRequireTheirBody(t *testing.T) {
 				t.Fatalf("error = %v, want a missing body", err)
 			}
 		})
+	}
+}
+
+// A resource action asks for --yes exactly when `api call` does for the same route.
+func TestResourceActionsAgreeWithCatalogOnDestructive(t *testing.T) {
+	route := func(method, path string) string { return method + " " + normalizeRouteParameters(path) }
+	destructive := map[string]bool{}
+	for _, operation := range operations.Catalog {
+		destructive[route(operation.Method, operation.Path)] = operation.Destructive
+	}
+	for resource, descriptor := range resourceRegistry {
+		for name, action := range descriptor.Actions {
+			want, found := destructive[route(action.Method, action.Path)]
+			if found && action.Destructive != want {
+				t.Errorf("%s %s: Destructive = %t, catalog says %t", resource, name, action.Destructive, want)
+			}
+		}
 	}
 }

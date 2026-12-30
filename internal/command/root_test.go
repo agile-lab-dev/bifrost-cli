@@ -1314,6 +1314,15 @@ func TestAPICallRequiresConfirmationForDestructivePOST(t *testing.T) {
 		{operation: "cancelBatch", params: []string{"--param", "batch_id=batch-1"}},
 		{operation: "cancelResponse", params: []string{"--param", "response_id=response-1"}},
 		{operation: "bulkRotateVirtualKeys"},
+		{operation: "reauthorizeMCPClient", params: []string{"--param", "id=client-1"}},
+		{operation: "reregisterMCPClient", params: []string{"--param", "id=client-1"}},
+		{operation: "deactivateAccessProfile", params: []string{"--param", "profile_id=profile-1"}},
+		{operation: "deactivateAccessProfileLegacy", params: []string{"--param", "profile_id=profile-1"}},
+		{operation: "propagateAccessProfile", params: []string{"--param", "profile_id=profile-1"}},
+		{operation: "propagateAccessProfileLegacy", params: []string{"--param", "profile_id=profile-1"}},
+		{operation: "recalculateLogCosts"},
+		{operation: "flushVaultCache"},
+		{operation: "redeliverWebhook", params: []string{"--param", "id=delivery-1"}},
 	}
 	for _, test := range tests {
 		t.Run(test.operation, func(t *testing.T) {

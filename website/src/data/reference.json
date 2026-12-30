@@ -92,7 +92,8 @@
     {
      "method": "PUT",
      "path": "/api/governance/access-profiles/{profile_id}/deactivate",
-     "command": "bifrost access-profiles deactivate \u003cprofile-id\u003e"
+     "command": "bifrost access-profiles deactivate \u003cprofile-id\u003e",
+     "destructive": true
     },
     {
      "method": "DELETE",
@@ -119,7 +120,8 @@
     {
      "method": "POST",
      "path": "/api/governance/access-profiles/{profile_id}/propagate",
-     "command": "bifrost access-profiles propagate \u003cprofile-id\u003e --body '\u003cjson\u003e'"
+     "command": "bifrost access-profiles propagate \u003cprofile-id\u003e --body '\u003cjson\u003e'",
+     "destructive": true
     },
     {
      "method": "PUT",
@@ -1220,7 +1222,8 @@
     {
      "method": "POST",
      "path": "/api/logs/recalculate-cost",
-     "command": "bifrost logs recalculate-cost"
+     "command": "bifrost logs recalculate-cost",
+     "destructive": true
     },
     {
      "method": "GET",
@@ -1381,7 +1384,8 @@
     {
      "method": "POST",
      "path": "/api/mcp/client/{id}/reauthorize",
-     "command": "bifrost mcp-clients reauthorize \u003cid\u003e"
+     "command": "bifrost mcp-clients reauthorize \u003cid\u003e",
+     "destructive": true
     },
     {
      "method": "POST",
@@ -1396,7 +1400,8 @@
     {
      "method": "POST",
      "path": "/api/mcp/client/{id}/reregister",
-     "command": "bifrost mcp-clients reregister \u003cid\u003e"
+     "command": "bifrost mcp-clients reregister \u003cid\u003e",
+     "destructive": true
     },
     {
      "method": "PUT",

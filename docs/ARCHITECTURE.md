@@ -140,7 +140,8 @@ update      -> config, envvar
 **Operation**
 - Public routes come from `operations/openapi.json` (downloaded by `scripts/fetch-openapi.sh`); others go in `operations/management.json`
   (unique `operationId`, `x-cli-auth`, `x-cli-destructive`; a route in both fails generation).
-- Public non-DELETE destructive IDs go in `destructiveOperationIDs` (`operations/gen/main.go`).
+- An operation is destructive when it is a DELETE, carries `x-bifrost-destructive` or `x-cli-destructive`, or is in
+  `destructiveOperationIDs` (`operations/gen/main.go`). Its resource action sets `Destructive` to match.
 - `scripts/build.sh` fetches and regenerates; never edit `catalog.gen.go`.
 
 **Built-in command**: `commandSpecs` (or the switch in `Run`), `builtInCompletionCommands`, `helpCommands`. List a command or action without a flag set in `actionUsage`.
