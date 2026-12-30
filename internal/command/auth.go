@@ -443,6 +443,9 @@ func (r *Runner) readSecret(prompt string, fromStdin bool) (string, error) {
 
 // stdinIsTerminal reports whether the runner reads input from an interactive terminal.
 func (r *Runner) stdinIsTerminal() bool {
+	if r.atTerminal != nil {
+		return r.atTerminal()
+	}
 	file, ok := r.In.(*os.File)
 	return ok && term.IsTerminal(int(file.Fd()))
 }

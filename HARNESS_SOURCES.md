@@ -99,6 +99,10 @@ replaces the reference, deletes the old secret and rewrites the file with a new 
 order. Per-model choices live under the provider's `settings`. VS Code watches the
 file, so no reload is needed.
 
+Checked December 30, 2026 in the installed bundle: a custom endpoint has no
+credential command, and no `code` flag or `vscode://` link that opens **Update API
+Key** or model management was found.
+
 ## Pi thinking
 
 Checked December 29, 2026, Pi 1.12.0: `providers.bifrost.models[].reasoning: true`

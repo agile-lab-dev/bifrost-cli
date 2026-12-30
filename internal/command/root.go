@@ -92,6 +92,10 @@ type Runner struct {
 	lookupConfigHarness func(string) (harness.Harness, bool)
 	// OpenBrowser overrides the platform browser launcher; tests replace it.
 	OpenBrowser func(string) error
+	// copyToClipboard and atTerminal override the system clipboard and whether
+	// In is a terminal; tests replace them.
+	copyToClipboard func(string) error
+	atTerminal      func() bool
 	// checkOnly stops an invocation once its syntax is validated; see check.go.
 	checkOnly bool
 	// worktrees locates and creates worktrees for `bifrost run --worktree`;

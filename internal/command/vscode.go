@@ -13,10 +13,12 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/atotto/clipboard"
 	"github.com/maximhq/bifrost/cli/internal/apis"
 	"github.com/maximhq/bifrost/cli/internal/client"
 	"github.com/maximhq/bifrost/cli/internal/config"
 	"github.com/maximhq/bifrost/cli/internal/harness"
+	"golang.org/x/term"
 )
 
 // vscodeAgent is configurable but not a harness: it gets no launcher row.
@@ -28,6 +30,34 @@ var vscodeKeyActions = [...]string{"run 'Chat: Manage Language Models'", "open t
 
 // vscodeKeySteps is vscodeKeyActions as one message.
 var vscodeKeySteps = "Set the API key in VS Code: " + strings.Join(vscodeKeyActions[:3], ", ") + " and " + vscodeKeyActions[3] + ".\n"
+
+// ANSI styles of the terminal output.
+const (
+	styleAlert = "\x1b[1;30;43m" // bold black on yellow
+	styleStep  = "\x1b[1;36m"    // bold cyan
+	styleDone  = "\x1b[1;32m"    // bold green
+	styleReset = "\x1b[0m"
+)
+
+// vscodeKeyBanner is vscodeKeySteps, made hard to miss when color is set.
+func vscodeKeyBanner(color bool) string {
+	if !color {
+		return vscodeKeySteps
+	}
+	var banner strings.Builder
+	banner.WriteString("\n" + styleAlert + " ▶ ACTION NEEDED: set the API key in VS Code " + styleReset + "\n\n")
+	for i, action := range vscodeKeyActions {
+		fmt.Fprintf(&banner, "  %s%d.%s %s\n", styleStep, i+1, styleReset, action)
+	}
+	banner.WriteString("\n")
+	return banner.String()
+}
+
+// colorOutput reports whether the output is a terminal that wants color.
+func (r *Runner) colorOutput() bool {
+	file, ok := r.Out.(*os.File)
+	return ok && os.Getenv("NO_COLOR") == "" && term.IsTerminal(int(file.Fd()))
+}
 
 // configureVSCode writes the Bifrost provider into VS Code's model list.
 func (r *Runner) configureVSCode(ctx context.Context, env *environment, args []string) error {
@@ -90,8 +120,8 @@ func (r *Runner) configureVSCode(ctx context.Context, env *environment, args []s
 
 // vscodeOptions are the flags of `bifrost configure vscode`.
 type vscodeOptions struct {
-	only             repeatedValue
-	force, noBrowser bool
+	only                          repeatedValue
+	force, noBrowser, noClipboard bool
 }
 
 // parseVSCodeFlags parses the flags that follow `configure vscode`.
@@ -101,7 +131,8 @@ func (r *Runner) parseVSCodeFlags(args []string) (vscodeOptions, error) {
 	fs.SetOutput(r.ErrOut)
 	fs.Var(&options.only, "model", "model ID to offer; repeatable (default: every chat model)")
 	fs.BoolVar(&options.force, "force", false, "replace a Bifrost entry changed since the last configuration")
-	fs.BoolVar(&options.noBrowser, "no-browser", false, "print the virtual keys URL without opening a browser")
+	fs.BoolVar(&options.noBrowser, "no-browser", false, "do not open a browser or VS Code")
+	fs.BoolVar(&options.noClipboard, "no-clipboard", false, "do not copy the virtual key to the clipboard")
 	if err := r.parse(fs, args); err != nil {
 		return options, err
 	}
@@ -142,8 +173,8 @@ type vscodeResult struct {
 	skipped   []string
 }
 
-// reportVSCode prints the outcome and, for a new key reference, opens the
-// virtual keys page.
+// reportVSCode prints the outcome. When a key is needed, it hands over the
+// virtual key, or opens the virtual keys page for a new key reference.
 func (r *Runner) reportVSCode(env *environment, options vscodeOptions, result vscodeResult) error {
 	var message strings.Builder
 	fmt.Fprintf(&message, "Configured VS Code for context %q with %d models. Restore it with 'bifrost unconfigure %s'.\n", env.ProfileID, result.models, vscodeAgent)
@@ -153,22 +184,42 @@ func (r *Runner) reportVSCode(env *environment, options vscodeOptions, result vs
 	if !result.newSecret && len(result.moved) > 0 {
 		fmt.Fprintf(&message, "Warning: the Bifrost provider pointed at %s, and its stored key belongs there.\n", strings.Join(result.moved, ", "))
 	}
-	var keyPage string
+	var target string // what to open once the steps are printed
 	if result.newSecret || len(result.moved) > 0 {
-		message.WriteString(vscodeKeySteps)
+		color := r.colorOutput()
+		message.WriteString(vscodeKeyBanner(color))
 		if env.VirtualKey == "" {
-			var err error
-			if keyPage, err = apis.BuildEndpoint(env.Client.BaseURL, "/workspace/governance/virtual-keys"); err != nil {
+			keyPage, err := apis.BuildEndpoint(env.Client.BaseURL, "/workspace/governance/virtual-keys")
+			if err != nil {
 				return err
 			}
 			fmt.Fprintf(&message, "Copy a virtual key from %s\n", keyPage)
+			if result.newSecret {
+				target = keyPage
+			}
+			if r.stdinIsTerminal() {
+				message.WriteString("To have the key copied for you, store it with 'bifrost auth set-virtual-key' before configuring.\n")
+			}
+		} else if r.stdinIsTerminal() {
+			target = "vscode://"
+			copyKey := r.copyToClipboard
+			if copyKey == nil {
+				copyKey = clipboard.WriteAll
+			}
+			if !options.noClipboard && copyKey(env.VirtualKey) == nil {
+				done := "The virtual key is on your clipboard."
+				if color {
+					done = styleDone + "✔ " + done + styleReset
+				}
+				message.WriteString(done + "\n")
+			}
 		}
 	}
 	if _, err := io.WriteString(r.Out, message.String()); err != nil {
 		return err
 	}
-	if result.newSecret && keyPage != "" && !options.noBrowser {
-		_ = env.BrowserAuth.Open(keyPage) // the URL is already printed
+	if target != "" && !options.noBrowser {
+		_ = env.BrowserAuth.Open(target) // the URL and steps are already printed
 	}
 	return nil
 }

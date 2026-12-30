@@ -23,9 +23,15 @@ this from the Command Palette:
 <!-- /generated -->
 
 The CLI lists models with your SSO session or virtual key and never writes either
-to the VS Code file. When it asks you to set the key and has no virtual key, it also
-prints the gateway's virtual keys page. On first setup it opens that page too;
-`--no-browser` only prints it.
+to the VS Code file. When it asks you to set the key:
+
+- With a virtual key, in an interactive terminal, it copies the key to the
+  clipboard and brings VS Code to the front, so you only run the steps and paste.
+  `--no-clipboard` skips the copy, and `--no-browser` leaves VS Code alone.
+  Clipboard managers and Apple's Universal Clipboard can keep or sync the copied key.
+  On Linux the copy needs `wl-clipboard`, `xclip` or `xsel`.
+- Without one, it prints the gateway's virtual keys page. On first setup it opens
+  that page too; `--no-browser` only prints it.
 
 - The list holds the models that report both `max_input_tokens` and
   `max_output_tokens`, and a chat method if they report `supported_methods`.
