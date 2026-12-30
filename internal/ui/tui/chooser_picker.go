@@ -187,7 +187,7 @@ func (m chooserModel) renderModelPicker(accent, label, hint lipgloss.Style) stri
 	} else {
 		writeScrolled(&content, hint, m.modelIdx, len(visible), maxShow, func(i int) string {
 			if i == m.modelIdx && !m.modelManualSelected {
-				return accent.Render("> " + visible[i])
+				return cursorMark() + accent.Render(visible[i])
 			}
 			return "  " + visible[i]
 		})
@@ -201,7 +201,7 @@ func (m chooserModel) renderModelPicker(accent, label, hint lipgloss.Style) stri
 			content.WriteString("\n")
 		}
 		if m.modelManualSelected {
-			content.WriteString(accent.Render("> Use \"" + manual + "\""))
+			content.WriteString(cursorMark() + accent.Render("Use \""+manual+"\""))
 		} else {
 			content.WriteString(label.Render("  Use \"" + manual + "\""))
 		}

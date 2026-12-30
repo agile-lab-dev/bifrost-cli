@@ -30,13 +30,6 @@ func (m chooserModel) readiness(row summaryRow) readiness {
 // disabled reports a row with a prerequisite that is not met.
 func (m chooserModel) disabled(row summaryRow) bool { return m.readiness(row) != met }
 
-// enabled reports whether the screen shows the row of action and it can be used.
-func (m chooserModel) enabled(action summaryAction) bool {
-	return slices.ContainsFunc(m.visibleRows(), func(row summaryRow) bool {
-		return row.action == action && !m.disabled(row)
-	})
-}
-
 // notices are what the prerequisites of the visible rows have to say, once each.
 func (m chooserModel) notices(st chooserStyles) []string {
 	var notices []string

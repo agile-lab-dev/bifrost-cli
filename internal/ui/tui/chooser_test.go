@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 )
 
 func TestPrefersPlainChooserLayoutAppleTerminal(t *testing.T) {
@@ -75,11 +76,14 @@ func TestChooserSummaryArrowEnterOpensSelectedOption(t *testing.T) {
 		}},
 	})
 
-	m.summaryIdx = 0
+	for range 3 { // Start, harness, model, base URL
+		next, _ := m.Update(tea.KeyMsg{Type: tea.KeyDown})
+		m = next.(chooserModel)
+	}
 	next, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	got := next.(chooserModel)
 	if got.phase != phaseSummary || got.editing != fieldBaseURL {
-		t.Fatalf("expected enter on first summary row to edit base URL inline, phase=%v editing=%v", got.phase, got.editing)
+		t.Fatalf("expected enter on the base URL row to edit base URL inline, phase=%v editing=%v", got.phase, got.editing)
 	}
 
 	next, _ = got.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("-edited")})
@@ -107,7 +111,6 @@ func TestChooserSummaryArrowEnterOpensSelectedOption(t *testing.T) {
 			return []string{"gpt-4o-mini"}, nil
 		},
 	})
-	m.summaryIdx = 0
 	for i := 0; i < 2; i++ {
 		next, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
 		m = next.(chooserModel)
@@ -303,13 +306,13 @@ func TestChooserSummaryAlignsEnterpriseSSOValue(t *testing.T) {
 	for line := range strings.SplitSeq(m.View(), "\n") {
 		switch {
 		case strings.Contains(line, "Base URL"):
-			baseURLColumn = strings.Index(line, "https://gateway.example")
+			baseURLColumn = lipgloss.Width(line[:max(0, strings.Index(line, "https://gateway.example"))])
 		case strings.Contains(line, "Enterprise SSO"):
-			ssoColumn = strings.Index(line, "sign in")
+			ssoColumn = lipgloss.Width(line[:max(0, strings.Index(line, "sign in"))])
 		}
 	}
 
-	if baseURLColumn < 0 || ssoColumn < 0 {
+	if baseURLColumn <= 0 || ssoColumn <= 0 {
 		t.Fatalf("expected Base URL and Enterprise SSO summary rows, got %q", m.View())
 	}
 	if ssoColumn != baseURLColumn {
