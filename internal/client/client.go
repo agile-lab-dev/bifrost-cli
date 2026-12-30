@@ -17,9 +17,10 @@ import (
 )
 
 const (
-	maxResponseBytes        = 64 << 20
-	maxErrorDisplayBytes    = 1024
-	agentVirtualKeyIDHeader = "x-bf-agent-vk-id"
+	maxResponseBytes     = 64 << 20
+	maxErrorDisplayBytes = 1024
+	// AgentVirtualKeyIDHeader names the virtual key an SSO request selects.
+	AgentVirtualKeyIDHeader = "x-bf-agent-vk-id"
 	agentIdentityHeader     = "X-Bifrost-Agent"
 	appIdentityHeader       = "X-Bf-App"
 	agentAuthRejectedHeader = "x-bf-agent-auth"
@@ -374,8 +375,8 @@ func (c *Client) authorize(req *http.Request, mode AuthMode) {
 	if mode == AuthInference && req.Header.Get("x-bf-vk") == "" && req.Header.Get("Authorization") == "" {
 		if token := strings.TrimSpace(credentials.AgentToken); token != "" {
 			req.Header.Set("Authorization", "Bearer "+token)
-			if selectedID := strings.TrimSpace(credentials.AgentVirtualKeyID); selectedID != "" && req.Header.Get(agentVirtualKeyIDHeader) == "" {
-				req.Header.Set(agentVirtualKeyIDHeader, selectedID)
+			if selectedID := strings.TrimSpace(credentials.AgentVirtualKeyID); selectedID != "" && req.Header.Get(AgentVirtualKeyIDHeader) == "" {
+				req.Header.Set(AgentVirtualKeyIDHeader, selectedID)
 			}
 			if req.Header.Get(agentIdentityHeader) == "" {
 				req.Header.Set(agentIdentityHeader, c.UserAgent)

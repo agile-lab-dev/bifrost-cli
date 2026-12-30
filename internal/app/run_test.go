@@ -24,6 +24,7 @@ import (
 
 func TestRunQuitFromFirstChooser(t *testing.T) {
 	f := newRunFixture(t, Options{})
+	f.uninstallAll()
 	f.writeConfig(`{"base_url":" https://gw.example ","default_harness":" codex ","default_model":" p/m "}`)
 
 	f.run()
@@ -188,12 +189,12 @@ func TestRunLaunchesAndReturnsToChooser(t *testing.T) {
 	f.choosers = []chooserStep{step, step}
 	var saved config.Selection
 	attach := f.app.attachMCP
-	f.app.attachMCP = func(ctx context.Context, out, errOut io.Writer, h harness.Harness, baseURL, vk, dir string) {
+	f.app.attachMCP = func(ctx context.Context, out, errOut io.Writer, h harness.Harness, baseURL, vk, dir string) bool {
 		// Preferences are saved first, so a slow or failing attach cannot lose them.
 		if f.state().Selections["default"].Harness != h.ID {
 			t.Error("MCP attached before the selection was saved")
 		}
-		attach(ctx, out, errOut, h, baseURL, vk, dir)
+		return attach(ctx, out, errOut, h, baseURL, vk, dir)
 	}
 	run := f.app.runInteractive
 	f.app.runInteractive = func(ctx context.Context, out, errOut io.Writer, spec cliruntime.LaunchSpec) error {
@@ -424,6 +425,8 @@ func TestRunInstallsMissingHarness(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			f := newRunFixture(t, Options{})
+			f.uninstallAll()
+			f.install("codex")
 			// The first session shows that installing keeps the chooser "after a session".
 			f.choosers = []chooserStep{
 				pick(choice{harness: "codex"}),
@@ -698,7 +701,7 @@ func TestRunLaunchesWithEnterpriseSession(t *testing.T) {
 		t.Errorf("chooser = %+v", got)
 	}
 	spec := f.specs[0]
-	if spec.AgentToken != "ck-bf-agent-old" {
+	if spec.AgentToken != "ck-bf-agent-old" || !spec.MCP {
 		t.Errorf("launch spec = %+v", spec)
 	}
 	// Antigravity cannot use the session without a virtual key, so it is not launched.
@@ -752,5 +755,25 @@ func TestRunWarnsWhenSessionCannotBeRead(t *testing.T) {
 		if got := f.configs[0]; got.AgentIdentity != "" {
 			t.Errorf("%s: identity = %q", test.kind, got.AgentIdentity)
 		}
+	}
+}
+
+// A saved selection starts from the Ready screen, so Start checks the binary.
+func TestRunDoesNotStartAnAgentThatIsNotInstalled(t *testing.T) {
+	f := newRunFixture(t, Options{Worktree: "w"})
+	f.uninstallAll()
+	f.writeConfig(`{"base_url":"https://gw.example"}`)
+	f.app.confirmInstall = func(string, string) (bool, error) { return false, nil }
+	flow := &worktreeFlow{}
+	f.withWorktreeFlow(flow)
+	f.choosers = []chooserStep{pick(choice{harness: "codex"})}
+
+	f.run()
+
+	if len(f.specs) != 0 || len(flow.created) != 0 {
+		t.Errorf("sessions = %d, worktrees = %v, want neither", len(f.specs), flow.created)
+	}
+	if got := f.configs[len(f.configs)-1].Message; got != "Codex CLI installation skipped" {
+		t.Errorf("message = %q", got)
 	}
 }

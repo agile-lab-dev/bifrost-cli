@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/maximhq/bifrost/cli/internal/client"
@@ -57,6 +58,9 @@ Use --username for the OSS dashboard password flow.
 	}
 }
 
+// helperFormats are the --format values of print-token.
+var helperFormats = []string{"text", "claude-desktop", "headers"}
+
 // authPrintToken emits a currently valid Enterprise agent credential for
 // coding-agent token helpers, optionally with Desktop project headers as JSON.
 // With --allow-virtual-key, a context without a session emits its virtual key.
@@ -65,22 +69,22 @@ func (r *Runner) authPrintToken(ctx context.Context, env *environment, args []st
 	fs.SetOutput(r.ErrOut)
 	browserLogin := fs.Bool("browser-login", false, "sign in using your browser if no agent token is available")
 	allowVirtualKey := fs.Bool("allow-virtual-key", false, "print the virtual key if there is no Enterprise SSO session")
-	format := fs.String("format", "text", "helper output: text or claude-desktop")
+	format := fs.String("format", "text", "helper output: text, claude-desktop or headers")
 	var project config.Project
 	project.BindFlags(fs)
 	if err := r.parse(fs, args); err != nil {
 		return err
 	}
 	if fs.NArg() != 0 {
-		return fmt.Errorf("usage: bifrost auth print-token [--browser-login] [--allow-virtual-key] [--format text|claude-desktop] [--project-id ID|--project-name NAME]")
+		return fmt.Errorf("usage: bifrost auth print-token [--browser-login] [--allow-virtual-key] [--format text|claude-desktop|headers] [--project-id ID|--project-name NAME]")
 	}
 	if err := project.ValidateFlags(fs); err != nil {
 		return err
 	}
-	if *format != "text" && *format != "claude-desktop" {
+	if !slices.Contains(helperFormats, *format) {
 		return fmt.Errorf("unknown helper format %q", *format)
 	}
-	if *format == "text" && project != (config.Project{}) {
+	if *format != "claude-desktop" && project != (config.Project{}) {
 		return fmt.Errorf("project headers require --format claude-desktop")
 	}
 	credentials := env.Client.CredentialsSnapshot()
@@ -113,15 +117,23 @@ func (r *Runner) authPrintToken(ctx context.Context, env *environment, args []st
 			return err
 		}
 	}
+	selection := env.Client.CredentialsSnapshot().AgentVirtualKeyID
 	if *format == "claude-desktop" {
 		headers := map[string]string{}
 		if name, value := project.Header(); name != "" {
 			headers[name] = value
 		}
-		if selection := env.Client.CredentialsSnapshot().AgentVirtualKeyID; selection != "" {
-			headers["x-bf-agent-vk-id"] = selection
+		if selection != "" {
+			headers[client.AgentVirtualKeyIDHeader] = selection
 		}
 		return json.NewEncoder(r.Out).Encode(map[string]any{"token": token, "headers": headers})
+	}
+	if *format == "headers" {
+		headers := map[string]string{"Authorization": "Bearer " + token}
+		if virtualKey == "" && selection != "" {
+			headers[client.AgentVirtualKeyIDHeader] = selection
+		}
+		return json.NewEncoder(r.Out).Encode(headers)
 	}
 	_, err := fmt.Fprintln(r.Out, token)
 	return err

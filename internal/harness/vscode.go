@@ -81,7 +81,7 @@ func (f *VSCodeFile) Entry() json.RawMessage {
 // provider leaves the file untouched.
 func (f *VSCodeFile) Write(entry json.RawMessage) error {
 	switch {
-	case sameJSON(f.Entry(), entry):
+	case SameJSON(f.Entry(), entry):
 		return nil
 	case entry == nil:
 		f.providers = slices.Delete(f.providers, f.index, f.index+1)
@@ -244,8 +244,8 @@ func vscodeOrigins(entry json.RawMessage) []string {
 	return slices.Compact(origins)
 }
 
-// sameJSON reports whether two values differ only in layout or key order.
-func sameJSON(a, b json.RawMessage) bool {
+// SameJSON reports whether two values differ only in layout or key order.
+func SameJSON(a, b json.RawMessage) bool {
 	if a == nil || b == nil {
 		return a == nil && b == nil
 	}

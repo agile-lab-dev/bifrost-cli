@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"net/http"
 	"os/exec"
 	"sort"
@@ -15,6 +16,7 @@ import (
 	"github.com/maximhq/bifrost/cli/internal/config"
 	"github.com/maximhq/bifrost/cli/internal/envvar"
 	"github.com/maximhq/bifrost/cli/internal/harness"
+	"github.com/maximhq/bifrost/cli/internal/mcp"
 	"github.com/maximhq/bifrost/cli/internal/runtime"
 )
 
@@ -264,7 +266,7 @@ func (r *Runner) runInfer(ctx context.Context, env *environment, args []string) 
 // runHarness launches one coding agent directly with argument passthrough.
 func (r *Runner) runHarness(ctx context.Context, env *environment, args []string) error {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-		_, err := fmt.Fprintf(r.Out, "Usage: bifrost run <%s> [--model MODEL] [--project-id ID|--project-name NAME] [--worktree NAME [--worktree-base BRANCH]] [--skip-verify] [-- agent arguments]\n", strings.Join(harness.IDs(), "|"))
+		_, err := fmt.Fprintf(r.Out, "Usage: bifrost run <%s> %s\n", strings.Join(harness.IDs(), "|"), harnessUsage)
 		return err
 	}
 	agent, ok := harness.Get(args[0])
@@ -274,12 +276,8 @@ func (r *Runner) runHarness(ctx context.Context, env *environment, args []string
 	fs := flag.NewFlagSet("bifrost run "+agent.ID, flag.ContinueOnError)
 	fs.SetOutput(r.ErrOut)
 	var project config.Project
-	project.BindFlags(fs)
 	flags := runFlags{model: defaultModel(env)}
-	fs.StringVar(&flags.model, "model", flags.model, "model identifier")
-	fs.BoolVar(&flags.skipVerify, "skip-verify", false, "skip binary and gateway preflight")
-	fs.StringVar(&flags.worktree, "worktree", "", "start the agent in a new worktree named NAME, or reuse an existing one")
-	fs.StringVar(&flags.base, "worktree-base", "", "branch the new worktree branches from")
+	bindHarnessFlags(fs, &flags, &project)
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
 	}
@@ -321,12 +319,23 @@ func (r *Runner) runHarness(ctx context.Context, env *environment, args []string
 		return err
 	}
 	return runtime.RunInteractive(ctx, r.Out, r.ErrOut, runtime.LaunchSpec{
+		MCP:          r.attachMCP(ctx, env, agent, dir),
 		ClaudeModels: claudeModels(env),
 		Harness:      agent, BaseURL: env.Client.BaseURL, VirtualKey: env.VirtualKey, AgentToken: agentToken,
 		Context: launchContext(env), StatePath: env.StatePath,
 		Project: project, Model: strings.TrimSpace(model), Dir: dir, Args: fs.Args(),
 		Models: r.modelLookup(ctx, env, project, models),
 	})
+}
+
+// attachMCP prepares the gateway's MCP server as the launcher does, with its
+// messages on stderr: stdout is the agent's.
+func (r *Runner) attachMCP(ctx context.Context, env *environment, agent harness.Harness, dir string) bool {
+	messages := r.ErrOut
+	if env.Quiet {
+		messages = io.Discard
+	}
+	return mcp.AttachBestEffort(ctx, messages, r.ErrOut, agent, env.Client.BaseURL, env.VirtualKey, dir)
 }
 
 // worktreeDir resolves the --worktree flags to the directory the agent runs

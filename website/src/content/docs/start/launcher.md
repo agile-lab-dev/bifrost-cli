@@ -60,7 +60,8 @@ When a newer Bifrost version exists, the launcher says so and `y` installs it.
 
 ## Starting an agent
 
-- Bifrost offers to install a missing agent with npm. Antigravity shows manual instructions.
+- Bifrost offers to install a missing agent with npm, also when you press Start for
+  one that is no longer installed. Antigravity shows manual instructions.
 - The launcher also connects the agent to the gateway's MCP server: see
   [Coding agents](/bifrost-cli/guides/coding-agents/#launch-and-configure).
 - When the agent exits, the launcher opens again.

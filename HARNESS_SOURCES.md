@@ -138,6 +138,20 @@ token; every client below takes USD per million tokens.
   `cacheWrite1h`; versions before 2.1.334 need `cacheWrite`.
   https://code.claude.com/docs/en/settings-reference#modelpricing
 
+## Claude Code MCP servers
+
+Tested with Claude Code 2.1.358 (macOS), against a local fake gateway. Checked December 30, 2026. Windows is not
+verified. [MCP docs](https://code.claude.com/docs/en/mcp), [managed MCP](https://code.claude.com/docs/en/managed-mcp).
+
+- A `--mcp-config` server replaces a saved one of the same name for that run. Its `headersHelper` needs no folder
+  trust. With `managed-mcp.json`, Claude Code exits when given the flag.
+- A user-scope `headersHelper` needs no folder trust either; a local-scope one does. Local scope outranks user scope.
+- `mcp add-json -s user` exits 1 when the name exists there. It writes `mcpServers` in `.claude.json`, under
+  `CLAUDE_CONFIG_DIR` or the home directory.
+- A local server is keyed in `.claude.json` by the main checkout for a linked worktree, by the checkout for a
+  submodule or a separate git directory, and by the directory outside git. A linked worktree of the last two is
+  keyed by the common git directory.
+
 ## Claude Code settings precedence
 
 Tested with Claude Code 2.1.358 (macOS). Checked December 27, 2026, against a local

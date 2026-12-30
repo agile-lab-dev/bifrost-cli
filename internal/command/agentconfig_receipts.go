@@ -14,6 +14,7 @@ import (
 
 	"github.com/maximhq/bifrost/cli/internal/config"
 	"github.com/maximhq/bifrost/cli/internal/harness"
+	"github.com/maximhq/bifrost/cli/internal/mcp"
 )
 
 // configReceipt records enough state to safely undo explicit agent configuration.
@@ -29,6 +30,9 @@ type configReceipt struct {
 	// InheritedEnv holds pre-Bifrost values of variables that Original shows
 	// as another context wrote them; nil means absent.
 	InheritedEnv map[string]any `json:"inherited_env,omitempty"`
+	// MCPServers are the user-scope MCP servers that configure saved in Claude
+	// Code, by the CLAUDE_CONFIG_DIR it ran with; "" is the default.
+	MCPServers map[string]mcp.Server `json:"mcp_servers,omitempty"`
 }
 
 // configSnapshot records the original and configured state of one exact file.

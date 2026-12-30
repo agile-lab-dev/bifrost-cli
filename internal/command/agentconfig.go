@@ -102,6 +102,9 @@ func (r *Runner) configureHarness(ctx context.Context, env *environment, args []
 		}
 		return rollbackFailedConfigure(receipt, receiptPath, err)
 	}
+	if agent.ID == "claude" {
+		r.saveClaudeMCP(ctx, env, command, receipt, receiptPath)
+	}
 	if err := finalizeConfigReceipt(receipt, receiptPath); err != nil {
 		return err
 	}
@@ -271,7 +274,7 @@ func releaseClaudeModels(receiptPath, settingsPath string, receipt *configReceip
 }
 
 // unconfigureHarness restores the exact files captured before explicit configuration.
-func (r *Runner) unconfigureHarness(env *environment, args []string) error {
+func (r *Runner) unconfigureHarness(ctx context.Context, env *environment, args []string) error {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
 		_, err := fmt.Fprintf(r.Out, "Usage: bifrost unconfigure <%s> [--force]\n", strings.Join(append(configurableAgents(), vscodeAgent), "|"))
 		return err
@@ -321,6 +324,7 @@ func (r *Runner) unconfigureHarness(env *environment, args []string) error {
 		if !force {
 			return fmt.Errorf("configuration receipt for %s in context %q has a stale file manifest; rerun with --force to discard it without restoring files", agentID, env.ProfileID)
 		}
+		r.removeClaudeMCP(ctx, receipt, receiptPath)
 		if err := os.Remove(receiptPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("discard stale configuration receipt: %w", err)
 		}
@@ -331,6 +335,7 @@ func (r *Runner) unconfigureHarness(env *environment, args []string) error {
 	if err != nil {
 		return err
 	}
+	r.removeClaudeMCP(ctx, receipt, receiptPath)
 	if err := os.Remove(receiptPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("remove configuration receipt: %w", err)
 	}

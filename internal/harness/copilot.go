@@ -328,7 +328,7 @@ func (s *CopilotSettings) UseModel(id string) json.RawMessage {
 // the file's bytes, made owner-only. A file Bifrost created is deleted once
 // nothing is left in it.
 func (s *CopilotSettings) Write(model json.RawMessage, created bool) error {
-	if sameJSON(s.Model(), model) {
+	if SameJSON(s.Model(), model) {
 		return chmodIfPresent(s.path)
 	}
 	if model == nil {

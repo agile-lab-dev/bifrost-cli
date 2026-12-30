@@ -18,7 +18,11 @@ description: Launch and configure coding agents through your Bifrost gateway.
 
 ## Compatibility
 
-A one-off launch is `bifrost <agent>`, `bifrost run <agent>` or the launcher.
+A one-off launch is `bifrost <agent>`, `bifrost run <agent>` or the launcher. The
+two commands are the same: Bifrost reads `--model`, `--project-id`,
+`--project-name`, `--worktree`, `--worktree-base` and `--skip-verify` right after
+the agent name, and passes it everything from the first other argument. Put global
+flags such as `--context` before the agent name.
 SSO is a signed-in [Enterprise session](/bifrost-cli/guides/enterprise-sso/).
 
 <!-- generated:agent-compatibility -->
@@ -41,10 +45,10 @@ key saved by `configure opencode`.
 ## Launch and configure
 
 ```bash
-bifrost run claude --model anthropic/claude-sonnet-5 -- --verbose
+bifrost run claude --model anthropic/claude-sonnet-5 --verbose
 bifrost run codex --model openai/gpt-5
 
-# Direct aliases forward native arguments without requiring --
+# The agent's own arguments need no --
 bifrost claude --resume
 bifrost codex exec "summarize this repository" --json
 ```
@@ -79,7 +83,7 @@ or a default.
 | Agent | Files written by `configure` | Moved by |
 |---|---|---|
 | Antigravity CLI | `~/.gemini/antigravity-cli/settings.json`, shell startup file | `ZDOTDIR` |
-| Claude Code | `~/.claude/settings.json` | — |
+| Claude Code | `~/.claude/settings.json`, `~/.claude.json` (MCP server) | `CLAUDE_CONFIG_DIR` (`.claude.json` only) |
 | Codex CLI | `~/.codex/config.toml` | `CODEX_HOME` |
 | GitHub Copilot CLI | `~/.copilot/providers.json`, `~/.copilot/settings.json` | `COPILOT_HOME`, `COPILOT_PROVIDERS_CONFIG` |
 | Opencode | `~/.config/opencode/opencode.json` | `OPENCODE_CONFIG`, `XDG_CONFIG_HOME` |
@@ -107,15 +111,34 @@ claude --bare --settings ~/.claude/settings.json
 bifrost claude -- --bare
 ```
 
-When the launcher starts Claude Code, it adds an MCP server named `bifrost`, with
-your virtual key if you have one. The server stays after the session and after
-`unconfigure`. Remove it with `claude mcp remove bifrost` from the same
-directory. For other agents the launcher prints the `/mcp` URL.
+Claude Code gets the gateway's MCP server, `bifrost` at `/mcp`, with a
+`headersHelper` that runs `bifrost auth print-token --format headers` at each
+connection. So Claude Code saves no key, and an SSO session works if your gateway
+accepts it on `/mcp`.
+
+- Every one-off launch passes the server for that session, through
+  `--mcp-config`. It replaces a `bifrost` server of your own for the session and
+  leaves what you saved.
+- `configure claude` adds it as a user-scope server, for `claude` started directly;
+  `unconfigure claude` removes it, from the `CLAUDE_CONFIG_DIR` that `configure`
+  used. A user-scope `bifrost` server that you added or changed is kept. There is
+  one such server: after `unconfigure` in one context, rerun `configure claude` in
+  another that needs it.
+- With a `managed-mcp.json`, your organization controls the MCP servers and Bifrost
+  adds none.
+
+For other agents every launch prints the `/mcp` URL: the launcher on stdout, a
+direct launch on stderr unless you pass `--quiet` before the agent name.
+
+An earlier version saved your key in a local `bifrost` server of each project. The
+next launch of Claude Code there removes it, only if it is exactly
+what was saved: an HTTP server at `/mcp` whose one header is `Bearer sk-bf-…`,
+with no other setting. It keeps anything else. In other projects, and for a key of
+another form, run `claude mcp remove -s local bifrost`. A saved server without a
+key stays, and outranks the user-scope one.
 
 A Claude Code configured by an earlier version keeps its key in `settings.json`
-until you rerun `configure claude` or `unconfigure claude`. The launcher's MCP
-attach still passes the virtual key to `claude mcp add-json`, which saves it in
-Claude Code's own files.
+until you rerun `configure claude` or `unconfigure claude`.
 
 `configure pi` stores no credential, with SSO or a virtual key. It adds the
 extension `extensions/bifrost-auth.ts`, which runs

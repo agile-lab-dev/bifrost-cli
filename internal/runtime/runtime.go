@@ -39,6 +39,8 @@ type LaunchSpec struct {
 	Args []string
 	// Models tells the harnesses that list models what the gateway offers.
 	Models harness.ModelLookup
+	// MCP gives Claude Code the gateway's MCP server for this run.
+	MCP bool
 }
 
 // BuildEnv constructs the environment variables for the harness process,
@@ -334,7 +336,17 @@ func prepareSettings(spec LaunchSpec, env, managed []string) (settingsArgs, user
 		if err != nil {
 			return nil, nil, nil, err
 		}
-		return []string{"--settings", path}, userArgs, cleanup, nil
+		settingsArgs = []string{"--settings", path}
+		if spec.MCP {
+			mcpPath, err := writeClaudeMCP(spec, filepath.Dir(path))
+			if err != nil {
+				cleanup()
+				return nil, nil, nil, err
+			}
+			// One argument: the flag would otherwise take the arguments after it.
+			settingsArgs = append(settingsArgs, "--mcp-config="+mcpPath)
+		}
+		return settingsArgs, userArgs, cleanup, nil
 	case "pi":
 		// -e loads the extension even with --no-extensions.
 		return []string{"-e", filepath.Join(lookupEnv(env, "PI_CODING_AGENT_DIR"), harness.PiExtensionName)}, spec.Args, nil, nil

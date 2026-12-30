@@ -108,7 +108,7 @@ Usage of bifrost launch:
   -worktree string
     	start the agent in a worktree named NAME
 $ bifrost claude --help
-Usage: bifrost claude [--model MODEL] [--project-id ID|--project-name NAME] [--skip-verify] [-- agent arguments]
+Usage: bifrost claude [--model MODEL] [--project-id ID|--project-name NAME] [--worktree NAME [--worktree-base BRANCH]] [--skip-verify] [-- agent arguments]
 $ bifrost auth clear-management-key --help
 Usage: bifrost auth clear-management-key
 $ bifrost auth clear-selection --help

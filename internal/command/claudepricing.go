@@ -10,6 +10,7 @@ import (
 
 	"github.com/maximhq/bifrost/cli/internal/apis"
 	"github.com/maximhq/bifrost/cli/internal/config"
+	"github.com/maximhq/bifrost/cli/internal/harness"
 	"github.com/maximhq/bifrost/cli/internal/output"
 )
 
@@ -67,12 +68,5 @@ func (r *Runner) claudePricing(ctx context.Context, env *environment, args []str
 
 // claudeManagedSettingsPath is where Claude Code reads managed settings on goos.
 func claudeManagedSettingsPath(goos string) string {
-	switch goos {
-	case "darwin":
-		return "/Library/Application Support/ClaudeCode/managed-settings.json"
-	case "windows":
-		return `C:\Program Files\ClaudeCode\managed-settings.json`
-	default:
-		return "/etc/claude-code/managed-settings.json"
-	}
+	return harness.ClaudeManagedFile(goos, "managed-settings.json")
 }

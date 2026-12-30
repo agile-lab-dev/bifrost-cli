@@ -4,6 +4,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -31,7 +32,7 @@ func (r *Runner) parse(fs *flag.FlagSet, args []string) error {
 		switch value := f.Value.String(); {
 		case f.Name == "auth":
 			_, err = parseAuthMode(value)
-		case f.Name == "format" && value != "text" && value != "claude-desktop":
+		case f.Name == "format" && !slices.Contains(helperFormats, value):
 			err = fmt.Errorf("unknown helper format %q", value)
 		}
 	})

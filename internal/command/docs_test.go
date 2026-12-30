@@ -203,7 +203,13 @@ func TestDocsAgentFiles(t *testing.T) {
 	var rows [][]string
 	for _, id := range harness.IDs() {
 		if agent, _ := harness.Get(id); agent.SupportsConfigure() {
-			rows = append(rows, []string{agent.Label, configFiles(t, home, id), movedBy(t, id)})
+			files, moved := configFiles(t, home, id), movedBy(t, id)
+			if id == "claude" {
+				// `claude mcp` writes the MCP server to a file of Claude Code.
+				files += ", " + code("~/.claude.json") + " (MCP server)"
+				moved = code("CLAUDE_CONFIG_DIR") + " (`.claude.json` only)"
+			}
+			rows = append(rows, []string{agent.Label, files, moved})
 		}
 	}
 	// os.UserConfigDir reads XDG_CONFIG_HOME on Linux only, so no run elsewhere sees it.

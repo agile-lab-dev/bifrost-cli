@@ -10,11 +10,13 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"strings"
 
 	"github.com/maximhq/bifrost/cli/internal/app"
 	"github.com/maximhq/bifrost/cli/internal/client"
 	"github.com/maximhq/bifrost/cli/internal/harness"
+	"github.com/maximhq/bifrost/cli/internal/mcp"
 	"github.com/maximhq/bifrost/cli/internal/output"
 	"github.com/maximhq/bifrost/cli/internal/secrets"
 	"github.com/maximhq/bifrost/cli/internal/update"
@@ -101,11 +103,14 @@ type Runner struct {
 	// worktrees locates and creates worktrees for `bifrost run --worktree`;
 	// nil means the real git commands.
 	worktrees worktree.Locate
+	// runClaude runs claude for the MCP server that configure saves; nil, as in
+	// tests, saves none.
+	runClaude mcp.Run
 }
 
 // New creates a command runner backed by the system keyring.
 func New(in io.Reader, out, errOut io.Writer, build BuildInfo) *Runner {
-	return &Runner{In: in, Out: out, ErrOut: errOut, Build: build, Secrets: secrets.Keyring{}}
+	return &Runner{In: in, Out: out, ErrOut: errOut, Build: build, Secrets: secrets.Keyring{}, runClaude: (*exec.Cmd).Output}
 }
 
 // setDefaults fills the dependencies a zero Runner lacks.
@@ -130,19 +135,20 @@ func (r *Runner) setDefaults() {
 // Run dispatches one invocation while preserving the legacy launcher behavior.
 func (r *Runner) Run(ctx context.Context, args []string) error {
 	r.setDefaults()
+	globals, remaining, err := r.parseGlobals(args)
+	if flags, agent, ok := leadingAgent(remaining); ok && err == nil {
+		return r.dispatchAgent(ctx, globals, flags, agent)
+	}
 	if len(args) == 0 || isLegacyLauncherInvocation(args) {
 		return r.runLauncher(ctx, args)
 	}
-
-	globals, remaining, err := r.parseGlobals(args)
 	if err != nil {
 		return err
 	}
 	if len(remaining) == 0 {
 		return r.runLauncher(ctx, nil)
 	}
-	name := remaining[0]
-	commandArgs := remaining[1:]
+	name, commandArgs := remaining[0], remaining[1:]
 	if usage, ok := actionHelp(name, commandArgs); ok {
 		return r.printUsage(usage)
 	}
@@ -194,9 +200,6 @@ func (r *Runner) Run(ctx context.Context, args []string) error {
 		}
 		return ignoreFlagHelp(spec.handler(r, ctx, env, commandArgs))
 	}
-	if _, ok := harness.Get(name); ok {
-		return r.dispatchHarness(ctx, globals, name, commandArgs)
-	}
 	if _, ok := resourceRegistry[name]; ok {
 		env, envErr := r.resolveEnvironment(globals, resourceCredentialRequirements(name, commandArgs))
 		if envErr != nil {
@@ -205,6 +208,63 @@ func (r *Runner) Run(ctx context.Context, args []string) error {
 		return ignoreFlagHelp(r.runResource(ctx, env, name, commandArgs))
 	}
 	return unknownName(name)
+}
+
+// leadingAgent splits a command line that names an agent: what comes before it
+// may only be `run` and launcher flags. agent starts with the agent's name.
+func leadingAgent(args []string) (flags, agent []string, ok bool) {
+	launcher := launcherFlags(&app.Options{})
+	run := false
+	for index := 0; index < len(args); index++ {
+		argument := args[index]
+		if _, found := harness.Get(argument); found {
+			return flags, args[index:], true
+		}
+		if argument == "run" && !run {
+			run = true
+			continue
+		}
+		name, _, inline := strings.Cut(argument, "=")
+		dashed := strings.HasPrefix(name, "-")
+		known := launcher.Lookup(strings.TrimLeft(name, "-"))
+		if !dashed || known == nil {
+			break
+		}
+		flags = append(flags, argument)
+		if !inline && !isBoolFlag(known) && index+1 < len(args) {
+			index++
+			flags = append(flags, args[index])
+		}
+	}
+	return nil, nil, false
+}
+
+// dispatchAgent runs the agent that a command line names. Of the launcher flags
+// before it, only the worktree applies: it is the run flag of the same name.
+func (r *Runner) dispatchAgent(ctx context.Context, globals globalOptions, flags, agent []string) error {
+	if len(agent) > 1 && isHelpFlag(agent[1]) {
+		return r.runCommandHelp(ctx, agent[0], agent[1:], globals.Output)
+	}
+	var options app.Options
+	fs := launcherFlags(&options)
+	fs.SetOutput(r.ErrOut)
+	if err := fs.Parse(flags); err != nil {
+		return err
+	}
+	var err error
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name != "worktree" && err == nil {
+			err = fmt.Errorf("--%s applies to the launcher only; remove it or the agent name", f.Name)
+		}
+	})
+	if err != nil {
+		return err
+	}
+	args := agent[1:]
+	if options.Worktree != "" {
+		args = append([]string{"--worktree", options.Worktree}, args...)
+	}
+	return r.dispatchHarness(ctx, globals, agent[0], args)
 }
 
 // dispatchHarness runs an agent named directly, as an alias or after \`run\`.
@@ -251,39 +311,10 @@ func (r *Runner) runLauncher(ctx context.Context, args []string) error {
 	if r.checkOnly && fs.NArg() == 0 {
 		return errParsed
 	}
-	// "bifrost --worktree NAME codex" answers the flow in advance and starts
-	// the agent directly; the flags before the agent name belong to Bifrost.
-	if rest := fs.Args(); len(rest) > 0 {
-		if _, ok := harness.Get(rest[0]); ok {
-			return r.runHarnessFromLauncher(ctx, options, rest)
-		}
-		return fmt.Errorf("unexpected launcher arguments: %s", strings.Join(rest, " "))
+	if fs.NArg() > 0 {
+		return fmt.Errorf("unexpected launcher arguments: %s", strings.Join(fs.Args(), " "))
 	}
 	options.Version, options.Commit = r.Build.Version, r.Build.Commit
 	application := app.New(r.Out, r.ErrOut, options)
 	return application.Run(ctx)
-}
-
-// runHarnessFromLauncher runs an agent named after launcher flags. The
-// launcher's worktree flag is the run flag of the same name.
-func (r *Runner) runHarnessFromLauncher(ctx context.Context, options app.Options, rest []string) error {
-	globals, remaining, err := r.parseGlobals([]string{"--worktree", options.Worktree, rest[0]})
-	if err != nil {
-		return err
-	}
-	if len(remaining) == 0 {
-		return fmt.Errorf("unexpected launcher arguments: %s", strings.Join(rest, " "))
-	}
-	env, envErr := r.resolveEnvironment(globals, credentialsInference)
-	if envErr != nil {
-		return envErr
-	}
-	// The checkOnly runner validates the flags and stops before any effect.
-	if r.checkOnly {
-		if _, _, err := r.harnessFlagSet(remaining[0], append([]string{"--worktree", options.Worktree}, remaining[1:]...)); err != nil {
-			return err
-		}
-		return errParsed
-	}
-	return ignoreFlagHelp(r.runHarness(ctx, env, remaining))
 }

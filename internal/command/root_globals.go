@@ -4,12 +4,13 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/maximhq/bifrost/cli/internal/app"
+	"github.com/maximhq/bifrost/cli/internal/config"
 	"github.com/maximhq/bifrost/cli/internal/envvar"
-	"github.com/maximhq/bifrost/cli/internal/harness"
 )
 
 // defaultTimeout applies when --timeout is not given.
@@ -28,6 +29,8 @@ type globalOptions struct {
 // normalizeHarnessAliasArgs separates Bifrost wrapper flags from agent-native
 // arguments so direct aliases can forward unfamiliar flags without requiring --.
 func normalizeHarnessAliasArgs(args []string) []string {
+	own := flag.NewFlagSet("bifrost run", flag.ContinueOnError)
+	bindHarnessFlags(own, &runFlags{}, &config.Project{})
 	prefix := make([]string, 0, len(args))
 	for index := 0; index < len(args); index++ {
 		argument := args[index]
@@ -40,23 +43,26 @@ func normalizeHarnessAliasArgs(args []string) []string {
 			name = before
 			hasInlineValue = true
 		}
-		switch name {
-		case "--skip-verify":
-			prefix = append(prefix, argument)
-		case "--model", "--project-id", "--project-name", "--worktree", "--worktree-base":
-			prefix = append(prefix, argument)
-			if !hasInlineValue {
-				if index+1 >= len(args) {
-					return prefix
-				}
-				index++
-				prefix = append(prefix, args[index]) //nolint:gosec // G602: false positive, index+1 < len(args) was checked
-			}
-		default:
+		known := own.Lookup(strings.TrimPrefix(name, "--"))
+		if known == nil || !strings.HasPrefix(name, "--") {
 			return append(append(prefix, "--"), args[index:]...)
+		}
+		prefix = append(prefix, argument)
+		if !hasInlineValue && !isBoolFlag(known) {
+			if index+1 >= len(args) {
+				return prefix
+			}
+			index++
+			prefix = append(prefix, args[index]) //nolint:gosec // G602: false positive, index+1 < len(args) was checked
 		}
 	}
 	return prefix
+}
+
+// isBoolFlag reports whether the flag takes no value.
+func isBoolFlag(f *flag.Flag) bool {
+	boolean, ok := f.Value.(interface{ IsBoolFlag() bool })
+	return ok && boolean.IsBoolFlag()
 }
 
 // isLegacyLauncherInvocation distinguishes historic launcher flags from global flags.
@@ -116,11 +122,11 @@ func splitGlobalArgs(args []string) ([]string, []string, error) {
 	remaining := []string{}
 	for index := 0; index < len(args); index++ {
 		argument := args[index]
-		if len(remaining) == 0 {
-			if _, ok := harness.Get(argument); ok {
-				remaining = append(remaining, args[index:]...)
-				break
-			}
+		// What follows an agent name is the agent's, also after `run` and
+		// launcher flags.
+		if _, _, ok := leadingAgent(append(slices.Clip(remaining), argument)); ok {
+			remaining = append(remaining, args[index:]...)
+			break
 		}
 		if argument == "--" {
 			remaining = append(remaining, args[index:]...)
