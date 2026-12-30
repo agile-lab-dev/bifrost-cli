@@ -17,6 +17,7 @@ Bifrost CLI (`github.com/maximhq/bifrost/cli`, binary `bifrost`): an interactive
 | `sessionauth` | SSO token persistence, cross-process refresh lock |
 | `agentapi` | Typed `/api/agent/*` calls (usage summary, assigned virtual keys) |
 | `secrets` | OS keyring access |
+| `resolve` | Which context, gateway URL, model and credentials apply, for `command` and `app` |
 | `config` | `config.json`, `state.json`, `WriteAtomic`, project selector |
 | `operations` (+ `gen`) | Generated operation catalog and its generator |
 | `output` | table / json / yaml / raw rendering |
@@ -34,12 +35,13 @@ Bifrost CLI (`github.com/maximhq/bifrost/cli`, binary `bifrost`): an interactive
 ```
 main        -> command
 command     -> app, runtime, harness, client, browserauth, sessionauth, secrets, config, mcp,
-               agentapi, apis, operations, output, update, envvar, worktree
+               agentapi, apis, operations, output, update, envvar, worktree, resolve
 app         -> runtime, harness, client, browserauth, sessionauth, secrets, config,
-               apis, ui/tui, installer, mcp, update, envvar, worktree
+               apis, ui/tui, installer, mcp, update, envvar, worktree, resolve
 runtime     -> harness, config, apis, envvar, mcp
 ui/tui      -> harness, ui/logo, worktree
 mcp         -> harness, apis
+resolve     -> client, config, secrets, envvar
 installer   -> harness
 harness     -> config, envvar
 agentapi    -> client
@@ -62,16 +64,18 @@ update      -> config, envvar
 3. `--help`/`-h` after a command or action in `actionUsage` prints its usage and returns.
 4. `help`, `version`, `update`, `launch`, `context`, `completion`, offline `api`/`resources`/help need no gateway.
 5. Otherwise: `commandSpecs`, then `resourceRegistry`.
-6. `resolveEnvironment` loads only the credential kinds the command declares. URL: `--base-url`/`BIFROST_BASE_URL`, context, default `config.json`.
+6. `resolveEnvironment` loads only the credential kinds the command declares. `resolve` picks the context and the URL.
 
 **Interactive launcher** (`app.App.Run`)
-1. Load `state.json` and `config.json`; move a `virtual_key` found in config into the keyring.
+1. Load `state.json` and `config.json`; pick the context, gateway URL, model and credentials with `resolve`, as a
+   direct launch does ([ADR-0018](documents/architecture/adr/0018-resolve-launches-by-one-precedence.md)). For the
+   current context, move a `virtual_key` found in config into the keyring.
 2. Open the chooser before anything slow answers. The update check, agent versions and gateway check run while it is open, as
    commands whose answers fill in the rows ([ADR-0015](documents/architecture/adr/0015-load-launcher-checks-in-place.md)).
    A newer version is a notice; `y` leaves the chooser to install it.
    The chooser asks `checkGateway` (`/v1/models`, SSO discovery) about the chosen URL and key; a rejection blocks choosing and
    starting agents ([ADR-0010](documents/architecture/adr/0010-block-the-launcher-until-the-gateway-accepts-the-caller.md)).
-3. Loop: `tui.RunChooser` returns an `Exit` and the `Edits` -> save the edits (URL change, keyring, state, config) -> act on the exit:
+3. Loop: `tui.RunChooser` returns an `Exit` and the `Edits` -> save the edits (URL change, keyring, state, config), never an override -> act on the exit:
    quit, update, SSO login/logout, install, or `mcp.AttachBestEffort` -> `runtime.LaunchSpec`. A Claude launch passes the
    MCP server in a temporary `--mcp-config` file
    ([ADR-0017](documents/architecture/adr/0017-supply-claude-codes-mcp-server-per-launch.md)). The chooser stores nothing, and edits that
@@ -156,7 +160,7 @@ update      -> config, envvar
 
 - **CLI**: `bifrost help` lists commands. The [CLI reference](../website/src/content/docs/reference/cli.md) lists
   global flags and exit codes, [Coding agents](../website/src/content/docs/guides/coding-agents.md) the agent names.
-- **Files** in `~/.bifrost/`: `config.json` (`base_url`, `default_harness`, `default_model`; legacy `virtual_key`),
+- **Files** in `~/.bifrost/`: `config.json` (`base_url`, `default_harness`; legacy `virtual_key`),
   `state.json` (contexts, selections, Claude role models, update check), `receipts/`, `locks/`.
   `receipts/` and `locks/` sit beside the state file, so `BIFROST_STATE_PATH` moves them.
   Directories Bifrost creates for these files are 0700.
@@ -179,7 +183,7 @@ update      -> config, envvar
   - `configure` writes the virtual key into native files (not for `claude`, `vscode`, `pi` or `copilot`); receipts (0600)
     hold original contents.
   - Temporary harness config and env can carry the credential; Claude, Copilot and Pi use a credential command instead.
-    Their launches drop an exported `BIFROST_VIRTUAL_KEY` or `BIFROST_AGENT_TOKEN` that is not the selected one.
+    Every launch drops an exported `BIFROST_VIRTUAL_KEY` or `BIFROST_AGENT_TOKEN` that is not the selected one.
   - `auth print-token` writes a token to stdout by design.
   - `configure vscode` copies the virtual key to the clipboard in an interactive terminal, unless `--no-clipboard`.
   - Claude's MCP server, per launch or saved by `configure`, gets its headers from `auth print-token --format headers`.
@@ -193,7 +197,10 @@ update      -> config, envvar
   redirects may not change host or effective port, and stop after 10 requests.
 - Gateway errors redact the credential headers and base-URL credentials sent, and the secrets the CLI put in the body;
   a user's `--body`/`--file` is not inspected. URLs in request and invalid-URL errors, `--debug` and `--dry-run` carry no user info.
-- The launcher sends the SSO token only to the context's saved URL.
+- The launcher sends the SSO token only to the URL in effect: the saved one, `--base-url` or `BIFROST_BASE_URL`; never
+  to a typed one that is not saved.
+- `client.Credentials.Inference` alone picks the inference credential. A request sent with the virtual key never
+  refreshes the SSO session.
 - The rotated refresh token is stored first, under a per-context file lock.
 - Credential and URL order: [Precedence](../website/src/content/docs/guides/contexts.md#precedence). Request paths and
   `--yes`/`--dry-run`: [Management](../website/src/content/docs/guides/management.md).
@@ -212,7 +219,7 @@ For that version only, after the install check, the workflow deploys `website/` 
 ## Limitations observed
 
 - `apis.BuildEndpoint` (harness launch, `configure`, MCP URL) does not enforce HTTPS.
-- The launcher ignores global flags, `BIFROST_STATE_PATH` and `BIFROST_*` credential variables.
+- The launcher ignores `--debug`, `--timeout`, `--output` and `--quiet`.
 - `auto_install_harness` and `auto_attach_mcp` are unused.
 - The launch banner says "Enterprise SSO" whenever a token exists, even if the harness uses the virtual key.
 - Catalog tests and generation need the downloaded spec, pinned to an upstream commit in `scripts/fetch-openapi.sh`.

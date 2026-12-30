@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/maximhq/bifrost/cli/internal/config"
+	"github.com/maximhq/bifrost/cli/internal/ui/tui"
 )
 
 func TestPersistChooserPreferencesKeepsClaudeModelsSetMeanwhile(t *testing.T) {
@@ -14,7 +15,7 @@ func TestPersistChooserPreferencesKeepsClaudeModelsSetMeanwhile(t *testing.T) {
 	if err := config.SaveState(a.statePath, &config.State{Profiles: []config.Profile{{ID: "default", ClaudeModels: map[string]string{"opus": "p/o"}}}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.persistChooserPreferences(&a.state.Profiles[0], config.Selection{Harness: "claude"}, nil); err != nil {
+	if err := a.persistChooserPreferences(currentContext, &a.state.Profiles[0], config.Selection{Harness: "claude"}, tui.Edits{}); err != nil {
 		t.Fatal(err)
 	}
 	saved, err := config.LoadState(a.statePath)

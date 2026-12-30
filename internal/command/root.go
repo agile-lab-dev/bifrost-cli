@@ -106,6 +106,10 @@ type Runner struct {
 	// runClaude runs claude for the MCP server that configure saves; nil, as in
 	// tests, saves none.
 	runClaude mcp.Run
+	// chooser and runSession replace the launcher's screen and the agent
+	// process; nil means the real ones.
+	chooser    app.Chooser
+	runSession app.Session
 }
 
 // New creates a command runner backed by the system keyring.
@@ -139,14 +143,11 @@ func (r *Runner) Run(ctx context.Context, args []string) error {
 	if flags, agent, ok := leadingAgent(remaining); ok && err == nil {
 		return r.dispatchAgent(ctx, globals, flags, agent)
 	}
-	if len(args) == 0 || isLegacyLauncherInvocation(args) {
-		return r.runLauncher(ctx, args)
-	}
 	if err != nil {
 		return err
 	}
-	if len(remaining) == 0 {
-		return r.runLauncher(ctx, nil)
+	if len(remaining) == 0 || isLegacyLauncherInvocation(remaining) {
+		return r.runLauncher(ctx, globals, remaining)
 	}
 	name, commandArgs := remaining[0], remaining[1:]
 	if usage, ok := actionHelp(name, commandArgs); ok {
@@ -165,7 +166,7 @@ func (r *Runner) Run(ctx context.Context, args []string) error {
 		_, err := update.RunSelfUpdate(r.Out, r.Build.Version)
 		return err
 	case "launch":
-		return r.runLauncher(ctx, commandArgs)
+		return r.runLauncher(ctx, globals, commandArgs)
 	case "context":
 		format, formatErr := output.ParseFormat(globals.Output)
 		if formatErr != nil {
@@ -240,7 +241,7 @@ func leadingAgent(args []string) (flags, agent []string, ok bool) {
 }
 
 // dispatchAgent runs the agent that a command line names. Of the launcher flags
-// before it, only the worktree applies: it is the run flag of the same name.
+// before it, the worktree and the project apply: they are run flags too.
 func (r *Runner) dispatchAgent(ctx context.Context, globals globalOptions, flags, agent []string) error {
 	if len(agent) > 1 && isHelpFlag(agent[1]) {
 		return r.runCommandHelp(ctx, agent[0], agent[1:], globals.Output)
@@ -252,18 +253,21 @@ func (r *Runner) dispatchAgent(ctx context.Context, globals globalOptions, flags
 		return err
 	}
 	var err error
+	var forwarded []string
 	fs.Visit(func(f *flag.Flag) {
-		if f.Name != "worktree" && err == nil {
+		switch {
+		case f.Name == "worktree" || f.Name == "project-id" || f.Name == "project-name":
+			if value := f.Value.String(); value != "" || f.Name != "worktree" {
+				forwarded = append(forwarded, "--"+f.Name, value)
+			}
+		case err == nil:
 			err = fmt.Errorf("--%s applies to the launcher only; remove it or the agent name", f.Name)
 		}
 	})
 	if err != nil {
 		return err
 	}
-	args := agent[1:]
-	if options.Worktree != "" {
-		args = append([]string{"--worktree", options.Worktree}, args...)
-	}
+	args := append(forwarded, agent[1:]...)
 	return r.dispatchHarness(ctx, globals, agent[0], args)
 }
 
@@ -294,11 +298,12 @@ func launcherFlags(options *app.Options) *flag.FlagSet {
 	fs.StringVar(&options.Config, "config", "", "path to config.json")
 	fs.BoolVar(&options.NoResume, "no-resume", false, "skip resume flow and open setup")
 	fs.StringVar(&options.Worktree, "worktree", "", "start the agent in a worktree named NAME")
+	options.Project.BindFlags(fs)
 	return fs
 }
 
-// runLauncher parses the legacy launcher flags and opens the existing TUI.
-func (r *Runner) runLauncher(ctx context.Context, args []string) error {
+// runLauncher parses the launcher flags and opens the TUI.
+func (r *Runner) runLauncher(ctx context.Context, globals globalOptions, args []string) error {
 	var options app.Options
 	fs := launcherFlags(&options)
 	fs.SetOutput(r.ErrOut)
@@ -314,7 +319,13 @@ func (r *Runner) runLauncher(ctx context.Context, args []string) error {
 	if fs.NArg() > 0 {
 		return fmt.Errorf("unexpected launcher arguments: %s", strings.Join(fs.Args(), " "))
 	}
+	if err := options.Project.ValidateFlags(fs); err != nil {
+		return err
+	}
 	options.Version, options.Commit = r.Build.Version, r.Build.Commit
+	options.ContextName, options.BaseURL = globals.ContextName, globals.BaseURL
+	options.StatePath, options.HTTPClient = r.StatePath, r.HTTPClient
+	options.Chooser, options.Session = r.chooser, r.runSession
 	application := app.New(r.Out, r.ErrOut, options)
 	return application.Run(ctx)
 }

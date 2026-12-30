@@ -77,7 +77,7 @@ func TestRunQuitAndSave(t *testing.T) {
 
 	f.wantCalls(checked, "chooser")
 	state := f.state()
-	if state.Selections["default"] != (config.Selection{Harness: "codex", Model: "p/m"}) || state.ProfileByID("default").BaseURL != testGateway {
+	if state.Selections["default"] != (config.Selection{Harness: "codex"}) || state.ProfileByID("default").BaseURL != testGateway {
 		t.Errorf("state = %+v", state)
 	}
 	if got := f.keyringKey(); got != "sk-bf-vk" {
@@ -92,7 +92,7 @@ func TestRunSavesBeforeUpdate(t *testing.T) {
 
 	f.run()
 
-	if got := f.state().Selections["default"]; got != (config.Selection{Harness: "codex", Model: "p/m"}) {
+	if got := f.state().Selections["default"]; got != (config.Selection{Harness: "codex"}) {
 		t.Errorf("selection = %+v", got)
 	}
 }
@@ -140,8 +140,8 @@ func TestRunReopensWhenEditsCannotBeSaved(t *testing.T) {
 	}
 }
 
-// Without edits there is nothing to lose, so a state file that cannot be written does not stop a launch.
-func TestRunLaunchesUneditedDespiteSaveFailure(t *testing.T) {
+// Without edits nothing is written, so a state file that cannot be written does not matter.
+func TestRunLaunchesUneditedWithoutSaving(t *testing.T) {
 	f := newRunFixture(t, Options{})
 	f.writeConfig(`{"base_url":"https://gw.example","default_harness":"codex","default_model":"p/m"}`)
 	f.choosers = []chooserStep{func(cfg tui.ChooserConfig) (tui.ChooserResult, error) {
@@ -152,7 +152,7 @@ func TestRunLaunchesUneditedDespiteSaveFailure(t *testing.T) {
 	f.run()
 
 	f.wantCalls(checked, "chooser", `attachMCP codex https://gw.example "" `, "run codex", "chooser")
-	if !strings.HasPrefix(f.errOut.String(), "warning: ") {
+	if f.errOut.Len() != 0 {
 		t.Errorf("stderr = %q", f.errOut.String())
 	}
 }

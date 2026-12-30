@@ -58,7 +58,7 @@ func TestRunQuitFromFirstChooser(t *testing.T) {
 	got.DetectVersions, got.AwaitUpdate = nil, nil
 	want := tui.ChooserConfig{
 		Version: "v1.0.0", Commit: "abc123", ConfigSrc: f.configPath(),
-		Saved: tui.Selection{BaseURL: testGateway, Harness: "codex", Model: "p/m"},
+		Saved: tui.Selection{BaseURL: testGateway, Harness: "codex"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("chooser config = %+v, want %+v", got, want)
@@ -90,7 +90,7 @@ func TestRunMovesConfigVirtualKeyToKeyring(t *testing.T) {
 	if got := f.configs[0].Saved.VirtualKey; got != "sk-bf-config" {
 		t.Errorf("chooser virtual key = %q", got)
 	}
-	if got := f.config(); got.VirtualKey != "" || got.BaseURL != testGateway || got.DefaultModel != "p/m" {
+	if got := f.config(); got.VirtualKey != "" || got.BaseURL != testGateway {
 		t.Errorf("config = %+v", got)
 	}
 }
@@ -159,12 +159,12 @@ func TestRunResumesSavedSelectionUnlessDisabled(t *testing.T) {
 		f.writeConfig(`{"base_url":"https://config.example","default_harness":"opencode","default_model":"p/default"}`)
 		f.saveState(&config.State{
 			Profiles: []config.Profile{
-				{ID: "default", BaseURL: "https://default.example"},
-				{ID: "work", BaseURL: "https://work.example", ClaudeModels: map[string]string{"opus": "p/o"}},
+				{ID: "default", BaseURL: "https://default.example", DefaultModel: "p/default"},
+				{ID: "work", BaseURL: "https://work.example", DefaultModel: "p/work", ClaudeModels: map[string]string{"opus": "p/o"}},
 			},
 			LastProfileID: "work",
 			Selections: map[string]config.Selection{
-				"default": {Harness: "pi", Model: "p/pi"}, "work": {Harness: "codex", Model: "p/work"},
+				"default": {Harness: "pi"}, "work": {Harness: "codex"},
 			},
 		})
 
@@ -221,14 +221,14 @@ func TestRunLaunchesAndReturnsToChooser(t *testing.T) {
 	if !reflect.DeepEqual(spec, want) {
 		t.Errorf("launch spec = %+v, want %+v", spec, want)
 	}
-	if saved != (config.Selection{Harness: "codex", Model: "p/m"}) {
+	if saved != (config.Selection{Harness: "codex"}) {
 		t.Errorf("selection at launch = %+v", saved)
 	}
 	state := f.state()
 	if state.LastProfileID != "default" || state.ProfileByID("default").BaseURL != testGateway {
 		t.Errorf("state = %+v", state)
 	}
-	if got := f.config(); got.BaseURL != testGateway || got.DefaultHarness != "codex" || got.DefaultModel != "p/m" || got.VirtualKey != "" {
+	if got := f.config(); got.BaseURL != testGateway || got.DefaultHarness != "codex" || got.VirtualKey != "" {
 		t.Errorf("config = %+v", got)
 	}
 	if got := f.keyringKey(); got != "sk-bf-vk" {
@@ -590,7 +590,7 @@ func TestRunSignsInWithEnterpriseSSO(t *testing.T) {
 		f.choosers = []chooserStep{pick(choice{harness: "codex", model: "p/m", virtualKey: "sk-bf-vk", exit: tui.ExitLogin})}
 		// Choices are saved before sign-in, which can be slow or fail.
 		f.app.openBrowser = func(target string) error {
-			if f.state().Selections["default"] != (config.Selection{Harness: "codex", Model: "p/m"}) {
+			if f.state().Selections["default"] != (config.Selection{Harness: "codex"}) {
 				t.Error("browser opened before the selection was saved")
 			}
 			return f.browse(target)
@@ -602,7 +602,7 @@ func TestRunSignsInWithEnterpriseSSO(t *testing.T) {
 		if f.store["default:agent-token"] != "ck-bf-agent-new" || f.store["default:agent-refresh-token"] != "refresh-new" {
 			t.Errorf("store = %v", f.store)
 		}
-		if f.state().Selections["default"] != (config.Selection{Harness: "codex", Model: "p/m"}) || f.keyringKey() != "sk-bf-vk" {
+		if f.state().Selections["default"] != (config.Selection{Harness: "codex"}) || f.keyringKey() != "sk-bf-vk" {
 			t.Errorf("preferences = %+v", f.state())
 		}
 		got := f.configs[1]
@@ -669,7 +669,7 @@ func TestRunSignsOutOfEnterpriseSSO(t *testing.T) {
 			f.run()
 
 			f.wantCalls(checked, "chooser", "chooser")
-			if f.state().Selections["default"] != (config.Selection{Harness: "codex", Model: "p/m"}) || f.keyringKey() != "sk-bf-vk" {
+			if f.state().Selections["default"] != (config.Selection{Harness: "codex"}) || f.keyringKey() != "sk-bf-vk" {
 				t.Errorf("preferences = %+v", f.state())
 			}
 			got := f.configs[1]
@@ -729,7 +729,7 @@ func (store failingGetSessionStore) Get(profileID string, kind secrets.Kind) (st
 }
 
 func TestRunWarnsWhenSessionCannotBeRead(t *testing.T) {
-	const session, identity = "warning: load Enterprise SSO session: keyring read failed\n", "warning: load Enterprise SSO identity: keyring read failed\n"
+	const session, identity = "warning: load agent-token for context \"default\": keyring read failed\n", "warning: load Enterprise SSO identity: keyring read failed\n"
 	for _, test := range []struct {
 		kind   secrets.Kind
 		stderr string

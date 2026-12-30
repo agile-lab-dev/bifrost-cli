@@ -12,8 +12,12 @@ import (
 	"sync"
 
 	"github.com/maximhq/bifrost/cli/internal/config"
+	"github.com/maximhq/bifrost/cli/internal/envvar"
+	"github.com/maximhq/bifrost/cli/internal/resolve"
+	"github.com/maximhq/bifrost/cli/internal/runtime"
 	"github.com/maximhq/bifrost/cli/internal/secrets"
 	"github.com/maximhq/bifrost/cli/internal/sessionauth"
+	"github.com/maximhq/bifrost/cli/internal/ui/tui"
 	"github.com/maximhq/bifrost/cli/internal/update"
 	"github.com/maximhq/bifrost/cli/internal/worktree"
 )
@@ -26,7 +30,27 @@ type Options struct {
 	Config   string
 	// Worktree is the worktree the launcher starts in, from --worktree.
 	Worktree string
+	// ContextName is --context or BIFROST_CONTEXT.
+	ContextName string
+	// BaseURL is --base-url as given, nil without the flag.
+	BaseURL *string
+	// Project is the project of --project-id or --project-name.
+	Project config.Project
+	// StatePath replaces the state file, when not empty.
+	StatePath string
+	// HTTPClient replaces the default transport, when not nil.
+	HTTPClient *http.Client
+	// Chooser and Session replace the screen and the agent process, when not
+	// nil; tests outside this package set them.
+	Chooser Chooser
+	Session Session
 }
+
+// Chooser shows the launcher's screen until the user leaves it.
+type Chooser func(tui.ChooserConfig) (tui.ChooserResult, error)
+
+// Session runs a coding agent in the terminal.
+type Session func(context.Context, io.Writer, io.Writer, runtime.LaunchSpec) error
 
 // App is the main Bifrost CLI application. It manages configuration, state,
 // and the interactive TUI loop for selecting and launching harnesses.
@@ -52,12 +76,21 @@ type App struct {
 
 // New creates a new App instance with the given I/O streams and options.
 func New(out, errOut io.Writer, opts Options) *App {
+	collaborators := realCollaborators()
+	if opts.Chooser != nil {
+		collaborators.runChooser = opts.Chooser
+	}
+	if opts.Session != nil {
+		collaborators.runInteractive = opts.Session
+	}
 	return &App{
+		httpClient: opts.HTTPClient,
+
 		out:    out,
 		errOut: errOut,
 		opts:   opts,
 
-		collaborators: realCollaborators(),
+		collaborators: collaborators,
 		worktree:      worktree.DefaultLocate(),
 	}
 }
@@ -70,17 +103,19 @@ func (a *App) Run(ctx context.Context) error {
 		return err
 	}
 
-	updateCh := a.checkUpdate(a.opts.Version, a.statePath)
-
-	activeProfile := a.getOrCreateProfile()
-	if activeProfile == nil {
+	profile, use, gateway, err := a.selectContext()
+	if err != nil {
+		return err
+	}
+	if profile == nil {
 		return errors.New("failed to initialize profile")
 	}
 
-	selection := a.initialSelection(activeProfile.ID)
+	updateCh := a.checkUpdate(a.opts.Version, a.statePath)
 
 	l := &launcher{
-		app: a, profile: activeProfile, selection: selection,
+		app: a, profile: profile, use: use, selection: a.initialSelection(profile.ID),
+		overrides:    overrides{gateway: gateway, model: resolve.Override(nil, "", envvar.Model), exported: true},
 		updateResult: sync.OnceValue(func() *update.CheckResult { return <-updateCh }),
 		worktree:     strings.TrimSpace(a.opts.Worktree),
 	}
@@ -90,13 +125,13 @@ func (a *App) Run(ctx context.Context) error {
 // loadVirtualKey returns the profile's virtual key from the keyring, after
 // moving one found in the config file there. When the keyring cannot be read it
 // returns known, and writes nothing: a key may be stored.
-func (a *App) loadVirtualKey(profileID, known string) string {
+func (a *App) loadVirtualKey(use contextUse, profileID, known string) string {
 	vk, err := secrets.GetVirtualKey(profileID)
 	if err != nil {
 		fmt.Fprintf(a.errOut, "warning: %v\n", err)
 		return known
 	}
-	if vk == "" && a.cfgFile != nil && strings.TrimSpace(a.cfgFile.VirtualKey) != "" {
+	if vk == "" && use == currentContext && a.cfgFile != nil && strings.TrimSpace(a.cfgFile.VirtualKey) != "" {
 		if err := secrets.SetVirtualKey(profileID, strings.TrimSpace(a.cfgFile.VirtualKey)); err == nil {
 			vk = strings.TrimSpace(a.cfgFile.VirtualKey)
 			a.cfgFile.VirtualKey = ""
@@ -119,14 +154,9 @@ func (a *App) initialSelection(profileID string) config.Selection {
 		selection = config.Selection{}
 	}
 
-	// Seed defaults from config if state has no selection
-	if a.cfgFile != nil {
-		if selection.Harness == "" {
-			selection.Harness = strings.TrimSpace(a.cfgFile.DefaultHarness)
-		}
-		if selection.Model == "" {
-			selection.Model = strings.TrimSpace(a.cfgFile.DefaultModel)
-		}
+	// Seed the agent from config if state has no selection
+	if a.cfgFile != nil && selection.Harness == "" {
+		selection.Harness = strings.TrimSpace(a.cfgFile.DefaultHarness)
 	}
 	return selection
 }

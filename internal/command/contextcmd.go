@@ -16,6 +16,7 @@ import (
 	"github.com/maximhq/bifrost/cli/internal/config"
 	"github.com/maximhq/bifrost/cli/internal/harness"
 	"github.com/maximhq/bifrost/cli/internal/output"
+	"github.com/maximhq/bifrost/cli/internal/resolve"
 	"github.com/maximhq/bifrost/cli/internal/secrets"
 )
 
@@ -112,7 +113,7 @@ func (r *Runner) showContext(state *config.State, name string, format output.For
 	}
 	profile := selectProfile(state, name)
 	if profile == nil {
-		return errorsForMissingContext(name)
+		return resolve.MissingContext(name)
 	}
 	body, err := json.Marshal(map[string]any{
 		"id": profile.ID, "name": profile.Name, "base_url": profile.BaseURL,
@@ -131,7 +132,7 @@ func (r *Runner) showModels(state *config.State, name string, format output.Form
 	}
 	profile := selectProfile(state, name)
 	if profile == nil {
-		return errorsForMissingContext(name)
+		return resolve.MissingContext(name)
 	}
 	row := map[string]any{"context": profile.ID}
 	for _, role := range harness.ClaudeRoles() {
@@ -154,7 +155,7 @@ func (r *Runner) setModel(ctx context.Context, statePath string, state *config.S
 	}
 	profile := selectProfile(state, "")
 	if profile == nil {
-		return errorsForMissingContext("")
+		return resolve.MissingContext("")
 	}
 	message := fmt.Sprintf("Set %s model for context %q.\n", role, profile.Name)
 	if model == "" {
@@ -242,7 +243,7 @@ func (r *Runner) useContext(statePath string, state *config.State, args []string
 	}
 	profile := state.ResolveProfile(args[0])
 	if profile == nil {
-		return errorsForMissingContext(args[0])
+		return resolve.MissingContext(args[0])
 	}
 	state.LastProfileID = profile.ID
 	if err := config.SaveState(statePath, state); err != nil {
@@ -260,7 +261,7 @@ func (r *Runner) deleteContext(statePath string, state *config.State, args []str
 	profile := state.ResolveProfile(args[0])
 	if profile == nil {
 		if !r.checkOnly {
-			return errorsForMissingContext(args[0])
+			return resolve.MissingContext(args[0])
 		}
 		profile = &config.Profile{}
 	}
@@ -333,12 +334,4 @@ func contextID(name string) string {
 		}
 	}
 	return strings.Trim(builder.String(), "-")
-}
-
-// errorsForMissingContext returns a consistent missing-context error.
-func errorsForMissingContext(name string) error {
-	if strings.TrimSpace(name) == "" {
-		return fmt.Errorf("no gateway context is configured")
-	}
-	return fmt.Errorf("gateway context %q was not found", name)
 }

@@ -22,7 +22,6 @@ type FileConfig struct {
 	BaseURL            string `json:"base_url"`
 	VirtualKey         string `json:"virtual_key"`
 	DefaultHarness     string `json:"default_harness"`
-	DefaultModel       string `json:"default_model"`
 	AutoInstallHarness *bool  `json:"auto_install_harness"`
 	AutoAttachMCP      *bool  `json:"auto_attach_mcp"`
 }
@@ -37,10 +36,9 @@ type Profile struct {
 	ClaudeModels map[string]string `json:"claude_models,omitempty"`
 }
 
-// Selection stores the user's last chosen harness and model for a profile.
+// Selection stores the user's last chosen harness for a profile.
 type Selection struct {
 	Harness string `json:"harness"`
-	Model   string `json:"model"`
 }
 
 // State holds the persistent runtime state including profiles and per-profile selections.

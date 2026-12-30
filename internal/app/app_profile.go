@@ -8,7 +8,9 @@ import (
 
 	"github.com/maximhq/bifrost/cli/internal/config"
 	"github.com/maximhq/bifrost/cli/internal/harness"
+	"github.com/maximhq/bifrost/cli/internal/resolve"
 	"github.com/maximhq/bifrost/cli/internal/sessionauth"
+	"github.com/maximhq/bifrost/cli/internal/ui/tui"
 )
 
 // updateProfileBaseURL invalidates the session at its issuing gateway before
@@ -31,27 +33,29 @@ func (a *App) updateProfileBaseURL(ctx context.Context, profile *config.Profile,
 	return err
 }
 
-// persistChooserPreferences stores the profile, its selection and the changed
-// role models in state.json. config.json only mirrors them as defaults, so a
-// failure to write it is a warning.
-func (a *App) persistChooserPreferences(profile *config.Profile, selection config.Selection, roles map[string]string) error {
-	a.reloadClaudeModels()
-	for role, model := range roles {
-		profile.ClaudeModels = harness.WithClaudeModel(profile.ClaudeModels, role, model)
+// persistChooserPreferences stores the selection, the picked model and the
+// changed role models in state.json. The current context also becomes current
+// and gives config.json its defaults; a failure to write those is a warning.
+func (a *App) persistChooserPreferences(use contextUse, profile *config.Profile, selection config.Selection, edits tui.Edits) error {
+	a.reloadProfiles()
+	applyProfileEdits(profile, edits)
+	previous, current := a.state.Selections[profile.ID], a.state.LastProfileID
+	if use == currentContext {
+		a.state.LastProfileID = profile.ID
 	}
-	previous := a.state.Selections[profile.ID]
-	a.state.LastProfileID = profile.ID
 	a.state.Selections[profile.ID] = selection
 	if err := config.SaveState(a.statePath, a.state); err != nil {
-		a.state.Selections[profile.ID] = previous
+		a.state.Selections[profile.ID], a.state.LastProfileID = previous, current
 		return err
+	}
+	if use != currentContext || (edits.BaseURL == nil && edits.Harness == nil) {
+		return nil
 	}
 	if a.cfgFile == nil {
 		a.cfgFile = &config.FileConfig{}
 	}
 	a.cfgFile.BaseURL = profile.BaseURL
 	a.cfgFile.DefaultHarness = selection.Harness
-	a.cfgFile.DefaultModel = selection.Model
 	if a.configPath != "" {
 		if err := config.SaveConfig(a.configPath, a.cfgFile); err != nil {
 			_, _ = fmt.Fprintf(a.errOut, "warning: save config: %v\n", err)
@@ -60,9 +64,19 @@ func (a *App) persistChooserPreferences(profile *config.Profile, selection confi
 	return nil
 }
 
-// reloadClaudeModels picks up role models saved by other commands. Edits are
-// applied on top of them, so disk is authoritative.
-func (a *App) reloadClaudeModels() {
+// applyProfileEdits sets the picked model and role models on profile.
+func applyProfileEdits(profile *config.Profile, edits tui.Edits) {
+	if edits.Model != nil {
+		profile.DefaultModel = *edits.Model
+	}
+	for role, model := range edits.ClaudeModels {
+		profile.ClaudeModels = harness.WithClaudeModel(profile.ClaudeModels, role, model)
+	}
+}
+
+// reloadProfiles picks up the models saved by other commands. Edits are applied
+// on top of them, so disk is authoritative.
+func (a *App) reloadProfiles() {
 	saved, err := config.LoadState(a.statePath)
 	if err != nil {
 		return
@@ -70,15 +84,19 @@ func (a *App) reloadClaudeModels() {
 	for i := range a.state.Profiles {
 		if p := saved.ProfileByID(a.state.Profiles[i].ID); p != nil {
 			a.state.Profiles[i].ClaudeModels = p.ClaudeModels
+			a.state.Profiles[i].DefaultModel = p.DefaultModel
 		}
 	}
 }
 
 // loadStateAndConfig loads configuration from saved state from the last run
 func (a *App) loadStateAndConfig() error {
-	statePath, err := config.DefaultStatePath()
-	if err != nil {
-		return err
+	statePath := a.opts.StatePath
+	if statePath == "" {
+		var err error
+		if statePath, err = resolve.StatePath(); err != nil {
+			return err
+		}
 	}
 	a.statePath = statePath
 

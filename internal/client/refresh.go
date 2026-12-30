@@ -21,6 +21,10 @@ func (c *Client) shouldRefreshAgent(input Request, err error, usedAgentToken str
 	if input.Headers.Get("Authorization") != "" || (mode == AuthInference && input.Headers.Get("x-bf-vk") != "") {
 		return false
 	}
+	// A request sent with the virtual key says nothing about the session.
+	if kind, _ := c.CredentialsSnapshot().Inference(); mode == AuthInference && kind == VirtualKeyCredential {
+		return false
+	}
 	var apiErr *APIError
 	if (mode != AuthInference && mode != AuthAgent) || !errors.As(err, &apiErr) {
 		return false

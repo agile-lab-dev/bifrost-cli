@@ -36,7 +36,7 @@ const (
 	AuthNone
 	// AuthManagement attaches a management API key or session token.
 	AuthManagement
-	// AuthInference prefers Enterprise SSO and falls back to a configured virtual key.
+	// AuthInference attaches the credential that Credentials.Inference names.
 	AuthInference
 	// AuthAgent attaches the Enterprise browser SSO agent token.
 	AuthAgent
@@ -49,6 +49,7 @@ type Credentials struct {
 	SessionToken      string
 	AgentToken        string
 	AgentVirtualKeyID string
+	Order             InferenceOrder
 }
 
 // Request describes one gateway request.
@@ -373,24 +374,31 @@ func (c *Client) authorize(req *http.Request, mode AuthMode) {
 		}
 	}
 	if mode == AuthInference && req.Header.Get("x-bf-vk") == "" && req.Header.Get("Authorization") == "" {
-		if token := strings.TrimSpace(credentials.AgentToken); token != "" {
-			req.Header.Set("Authorization", "Bearer "+token)
-			if selectedID := strings.TrimSpace(credentials.AgentVirtualKeyID); selectedID != "" && req.Header.Get(AgentVirtualKeyIDHeader) == "" {
-				req.Header.Set(AgentVirtualKeyIDHeader, selectedID)
-			}
-			if req.Header.Get(agentIdentityHeader) == "" {
-				req.Header.Set(agentIdentityHeader, c.UserAgent)
-			}
-			if req.Header.Get(appIdentityHeader) == "" {
-				req.Header.Set(appIdentityHeader, "bifrost-cli")
-			}
-		} else if key := strings.TrimSpace(credentials.VirtualKey); key != "" {
-			req.Header.Set("x-bf-vk", key)
-		}
+		c.authorizeInference(req, credentials)
 	}
 	if mode == AuthAgent && req.Header.Get("Authorization") == "" {
 		if token := strings.TrimSpace(credentials.AgentToken); token != "" {
 			req.Header.Set("Authorization", "Bearer "+token)
 		}
+	}
+}
+
+// authorizeInference attaches the SSO token with its headers, or the virtual key.
+func (c *Client) authorizeInference(req *http.Request, credentials Credentials) {
+	switch kind, value := credentials.Inference(); kind {
+	case SSOCredential:
+		req.Header.Set("Authorization", "Bearer "+value)
+		if selectedID := strings.TrimSpace(credentials.AgentVirtualKeyID); selectedID != "" && req.Header.Get(AgentVirtualKeyIDHeader) == "" {
+			req.Header.Set(AgentVirtualKeyIDHeader, selectedID)
+		}
+		if req.Header.Get(agentIdentityHeader) == "" {
+			req.Header.Set(agentIdentityHeader, c.UserAgent)
+		}
+		if req.Header.Get(appIdentityHeader) == "" {
+			req.Header.Set(appIdentityHeader, "bifrost-cli")
+		}
+	case VirtualKeyCredential:
+		req.Header.Set("x-bf-vk", value)
+	case NoCredential:
 	}
 }

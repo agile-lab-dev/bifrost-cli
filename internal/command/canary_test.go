@@ -186,9 +186,9 @@ func canaryRows() []canaryRow {
 	return rows
 }
 
-// runCanaryScenario runs every row with table output, then as JSON with --debug.
-func runCanaryScenario(t *testing.T, scenario canaryScenario, rows []canaryRow) {
-	// Stubs replace every agent, so run and the aliases never start a real one.
+// stubAgents puts a stub of every agent alone on PATH, so none starts for real.
+func stubAgents(t *testing.T) {
+	t.Helper()
 	stubs := t.TempDir()
 	for _, id := range harness.IDs() {
 		agent, _ := harness.Get(id)
@@ -201,6 +201,11 @@ func runCanaryScenario(t *testing.T, scenario canaryScenario, rows []canaryRow) 
 		}
 	}
 	t.Setenv("PATH", stubs)
+}
+
+// runCanaryScenario runs every row with table output, then as JSON with --debug.
+func runCanaryScenario(t *testing.T, scenario canaryScenario, rows []canaryRow) {
+	stubAgents(t)
 	t.Setenv("SHELL", "/bin/bash")
 
 	credentials := map[secrets.Kind]string{secrets.VirtualKey: canaryVirtualKey, secrets.SessionToken: canarySessionToken}

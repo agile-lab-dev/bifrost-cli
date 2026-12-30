@@ -66,8 +66,15 @@ func (m chooserModel) writeSummaryRows(body *strings.Builder, st chooserStyles) 
 	for _, notice := range m.notices(st) {
 		body.WriteString("\n" + notice + "\n")
 	}
+	if !m.stores() {
+		body.WriteString("\n" + m.panelText(st.hint, noContextNote) + "\n")
+		return
+	}
 	m.writeUnsaved(body, st)
 }
+
+// noContextNote says why nothing is saved, and what to do about it.
+const noContextNote = "No context: nothing is saved. Add one with 'bifrost context add'."
 
 // sectionHeading is the line that opens section, with a blank one above it. The
 // gateway's names the file its settings come from.
@@ -178,7 +185,9 @@ func (m chooserModel) baseURLSummary(st chooserStyles) string {
 	}
 	dot := m.gatewayDot(st)
 	room := m.screenWidth() - m.panelLeft() - valueColumn - lipgloss.Width(dot)
-	return ansi.Truncate(m.chosen.BaseURL, max(1, room), "…") + dot
+	source := m.sourceNote(st, m.cfg.Sources.BaseURL, m.chosen.BaseURL, m.saved.BaseURL)
+	room -= lipgloss.Width(source)
+	return ansi.Truncate(m.chosen.BaseURL, max(1, room), "…") + dot + source
 }
 
 // harnessSummary names the agent and its version.
@@ -202,7 +211,15 @@ func (m chooserModel) modelSummary(st chooserStyles) string {
 	if m.modelManaged() {
 		return st.hint.Render("managed by " + m.currentHarness().Label)
 	}
-	return m.chosen.Model
+	return m.chosen.Model + m.sourceNote(st, m.cfg.Sources.Model, m.chosen.Model, m.saved.Model)
+}
+
+// sourceNote says where an overridden value comes from, until it is edited.
+func (m chooserModel) sourceNote(st chooserStyles, source, chosen, saved string) string {
+	if source == "" || chosen != saved {
+		return ""
+	}
+	return st.hint.Render("  from " + source)
 }
 
 // modelWarning warns about a model the agent does not work well with.
@@ -256,16 +273,16 @@ func (m chooserModel) enterpriseSSOSummary(st chooserStyles) string {
 	if identity := strings.TrimSpace(m.cfg.AgentIdentity); identity != "" {
 		return "signed in as " + identity
 	}
-	return "signed in"
+	return "signed in" + m.sourceNote(st, m.cfg.Sources.SSO, m.chosen.BaseURL, m.saved.BaseURL)
 }
 
 // virtualKeySummary is the masked virtual key, or its input while it is edited.
-func (m chooserModel) virtualKeySummary(chooserStyles) string {
+func (m chooserModel) virtualKeySummary(st chooserStyles) string {
 	if m.editing == fieldVirtualKey {
 		return m.vkInput.View()
 	}
 	if m.chosen.VirtualKey != "" {
-		return maskVirtualKey(m.chosen.VirtualKey)
+		return maskVirtualKey(m.chosen.VirtualKey) + m.sourceNote(st, m.cfg.Sources.VirtualKey, m.chosen.VirtualKey, m.saved.VirtualKey)
 	}
 	return "none"
 }

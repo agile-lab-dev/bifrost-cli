@@ -39,7 +39,7 @@ SSO is a signed-in [Enterprise session](/bifrost-cli/guides/enterprise-sso/).
 
 [Credential precedence](/bifrost-cli/guides/contexts/#precedence) says which
 credential a launch uses. An OpenCode launch with no model set anywhere
-(`--model`, `BIFROST_MODEL`, the context default or the last selection) keeps the
+(`--model`, `BIFROST_MODEL` or the context default) keeps the
 key saved by `configure opencode`.
 
 ## Launch and configure
@@ -95,7 +95,8 @@ An existing `opencode.jsonc` is written instead of `opencode.json`.
 
 `configure claude` and `bifrost claude` store no credential. Claude Code runs
 `bifrost auth print-token --allow-virtual-key` as its `apiKeyHelper`: it prints
-the SSO token, otherwise the virtual key. So a configured Claude Code needs that
+the SSO token, otherwise the virtual key, and an exported `BIFROST_VIRTUAL_KEY`
+before a stored session. So a configured Claude Code needs that
 `bifrost` binary, and an unlocked keyring or `BIFROST_VIRTUAL_KEY`. Rerun
 `configure claude` after moving the binary. It does not work with a custom
 `BIFROST_STATE_PATH`. `configure claude` sets `ANTHROPIC_AUTH_TOKEN` and

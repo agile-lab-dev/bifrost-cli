@@ -15,6 +15,7 @@ import (
 	"github.com/maximhq/bifrost/cli/internal/config"
 	"github.com/maximhq/bifrost/cli/internal/envvar"
 	"github.com/maximhq/bifrost/cli/internal/output"
+	"github.com/maximhq/bifrost/cli/internal/resolve"
 	"github.com/maximhq/bifrost/cli/internal/secrets"
 	"github.com/maximhq/bifrost/cli/internal/sessionauth"
 	"golang.org/x/term"
@@ -87,15 +88,9 @@ func (r *Runner) authPrintToken(ctx context.Context, env *environment, args []st
 	if *format != "claude-desktop" && project != (config.Project{}) {
 		return fmt.Errorf("project headers require --format claude-desktop")
 	}
-	credentials := env.Client.CredentialsSnapshot()
-	signedOut := strings.TrimSpace(credentials.AgentToken) == ""
-	virtualKey := ""
-	if signedOut && *allowVirtualKey {
-		key, err := r.resolveSecret(env.Profile, env.ProfileID, secrets.VirtualKey, envvar.VirtualKey)
-		if err != nil {
-			return err
-		}
-		virtualKey = strings.TrimSpace(key)
+	signedOut, virtualKey, err := r.printableKey(env, *allowVirtualKey)
+	if err != nil {
+		return err
 	}
 	if signedOut && virtualKey == "" {
 		if !*browserLogin {
@@ -110,14 +105,15 @@ func (r *Runner) authPrintToken(ctx context.Context, env *environment, args []st
 			return err
 		}
 	}
-	token := virtualKey
+	// The assigned-key selection belongs to the SSO session only.
+	token, selection := virtualKey, ""
 	if token == "" {
-		var err error
+		env.Client.PreferSSO()
 		if token, err = r.currentAgentToken(ctx, env, project); err != nil {
 			return err
 		}
+		selection = env.Client.CredentialsSnapshot().AgentVirtualKeyID
 	}
-	selection := env.Client.CredentialsSnapshot().AgentVirtualKeyID
 	if *format == "claude-desktop" {
 		headers := map[string]string{}
 		if name, value := project.Header(); name != "" {
@@ -130,13 +126,25 @@ func (r *Runner) authPrintToken(ctx context.Context, env *environment, args []st
 	}
 	if *format == "headers" {
 		headers := map[string]string{"Authorization": "Bearer " + token}
-		if virtualKey == "" && selection != "" {
+		if selection != "" {
 			headers[client.AgentVirtualKeyIDHeader] = selection
 		}
 		return json.NewEncoder(r.Out).Encode(headers)
 	}
-	_, err := fmt.Fprintln(r.Out, token)
+	_, err = fmt.Fprintln(r.Out, token)
 	return err
+}
+
+// printableKey returns the virtual key that print-token prints in place of the
+// session, if any, and whether there is no session.
+func (r *Runner) printableKey(env *environment, allowed bool) (signedOut bool, virtualKey string, err error) {
+	credentials := env.Client.CredentialsSnapshot()
+	signedOut = strings.TrimSpace(credentials.AgentToken) == ""
+	if !allowed || (!signedOut && resolve.Order() == client.SSOFirst) {
+		return signedOut, "", nil
+	}
+	key, err := resolve.Secret(r.Secrets, env.Profile, secrets.VirtualKey, envvar.VirtualKey)
+	return signedOut, strings.TrimSpace(key), err
 }
 
 // currentAgentToken returns a usable agent token, asking the gateway only when
@@ -180,7 +188,7 @@ func (r *Runner) authStatus(ctx context.Context, env *environment) error {
 		"inference_credential_type":  inferenceCredentialType(credentials),
 		"management_credential_type": managementCredentialType(credentials),
 	}
-	if refreshToken, refreshErr := r.resolveSecret(env.Profile, env.ProfileID, secrets.AgentRefreshToken, envvar.AgentRefreshToken); refreshErr == nil {
+	if refreshToken, refreshErr := resolve.Secret(r.Secrets, env.Profile, secrets.AgentRefreshToken, envvar.AgentRefreshToken); refreshErr == nil {
 		result["has_agent_refresh_token"] = strings.TrimSpace(refreshToken) != ""
 	} else {
 		result["refresh_token_error"] = refreshErr.Error()
@@ -214,11 +222,12 @@ func (r *Runner) authStatus(ctx context.Context, env *environment) error {
 
 // inferenceCredentialType reports the effective inference credential precedence.
 func inferenceCredentialType(credentials client.Credentials) string {
-	if strings.TrimSpace(credentials.AgentToken) != "" {
+	switch kind, _ := credentials.Inference(); kind {
+	case client.SSOCredential:
 		return "enterprise-sso"
-	}
-	if strings.TrimSpace(credentials.VirtualKey) != "" {
+	case client.VirtualKeyCredential:
 		return "virtual-key"
+	case client.NoCredential:
 	}
 	return "none"
 }
