@@ -1,0 +1,9 @@
+---
+import Default from '@astrojs/starlight/components/SiteTitle.astro';
+import { base } from '../lib/site';
+---
+
+<div class="bf-title">
+  <Default><slot /></Default>
+  <a href={`${base}/start/getting-started/`}>Docs</a>
+</div>

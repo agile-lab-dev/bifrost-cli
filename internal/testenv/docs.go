@@ -1,10 +1,14 @@
 package testenv
 
 import (
+	"bytes"
 	"os"
 	"strings"
 	"testing"
 )
+
+// regenerate tells how to rewrite what is stale.
+const regenerate = "run 'go test ./internal/command ./internal/ui/tui ./internal/worktree -run Docs -update'"
 
 // CheckGenerated keeps the text between the markers of name in the file at path
 // in step with want, and rewrites it when update is set.
@@ -24,7 +28,7 @@ func CheckGenerated(t *testing.T, path, name, want string, update bool) {
 		return
 	}
 	if !update {
-		t.Errorf("%s: block %q is stale; run 'go test ./internal/command ./internal/ui/tui ./internal/worktree -run Docs -update'", path, name)
+		t.Errorf("%s: block %q is stale; "+regenerate, path, name)
 		return
 	}
 	if err := os.WriteFile(path, []byte(before+begin+want+end+after), 0o644); err != nil { //nolint:gosec // G306: a documentation page
@@ -42,4 +46,21 @@ func MarkdownTable(header []string, rows [][]string) string {
 		line(row)
 	}
 	return table.String()
+}
+
+// CheckGeneratedFile keeps the file at path equal to want, and rewrites it when
+// update is set.
+func CheckGeneratedFile(t *testing.T, path string, want []byte, update bool) {
+	t.Helper()
+	got, err := os.ReadFile(path)
+	if err == nil && bytes.Equal(got, want) {
+		return
+	}
+	if !update {
+		t.Errorf("%s is stale; "+regenerate, path)
+		return
+	}
+	if err := os.WriteFile(path, want, 0o644); err != nil { //nolint:gosec // G306: documentation data
+		t.Fatal(err)
+	}
 }

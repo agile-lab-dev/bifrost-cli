@@ -1,0 +1,152 @@
+---
+import replay from '../data/launcher.json';
+import { lineToHtml, plain } from '../lib/terminal';
+
+const start = replay.screens[replay.start];
+// The tallest screen of a layout sets its height, so the page does not jump.
+const height = (layout: 'w' | 'n') =>
+  `height: calc(${Math.max(...replay.screens.map((screen) => screen[layout].length))} * 1.25em)`;
+// Columns of the widest screen of a layout, so that nothing is cut off.
+const columns = (layout: 'w' | 'n') =>
+  Math.max(
+    ...replay.screens.flatMap((screen) => screen[layout].map((id) => Array.from(plain(replay.lines[id])).length)),
+  );
+const moves = [
+  ['up', '↑', 'Move up'],
+  ['down', '↓', 'Move down'],
+  ['enter', 'Enter', 'Select'],
+  ['esc', 'Esc', 'Back'],
+];
+const shortcuts = replay.keys.filter((key) => ['h', 'm', 'c', 'w', 'u', 'v'].includes(key.key));
+---
+
+<figure class="bf-launcher">
+  <div class="term">
+    <div class="term-bar"><span>bifrost</span></div>
+    <div
+      class="term-view"
+      tabindex="0"
+      role="group"
+      aria-label="Launcher demo. Arrow keys move, Enter selects, Escape goes back."
+    >
+      <pre class="wide" style={`${height('w')}; --columns: ${columns('w')}`}><code set:html={start.w.map((id) => lineToHtml(replay.lines[id])).join('\n')} /></pre>
+      <pre class="narrow" style={`${height('n')}; --columns: ${columns('n')}`}><code set:html={start.n.map((id) => lineToHtml(replay.lines[id])).join('\n')} /></pre>
+    </div>
+    <p class="term-notice" role="status"></p>
+    <p class="term-spoken sr-only" role="status"></p>
+  </div>
+  <div class="keys">
+    {moves.map(([key, cap, action]) => (
+      <button type="button" class="keycap" data-key={key} title={action} aria-label={action}>{cap}</button>
+    ))}
+    <span class="keys-gap" />
+    {shortcuts.map(({ key, action }) => (
+      <button type="button" class="keycap" data-key={key} title={action} aria-label={action}>{key}</button>
+    ))}
+  </div>
+  <div class="toggles">
+    <button type="button" data-boot>Reopen the launcher</button>
+    <button type="button" data-blocked aria-pressed="false">Make the gateway reject me</button>
+  </div>
+  <figcaption>
+    Click the terminal or the keys. The CLI's own code draws each screen, with sample data.
+  </figcaption>
+</figure>
+
+<script>
+  import replay from '../data/launcher.json';
+  import { lineToHtml, plain, spinnerFrames } from '../lib/terminal';
+
+  type Screen = { w: number[]; n: number[]; k?: Record<string, number> };
+  const screens = replay.screens as unknown as Screen[];
+  const lines = replay.lines.map(lineToHtml);
+  const names: Record<string, string> = {
+    ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'enter', Escape: 'esc', Delete: 'delete',
+  };
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+  const root = document.querySelector<HTMLElement>('.bf-launcher');
+  if (root) {
+    const view = root.querySelector<HTMLElement>('.term-view')!;
+    const wide = view.querySelector('.wide code')!;
+    const narrow = view.querySelector('.narrow code')!;
+    const notice = root.querySelector('.term-notice')!;
+    const blocked = root.querySelector('[data-blocked]')!;
+    const spoken = root.querySelector('.term-spoken')!;
+    let current = replay.start;
+    let timers: number[] = [];
+
+    const show = (id: number) => {
+      current = id;
+      wide.innerHTML = screens[id].w.map((line) => lines[line]).join('\n');
+      narrow.innerHTML = screens[id].n.map((line) => lines[line]).join('\n');
+      spin();
+    };
+
+    // The spinner runs only while a screen shows one.
+    let spinning = 0;
+    const spin = () => {
+      clearInterval(spinning);
+      const marks = view.querySelectorAll('.spin');
+      if (!marks.length || calm.matches) return;
+      spinning = window.setInterval(() => {
+        const frame = spinnerFrames[Math.floor(Date.now() / 100) % spinnerFrames.length];
+        marks.forEach((mark) => (mark.textContent = frame));
+      }, 100);
+    };
+
+    const settle = () => {
+      timers.forEach(clearTimeout);
+      timers = [];
+    };
+
+    // The launcher opens at once, then its rows fill in as answers arrive.
+    const boot = () => {
+      settle();
+      notice.textContent = '';
+      blocked.setAttribute('aria-pressed', 'false');
+      if (calm.matches) return show(replay.start);
+      show(replay.loading[0]);
+      timers = [
+        window.setTimeout(() => show(replay.loading[1]), 900),
+        window.setTimeout(() => show(replay.start), 1900),
+      ];
+    };
+
+    const press = (key: string) => {
+      // The wait for the answers ends at the first key.
+      settle();
+      if (replay.loading.includes(current)) show(replay.start);
+      const target = screens[current].k?.[key];
+      notice.textContent = '';
+      if (target === undefined) return false;
+      if (target < 0) notice.textContent = replay.notices[-target - 1];
+      else {
+        show(target);
+        // Read out the highlighted line, not the whole screen.
+        const marked = screens[target].w.map((line) => plain(replay.lines[line])).find((line) => /^\s*(>|●)/.test(line));
+        spoken.textContent = marked?.replace(/\s+/g, ' ').trim() ?? '';
+      }
+      return true;
+    };
+
+    view.addEventListener('keydown', (event) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const key = names[event.key] ?? event.key.toLowerCase();
+      if (press(key) || key in { up: 1, down: 1 }) event.preventDefault();
+    });
+    root.querySelectorAll<HTMLButtonElement>('[data-key]').forEach((button) =>
+      button.addEventListener('click', () => press(button.dataset.key!)),
+    );
+    root.querySelector('[data-boot]')!.addEventListener('click', boot);
+    blocked.addEventListener('click', () => {
+      const reject = blocked.getAttribute('aria-pressed') !== 'true';
+      settle();
+      notice.textContent = '';
+      blocked.setAttribute('aria-pressed', String(reject));
+      show(reject ? replay.blocked : replay.start);
+    });
+
+    boot();
+  }
+</script>

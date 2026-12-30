@@ -1,0 +1,66 @@
+---
+import reference from '../data/reference.json';
+
+const first = reference.resources.find((resource) => resource.name === 'virtual-keys') ?? reference.resources[0];
+---
+
+<div class="bf-explorer">
+  <div class="finder">
+    <label for="bf-filter">Find a resource</label>
+    <input id="bf-filter" type="search" placeholder={`${reference.resources.length} to choose from`} autocomplete="off" />
+    <ul>
+      {reference.resources.map((resource) => (
+        <li data-search={`${resource.name} ${resource.description}`.toLowerCase()}>
+          <button type="button" aria-pressed={String(resource.name === first.name)} data-resource={resource.name}>
+            {resource.name}
+          </button>
+        </li>
+      ))}
+    </ul>
+    <p class="none" hidden>No resource matches.</p>
+  </div>
+  <div class="actions">
+    {reference.resources.map((resource) => (
+      <section data-panel={resource.name} hidden={resource.name !== first.name}>
+        <h3>{resource.name}</h3>
+        <p>{resource.description.charAt(0).toUpperCase() + resource.description.slice(1)}.</p>
+        <ul>
+          {resource.actions.map((action) => (
+            <li>
+              <button type="button" class="bf-copy" aria-label={`Copy ${action.command}`}>Copy</button>
+              <code>{action.command}</code>
+              <small class:list={[{ danger: action.destructive }]}>
+                {action.method} {action.path}{action.destructive ? ', destructive' : ''}
+              </small>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+  </div>
+</div>
+
+<script>
+  const root = document.querySelector<HTMLElement>('.bf-explorer');
+  if (root) {
+    const buttons = root.querySelectorAll<HTMLButtonElement>('[data-resource]');
+    buttons.forEach((button) =>
+      button.addEventListener('click', () => {
+        buttons.forEach((other) => other.setAttribute('aria-pressed', String(other === button)));
+        root.querySelectorAll<HTMLElement>('[data-panel]').forEach((panel) => {
+          panel.hidden = panel.dataset.panel !== button.dataset.resource;
+        });
+        root.querySelector('.actions')!.scrollTop = 0;
+      }),
+    );
+    root.querySelector('input')!.addEventListener('input', (event) => {
+      const wanted = (event.target as HTMLInputElement).value.trim().toLowerCase();
+      let found = 0;
+      root.querySelectorAll<HTMLElement>('[data-search]').forEach((item) => {
+        item.hidden = !item.dataset.search!.includes(wanted);
+        if (!item.hidden) found++;
+      });
+      root.querySelector<HTMLElement>('.none')!.hidden = found > 0;
+    });
+  }
+</script>

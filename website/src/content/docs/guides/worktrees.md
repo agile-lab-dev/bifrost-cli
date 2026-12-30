@@ -19,6 +19,9 @@ file at the repository root to list what else every worktree needs:
 local/
 ```
 
+Each line is one file or directory path from the repository root. Wildcards are
+not supported, and a path that does not exist is skipped silently.
+
 Bifrost copies these files into every worktree it creates. Only files git
 ignores are copied: a tracked file is already in the worktree. If a copy fails,
 the worktree stays, and the next start reuses it as it is.
@@ -59,7 +62,7 @@ Outside a git repository there is no Worktree row and no `w`.
 ```bash
 bifrost run codex --worktree feature/x
 bifrost run codex --worktree feature/x --worktree-base main
-bifrost --worktree feature/x codex
+bifrost codex --worktree feature/x
 ```
 
 `--worktree NAME` answers the Worktree screen in advance: an existing worktree
@@ -69,9 +72,8 @@ an existing local or `origin` branch checks that branch out.
 `--worktree-base BRANCH` chooses the base of a new worktree; it is an error
 without `--worktree`, or for a worktree that already exists.
 
-After an agent alias, `--worktree` still belongs to the agent:
-`bifrost --worktree x codex` starts codex in the worktree, while
-`bifrost codex --worktree x` passes `--worktree x` to codex itself.
+`bifrost codex --worktree x` is the same as `bifrost run codex --worktree x`.
+To pass the flag to the agent itself, put it after `--`: `bifrost codex -- --worktree x`.
 
 ## The flow
 
@@ -121,13 +123,15 @@ Ready with the error.
 ## Rules
 
 - On the command line, the gateway check runs before the flow, so a rejected
-  credential creates nothing.
+  credential creates nothing. With `--skip-verify` the gateway is not checked.
 - A new worktree gets a new branch, forked from the base. The name of a branch
   that exists checks that branch out instead, in the launcher and on the
-  command line.
+  command line. With `--worktree-base`, Bifrost always creates a new branch: a
+  local branch of that name is an error, and a branch that only exists on
+  `origin` is ignored.
 - The default base is the first that exists of `origin/main`, `origin/master`,
-  `origin/develop` and `origin/dev`, then the alphabetically first `origin`
-  branch. With no `origin` branches, it is the current branch. The chosen base
+  `origin/develop` and `origin/dev`, then the remote's default branch
+  (`origin/HEAD`), else the alphabetically first `origin` branch. With no `origin` branches, it is the current branch. The chosen base
   is never remembered.
 - When `origin/X` cannot be fetched, the pre-selected local base is `X`, or the
   current branch when there is no local `X`.

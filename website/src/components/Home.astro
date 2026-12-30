@@ -1,0 +1,129 @@
+---
+import reference from '../data/reference.json';
+import { getCollection } from 'astro:content';
+import { base } from '../lib/site';
+import { snippet } from '../lib/snippet';
+import gettingStarted from '../content/docs/start/getting-started.md?raw';
+import worktrees from '../content/docs/guides/worktrees.md?raw';
+import Bridge from './Bridge.astro';
+import Code from './Code.astro';
+import Explorer from './Explorer.astro';
+import Launcher from './Launcher.astro';
+import '../styles/home.css';
+
+const names = reference.agents.map((agent) => agent.label);
+// Titles and descriptions are the pages' own; an unknown slug fails the build.
+const docs = await getCollection('docs');
+const pages = [
+  'start/launcher',
+  'guides/contexts',
+  'guides/models-and-pricing',
+  'guides/enterprise-sso',
+  'guides/vscode',
+  'guides/projects',
+  'reference/cli',
+  'reference/development',
+].map((path) => ({ path, ...docs.find((page) => page.id === path)!.data }));
+---
+
+<div class="bf-home not-content">
+  <section class="hero">
+    <div>
+      <h1>One bridge to every coding agent</h1>
+      <p>
+        Bifrost CLI starts {names.slice(0, -1).join(', ')} and {names.at(-1)} through your Bifrost gateway.
+      </p>
+      <h2 class="small">macOS and Linux</h2>
+      <Code code={snippet(gettingStarted, 'Install', 'bash')} />
+      <h2 class="small">Windows PowerShell</h2>
+      <Code code={snippet(gettingStarted, 'Install', 'powershell')} />
+      <p class="cta">
+        <a class="primary" href={`${base}/start/getting-started/`}>Documentation</a>
+        <a href="https://github.com/agile-lab-dev/bifrost-cli">GitHub</a>
+      </p>
+    </div>
+    <Launcher />
+  </section>
+
+  <section>
+    <h2>Pick your agent</h2>
+    <Bridge />
+  </section>
+
+  <section class="split">
+    <div>
+      <h2>Connect once</h2>
+      <p>
+        Name your gateway and hand over the virtual key. Bifrost keeps it in the operating-system keyring.
+      </p>
+      <p><a href={`${base}/guides/contexts/`}>How credentials are kept</a></p>
+    </div>
+    <Code code={snippet(gettingStarted, 'Connect a gateway', 'bash')} />
+  </section>
+
+  <section class="split">
+    <div>
+      <h2>A worktree per idea</h2>
+      <p>
+        Start any agent on its own branch, in its own folder. List the untracked files each worktree needs in
+        <code>.worktreeinclude</code>.
+      </p>
+      <p><a href={`${base}/guides/worktrees/`}>How worktrees work</a></p>
+    </div>
+    <div>
+      <Code code={snippet(worktrees, 'On the command line', 'bash')} />
+      <Code code={snippet(worktrees, 'Files every worktree needs', 'text')} />
+    </div>
+  </section>
+
+  <section>
+    <h2>Run the gateway from your shell</h2>
+    <p>
+      Pick a resource to see its commands. Add <code>--dry-run</code> to try a change without sending it.
+      {' '}
+      <a href={`${base}/guides/management/`}>Management guide</a>
+    </p>
+    <Explorer />
+  </section>
+
+  <section class="split">
+    <div>
+      <h2>Script it</h2>
+      <p>Stable exit codes and machine-readable output, for CI and for your own tools.</p>
+      <dl class="codes">
+        {reference.exitCodes.map((exit) => (
+          <>
+            <dt>{exit.name}</dt>
+            <dd>{exit.text}</dd>
+          </>
+        ))}
+      </dl>
+    </div>
+    <dl class="flags">
+      {reference.flags.map((flag) => (
+        <>
+          <dt><code>{flag.name}</code></dt>
+          <dd>{flag.text}</dd>
+        </>
+      ))}
+    </dl>
+  </section>
+
+  <section>
+    <h2>Keep going</h2>
+    <ul class="pages">
+      {pages.map(({ path, title, description }) => (
+        <li>
+          <a href={`${base}/${path}/`}>
+            <b>{title}</b>
+            <span>{description}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+    <p class="fork">
+      Bifrost CLI is a friendly fork of the CLI in <a href="https://github.com/maximhq/bifrost">maximhq/bifrost</a>,
+      released under the Apache 2.0 license.
+    </p>
+  </section>
+</div>

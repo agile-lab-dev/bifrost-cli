@@ -51,11 +51,19 @@ virtual key. When the gateway rejects that (HTTP 401 or 403, or a refused SSO re
 or start one until you add a virtual key (`v`) or sign in (`a`). A gateway that needs no credential works without one.
 When the check fails for another reason, the launcher warns and stays usable.
 
-The launcher does not wait for this check, the agent versions or the update check: a spinner marks each value until it arrives.
+The launcher does not wait for this check, the agent versions or the update check. A spinner marks the gateway and version
+values until they arrive; an update notice appears if there is one.
 Press `Enter` on **Start** during the gateway check and the agent starts once the gateway answers, unless it rejects you.
 Any other key cancels that start.
 
 When a newer Bifrost version exists, the launcher says so and `y` installs it.
+
+## Starting an agent
+
+- Bifrost offers to install a missing agent with npm. Antigravity shows manual instructions.
+- Claude Code gets an MCP server named `bifrost`, with your virtual key if you have one. It stays after the session and after
+  `unconfigure`. Remove it with `claude mcp remove bifrost` from the same directory. Other agents get the `/mcp` URL printed.
+- When the agent exits, the launcher opens again.
 
 ## Saving changes
 
