@@ -16,7 +16,7 @@ var platformResources = map[string]resourceDescriptor{
 		"versions":         {Method: http.MethodGet, Path: "/api/skills/{id}/versions", Arguments: []string{"id"}, Auth: client.AuthManagement},
 		"shift-version":    {Method: http.MethodPost, Path: "/api/skills/{id}/shift-version", Arguments: []string{"id"}, Auth: client.AuthManagement, AcceptsBody: true, NeedsBody: true},
 		"all-version":      {Method: http.MethodGet, Path: "/api/skills/all/version", Auth: client.AuthManagement},
-		"bump-all-version": {Method: http.MethodPut, Path: "/api/skills/all/version", Auth: client.AuthManagement},
+		"bump-all-version": {Method: http.MethodPut, Path: "/api/skills/all/version", Auth: client.AuthManagement, AcceptsBody: true, NeedsBody: true},
 		"cleanup-files":    {Method: http.MethodDelete, Path: "/api/skills/files/orphans", Auth: client.AuthManagement, Destructive: true},
 	})},
 	"webhooks": {Description: "manage outbound webhooks", Actions: withActions(crudActions("/api/webhooks", "id", client.AuthManagement), map[string]resourceAction{

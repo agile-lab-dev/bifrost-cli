@@ -3,7 +3,9 @@ package command
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -20,6 +22,24 @@ func TestMergeResourcesPanicsOnDuplicateName(t *testing.T) {
 	mergeResources(part, part)
 }
 
+func TestBumpAllSkillsVersionSendsItsBody(t *testing.T) {
+	var sent []string
+	runner, _, _ := newTestRunner(t, testRoundTripFunc(func(request *http.Request) (*http.Response, error) {
+		body, err := io.ReadAll(request.Body)
+		if err != nil {
+			return nil, err
+		}
+		sent = append(sent, request.Method+" "+request.URL.Path+" "+string(body))
+		return jsonResponse(request, "{}"), nil
+	}))
+	if err := runner.Run(context.Background(), []string{"skills", "bump-all-version", "--body", `{"bump":"patch"}`}); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{`PUT /api/skills/all/version {"bump":"patch"}`}; !slices.Equal(sent, want) {
+		t.Fatalf("sent %q, want %q", sent, want)
+	}
+}
+
 // The gateway rejects these requests without a body, so the CLI does not send them.
 func TestResourceActionsRequireTheirBody(t *testing.T) {
 	for _, command := range []string{
@@ -28,6 +48,7 @@ func TestResourceActionsRequireTheirBody(t *testing.T) {
 		"virtual-keys rotate-all --yes",
 		"access-profiles propagate profile-1",
 		"prompt-sessions commit session-1",
+		"skills bump-all-version",
 	} {
 		t.Run(command, func(t *testing.T) {
 			runner, _, _ := newTestRunner(t, testRoundTripFunc(func(request *http.Request) (*http.Response, error) {

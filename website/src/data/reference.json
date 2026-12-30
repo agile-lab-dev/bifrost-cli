@@ -2271,7 +2271,7 @@
     {
      "method": "PUT",
      "path": "/api/skills/all/version",
-     "command": "bifrost skills bump-all-version"
+     "command": "bifrost skills bump-all-version --body '\u003cjson\u003e'"
     },
     {
      "method": "DELETE",
