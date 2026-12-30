@@ -1,3 +1,4 @@
+[fix]: `auth logout` and `auth clear-*` with `--base-url` or `BIFROST_BASE_URL` and no context now fail (breaking change), instead of deleting the `default` context's credentials; ad hoc `auth logout` with `BIFROST_AGENT_TOKEN` also sent the stored `default` access token to that URL
 [fix]: `skills bump-all-version` accepts the `--body` or `--file` that the gateway requires, and no longer sends a request without it
 [fix]: `bifrost config set base-url` signs out of Enterprise SSO at the old gateway first, so the new one never receives its token; when the session cannot be cleared, the URL does not change; an invalid URL is refused
 [fix]: a directory listed in `.worktreeinclude` that git does not ignore itself has its ignored files copied into the new worktree, instead of being skipped silently

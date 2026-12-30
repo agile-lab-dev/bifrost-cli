@@ -299,6 +299,9 @@ func (r *Runner) selectAgentVirtualKey(ctx context.Context, env *environment, ar
 
 // clearAgentVirtualKeySelection returns SSO inference to the gateway's deterministic default.
 func (r *Runner) clearAgentVirtualKeySelection(env *environment) error {
+	if err := requireNamedAuthContext(env); err != nil {
+		return err
+	}
 	if err := r.stop(); err != nil {
 		return err
 	}
@@ -316,6 +319,9 @@ func (r *Runner) clearAgentVirtualKeySelection(env *environment) error {
 
 // authLogout invalidates and removes the selected context's user sessions.
 func (r *Runner) authLogout(ctx context.Context, env *environment) error {
+	if err := requireNamedAuthContext(env); err != nil {
+		return err
+	}
 	if err := r.stop(); err != nil {
 		return err
 	}
@@ -388,6 +394,9 @@ func requireNamedAuthContext(env *environment) error {
 
 // clearCredential removes one secret from the selected context.
 func (r *Runner) clearCredential(env *environment, kind secrets.Kind) error {
+	if err := requireNamedAuthContext(env); err != nil {
+		return err
+	}
 	if err := r.stop(); err != nil {
 		return err
 	}
