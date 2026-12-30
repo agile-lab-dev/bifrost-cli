@@ -25,10 +25,7 @@ but joins a line with the next ones while a multi-line string or a bracket is op
 It skips comments, quoted strings and basic-string escapes.
 The functions keep their logic: a joined statement is never a header, and dropping or replacing a key takes its whole value.
 
-No new dependency.
-
-Option, not recommended: a TOML library. No round-trip decode/encode keeps comments and order.
-`go-toml/v2` offers only an unstable parser for positions, so it is a larger change for the same result.
+`go-toml/v2` is used for validation only: no decode/encode round trip keeps comments and order.
 
 ## Acceptance criteria
 
@@ -55,4 +52,5 @@ Verify: `GOWORK=off go test ./internal/harness`. CI runs the gates.
 ## Risks
 
 - A scanner error would hide later headers. AC 7 covers the known traps.
-- A file with an unterminated string or bracket is already invalid TOML. It stays unchecked, as today.
+- A file with an unterminated string or bracket is invalid TOML, and joining lines lets an edit delete the rest of it.
+  Review follow-up: `go-toml/v2` validates the input and the result, and the editor still does the rewriting.

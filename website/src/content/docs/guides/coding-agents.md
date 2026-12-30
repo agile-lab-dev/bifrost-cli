@@ -144,6 +144,11 @@ MCP servers, project trust entries and preferences remain available, while
 authentication files and session history stay isolated. Changes made inside it
 are discarded when Codex exits.
 
+Both `configure codex` and `bifrost codex` change nothing and report an error when
+your `config.toml` is not valid TOML, or when the edit would make it invalid, for
+example because `model_providers.bifrost` is declared as dotted keys or an inline
+table. Fix the file and run the command again.
+
 Pi needs version 0.81.0 or later. It preserves other providers, and declares every Bifrost model as able to think;
 `/thinking` picks the level. Launches with `bifrost pi` can use the saved model
 without `--model`. Temporary launch configuration is removed on exit while

@@ -14,7 +14,7 @@ func splitTOMLStatements(text string) []string {
 	statements := make([]string, 0, len(lines))
 	start, quote, depth := 0, "", 0
 	for i, line := range lines {
-		quote, depth = scanTOMLLine(line, quote, depth)
+		_, quote, depth = scanTOMLLine(line, quote, depth)
 		// An unterminated value ends with the text.
 		if (quote == "" && depth == 0) || i == len(lines)-1 {
 			statements = append(statements, strings.Join(lines[start:i+1], "\n"))
@@ -24,9 +24,10 @@ func splitTOMLStatements(text string) []string {
 	return statements
 }
 
-// scanTOMLLine returns the multi-line string delimiter and the bracket depth
-// still open after line, given those open before it.
-func scanTOMLLine(line, quote string, depth int) (string, int) {
+// scanTOMLLine returns where the comment of line starts, or its length, then
+// the multi-line string delimiter and the bracket depth still open after line,
+// given those open before it.
+func scanTOMLLine(line, quote string, depth int) (int, string, int) {
 	for i := 0; i < len(line); i++ {
 		c := line[i]
 		switch {
@@ -42,7 +43,7 @@ func scanTOMLLine(line, quote string, depth int) (string, int) {
 				i, quote = end-1, ""
 			}
 		case c == '#':
-			return "", depth
+			return i, "", depth
 		case c == '"' || c == '\'':
 			quote = string(c)
 			if triple := strings.Repeat(quote, 3); strings.HasPrefix(line[i:], triple) {
@@ -58,7 +59,7 @@ func scanTOMLLine(line, quote string, depth int) (string, int) {
 	if len(quote) == 1 {
 		quote = ""
 	}
-	return quote, depth
+	return len(line), quote, depth
 }
 
 // removeTopLevelTOMLKeys drops obsolete assignments before the first table.
@@ -264,19 +265,11 @@ func tomlTableHeaderWithin(line, name string) bool {
 // tomlTableHeaderPrefix matches name exactly, or also its descendants when
 // descendants is set.
 func tomlTableHeaderPrefix(line, name string, descendants bool) bool {
-	trimmed := strings.TrimSpace(line)
-	if !strings.HasPrefix(trimmed, "[") {
+	header, ok := tomlHeaderName(line)
+	if !ok {
 		return false
 	}
-	idx := strings.LastIndex(trimmed, "]")
-	if idx < 0 {
-		return false
-	}
-	rest := strings.TrimSpace(trimmed[idx+1:])
-	if rest != "" && !strings.HasPrefix(rest, "#") {
-		return false
-	}
-	declared := strings.Split(trimmed[1:idx], ".")
+	declared := strings.Split(header, ".")
 	target := strings.Split(name, ".")
 	if len(declared) < len(target) || (!descendants && len(declared) != len(target)) {
 		return false
@@ -292,16 +285,18 @@ func tomlTableHeaderPrefix(line, name string, descendants bool) bool {
 // isTOMLTableHeader reports whether a line is a [table] or [[array]] header,
 // optionally followed by an inline comment.
 func isTOMLTableHeader(line string) bool {
-	t := strings.TrimSpace(line)
-	if !strings.HasPrefix(t, "[") {
-		return false
+	_, ok := tomlHeaderName(line)
+	return ok
+}
+
+// tomlHeaderName returns what a header line holds between its outer brackets.
+func tomlHeaderName(line string) (string, bool) {
+	end, _, _ := scanTOMLLine(line, "", 0)
+	t := strings.TrimSpace(line[:end])
+	if len(t) < 2 || t[0] != '[' || t[len(t)-1] != ']' {
+		return "", false
 	}
-	idx := strings.LastIndex(t, "]")
-	if idx < 0 {
-		return false
-	}
-	rest := strings.TrimSpace(t[idx+1:])
-	return rest == "" || strings.HasPrefix(rest, "#")
+	return t[1 : len(t)-1], true
 }
 
 // matchTopLevelTOMLKey returns the target key name if line is a simple
