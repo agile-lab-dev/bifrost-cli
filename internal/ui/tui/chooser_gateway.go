@@ -77,15 +77,20 @@ func (m chooserModel) checkCmd() tea.Cmd {
 
 // applyGateway records the answer of the latest check. A first run that a
 // rejection left on the Ready screen resumes once the gateway no longer rejects.
-func (m chooserModel) applyGateway(msg gatewayMsg) chooserModel {
+// A start that waited for the answer goes ahead, unless it is a rejection.
+func (m chooserModel) applyGateway(msg gatewayMsg) (chooserModel, tea.Cmd) {
 	if msg.seq != m.checkSeq {
-		return m
+		return m, nil
 	}
 	m = m.setGateway(msg.gateway)
-	if m.incomplete() && m.gateway.Status != GatewayRejected && m.phase == phaseSummary && m.editing == fieldNone {
-		return m.open(phaseHarness)
+	if m.startQueued {
+		m.startQueued = false
+		return m.performSummaryAction(summaryActionLaunch)
 	}
-	return m.leaveRejected()
+	if m.incomplete() && m.gateway.Status != GatewayRejected && m.phase == phaseSummary && m.editing == fieldNone {
+		return m.open(phaseHarness), nil
+	}
+	return m.leaveRejected(), nil
 }
 
 // leaveRejected shows the Ready screen in place of a screen that chooses an
@@ -105,8 +110,6 @@ func (m chooserModel) leaveRejected() chooserModel {
 // gatewayNotice says why agents cannot start, or that the gateway was not checked.
 func (m chooserModel) gatewayNotice(st chooserStyles) string {
 	switch m.gateway.Status {
-	case GatewayChecking:
-		return st.hint.Render("Checking the gateway...")
 	case GatewayRejected:
 		ways := []string{"add a virtual key (v)"}
 		if m.enterpriseSSOVisible() {

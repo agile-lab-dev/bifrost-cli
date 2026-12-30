@@ -56,7 +56,7 @@ func TestEnterpriseSSOAvailableRequiresGatewayCapability(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			application := New(nil, io.Discard, io.Discard, Options{Version: "test"})
+			application := New(io.Discard, io.Discard, Options{Version: "test"})
 			application.httpClient = &http.Client{Transport: testRoundTripper(func(request *http.Request) (*http.Response, error) {
 				if request.URL.Path != "/api/agent/auth/status" {
 					t.Fatalf("status request path = %q", request.URL.Path)
@@ -81,7 +81,7 @@ func TestListModelsUsesEnterpriseAgentSession(t *testing.T) {
 		"test:agent-token":          "ck-bf-agent-test",
 		"test:agent-virtual-key-id": "vk-assigned",
 	}
-	application := New(nil, io.Discard, io.Discard, Options{Version: "test"})
+	application := New(io.Discard, io.Discard, Options{Version: "test"})
 	application.statePath = t.TempDir() + "/state.json"
 	application.sessionStore = store
 	application.httpClient = &http.Client{Transport: testRoundTripper(func(request *http.Request) (*http.Response, error) {
@@ -115,7 +115,7 @@ func TestListModelsDoesNotSendAgentTokenToUntrustedBaseURL(t *testing.T) {
 		"test:agent-token":          "ck-bf-agent-test",
 		"test:agent-virtual-key-id": "vk-assigned",
 	}
-	application := New(nil, io.Discard, io.Discard, Options{Version: "test"})
+	application := New(io.Discard, io.Discard, Options{Version: "test"})
 	application.statePath = t.TempDir() + "/state.json"
 	application.sessionStore = store
 	application.httpClient = &http.Client{Transport: testRoundTripper(func(request *http.Request) (*http.Response, error) {
@@ -143,7 +143,7 @@ func TestUpdateProfileBaseURLRevokesAndClearsEnterpriseSession(t *testing.T) {
 		"test:agent-user":           `{"email":"developer@example.com"}`,
 		"test:agent-virtual-key-id": "vk-assigned",
 	}
-	application := New(nil, io.Discard, io.Discard, Options{Version: "test"})
+	application := New(io.Discard, io.Discard, Options{Version: "test"})
 	application.statePath = t.TempDir() + "/state.json"
 	application.sessionStore = store
 	application.httpClient = &http.Client{Transport: testRoundTripper(func(request *http.Request) (*http.Response, error) {
@@ -220,7 +220,7 @@ func TestUpdateProfileBaseURLDoesNotTrustNewOriginWhenSessionClearFails(t *testi
 	store := failingDeleteSessionStore{testSessionStore: testSessionStore{
 		"test:agent-token": "ck-bf-agent-test",
 	}}
-	application := New(nil, io.Discard, io.Discard, Options{Version: "test"})
+	application := New(io.Discard, io.Discard, Options{Version: "test"})
 	application.sessionStore = store
 	application.httpClient = &http.Client{Transport: testRoundTripper(func(request *http.Request) (*http.Response, error) {
 		return &http.Response{

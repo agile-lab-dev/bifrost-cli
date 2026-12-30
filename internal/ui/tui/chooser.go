@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/charmbracelet/bubbles/spinner"
 	textInput "github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 )
@@ -36,21 +37,28 @@ type ChooserConfig struct {
 	ConfigSrc string
 	Message   string
 	// Failure is an error to show in red.
-	Failure       string
+	Failure string
+	// UpdateVersion is a newer Bifrost version, when it is already known.
 	UpdateVersion string
 	// Saved holds the stored choices.
 	Saved Selection
-	// EnterpriseSSOAvailable is true only when the selected gateway confirms
-	// that its browser-based agent authentication flow is enabled.
+	// EnterpriseSSOAvailable is true when the saved gateway has confirmed that
+	// its browser-based agent authentication flow is enabled. CheckGateway
+	// brings the current answer.
 	EnterpriseSSOAvailable bool
 	AgentSignedIn          bool
 	AgentIdentity          string
-	Harnesses              []HarnessOption
-	AfterSession           bool // true when returning from a harness session; blocks input until ready
+	Harnesses              []HarnessOption // Version is the last known one, or empty
+	AfterSession           bool            // true when returning from a harness session; blocks input until ready
 	FetchModels            func(ctx context.Context, baseURL, virtualKey string) ([]string, error)
 	OpenBrowser            func(url string) error
 	// CheckGateway asks whether the gateway accepts the credentials; nil skips it.
 	CheckGateway func(ctx context.Context, baseURL, virtualKey string) Gateway
+	// DetectVersions returns the agent versions by harness ID; nil skips it.
+	DetectVersions func() map[string]string
+	// AwaitUpdate waits for the update check and returns the newer version, or
+	// "" when there is none; nil skips it.
+	AwaitUpdate func() string
 	// Edits were made in an earlier chooser and could not be saved. Saved does
 	// not hold them.
 	Edits Edits
@@ -101,6 +109,11 @@ type chooserModel struct {
 
 	gateway  Gateway // answer about the chosen URL and virtual key
 	checkSeq int
+
+	startQueued     bool // enter was pressed on Start before the gateway answered
+	versionsPending bool
+	spinner         spinner.Model
+	spinning        bool // a tick is on its way
 
 	width  int
 	height int
@@ -235,8 +248,12 @@ func newChooserModel(cfg ChooserConfig) chooserModel {
 		message:            strings.TrimSpace(cfg.Message),
 		failure:            strings.TrimSpace(cfg.Failure),
 		plainLayout:        prefersPlainChooserLayout(),
+		spinner:            spinner.New(spinner.WithSpinner(spinner.MiniDot)),
+		versionsPending:    cfg.DetectVersions != nil,
 	}
-	m.cfg.FetchModels, m.cfg.OpenBrowser, m.cfg.CheckGateway = nil, nil, nil // reached through commands only
+	// Reached through commands only.
+	m.cfg.FetchModels, m.cfg.OpenBrowser, m.cfg.CheckGateway = nil, nil, nil
+	m.cfg.DetectVersions, m.cfg.AwaitUpdate = nil, nil
 	if m.chosen.Harness != "" {
 		m.chosen.Harness = m.currentHarness().ID // a saved agent may no longer exist
 	}
@@ -257,6 +274,8 @@ func newChooserModel(cfg ChooserConfig) chooserModel {
 		m.warming = true
 	}
 	m, _ = m.startCheck() // Init sends it
+	m, _ = m.spin()       // Init sends it
+	m.summaryIdx = m.summaryIndexForAction(summaryActionLaunch)
 
 	return m
 }
@@ -269,6 +288,15 @@ func (m chooserModel) Init() tea.Cmd {
 	}
 	if check := m.checkCmd(); check != nil {
 		cmds = append(cmds, check)
+	}
+	if m.commands.detectVersions != nil {
+		cmds = append(cmds, m.commands.detectVersions)
+	}
+	if m.commands.awaitUpdate != nil {
+		cmds = append(cmds, m.commands.awaitUpdate)
+	}
+	if m.spinning {
+		cmds = append(cmds, m.spinner.Tick)
 	}
 	if m.warming {
 		cmds = append(cmds, tea.Tick(10*time.Millisecond, func(time.Time) tea.Msg {

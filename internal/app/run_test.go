@@ -54,6 +54,7 @@ func TestRunQuitFromFirstChooser(t *testing.T) {
 		t.Errorf("harnesses = %v", ids)
 	}
 	got.Harnesses, got.FetchModels, got.OpenBrowser, got.CheckGateway, got.Worktree = nil, nil, nil, nil, nil
+	got.DetectVersions, got.AwaitUpdate = nil, nil
 	want := tui.ChooserConfig{
 		Version: "v1.0.0", Commit: "abc123", ConfigSrc: f.configPath(),
 		Saved: tui.Selection{BaseURL: testGateway, Harness: "codex", Model: "p/m"},

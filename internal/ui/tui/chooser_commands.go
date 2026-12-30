@@ -22,6 +22,10 @@ type commands struct {
 	// worktrees asks the worktree flow to do request and answers with a
 	// worktreesMsg. It returns a nil command without a flow.
 	worktrees func(request WorktreeRequest) tea.Cmd
+	// detectVersions answers with a versionsMsg; nil when there is nothing to ask.
+	detectVersions tea.Cmd
+	// awaitUpdate answers with an updateMsg; nil when there is nothing to ask.
+	awaitUpdate tea.Cmd
 }
 
 type modelsMsg struct {
@@ -46,8 +50,17 @@ func newCommands(cfg ChooserConfig) commands {
 			}
 		}
 	}
+	var versions, update tea.Cmd
+	if detect := cfg.DetectVersions; detect != nil {
+		versions = func() tea.Msg { return versionsMsg{detect()} }
+	}
+	if await := cfg.AwaitUpdate; await != nil {
+		update = func() tea.Msg { return updateMsg{await()} }
+	}
 	return commands{
-		checkGateway: check,
+		checkGateway:   check,
+		detectVersions: versions,
+		awaitUpdate:    update,
 		worktrees: func(request WorktreeRequest) tea.Cmd {
 			if flow == nil {
 				return nil

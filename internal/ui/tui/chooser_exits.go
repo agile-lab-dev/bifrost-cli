@@ -67,7 +67,6 @@ const (
 	promptNone promptKind = iota
 	promptSignOut
 	promptInstall // a dialog of its own, before the installation
-	promptUpdate  // a dialog of its own, before the chooser
 	promptRemoveWorktree
 )
 
@@ -114,10 +113,6 @@ func prompts() map[promptKind]prompt {
 		promptInstall: {
 			title: "Install coding agent",
 			hint:  "enter: confirm  y/n: quick choice  q: cancel", answers: yesNo(ExitDiscard),
-		},
-		promptUpdate: {
-			title: "Update available", start: 1, // No, so users can continue into Home
-			hint: "enter: confirm  y/n: quick choice  q: cancel", answers: yesNo(ExitDiscard),
 		},
 	}
 }

@@ -3,6 +3,7 @@ package tui
 import (
 	"strings"
 
+	"github.com/charmbracelet/bubbles/spinner"
 	tea "github.com/charmbracelet/bubbletea"
 )
 
@@ -27,7 +28,19 @@ func (m chooserModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.updateKey(msg)
 
 	case gatewayMsg:
-		return m.applyGateway(msg), nil
+		next, cmd := m.applyGateway(msg)
+		return next, cmd
+
+	case versionsMsg:
+		return m.applyVersions(msg), nil
+
+	case updateMsg:
+		m.cfg.UpdateVersion = msg.version
+		return m, nil
+
+	case spinner.TickMsg:
+		next, cmd := m.applyTick(msg)
+		return next, cmd
 
 	case modelsMsg:
 		return m.applyModels(msg), nil
@@ -45,15 +58,18 @@ func (m chooserModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 // updateKey handles a key, and drops the message and load error of a screen the
-// key leaves.
+// key leaves. Any key drops a start that waits for the gateway; enter on Start
+// queues it again.
 func (m chooserModel) updateKey(msg tea.KeyMsg) (chooserModel, tea.Cmd) {
+	m.startQueued = false
 	next, cmd := m.dispatchKey(msg)
 	if next.phase != m.phase {
 		next.message, next.failure, next.loadErr, next.urlRejected = "", "", "", false
 	}
 	if next.chosen.BaseURL != m.chosen.BaseURL || next.chosen.VirtualKey != m.chosen.VirtualKey {
 		checked, check := next.startCheck()
-		return checked, tea.Batch(cmd, check)
+		checked, tick := checked.spin()
+		return checked, tea.Batch(cmd, check, tick)
 	}
 	return next.leaveRejected(), cmd
 }
@@ -103,11 +119,7 @@ func (m chooserModel) dispatchKey(msg tea.KeyMsg) (chooserModel, tea.Cmd) {
 	if m.prompt != promptNone {
 		return m.updatePrompt(s)
 	}
-	_, textPhase := phaseFields()[m.phase]
-	textPhase = textPhase || m.phase == phaseModel || m.editing != fieldNone ||
-		m.phase == phaseWorktreeList || m.phase == phaseWorktreeName || m.phase == phaseWorktreeBase
-	canTriggerUpdate := strings.TrimSpace(m.cfg.UpdateVersion) != "" && !textPhase
-	if canTriggerUpdate && (s == "y" || s == "Y") {
+	if strings.TrimSpace(m.cfg.UpdateVersion) != "" && !m.typing() && (s == "y" || s == "Y") {
 		return m.leave(ExitUpdate)
 	}
 
@@ -132,6 +144,15 @@ func (m chooserModel) dispatchKey(msg tea.KeyMsg) (chooserModel, tea.Cmd) {
 		return m.updateSummary(msg)
 	}
 	return m, nil
+}
+
+// typing reports whether letters go to a text input.
+func (m chooserModel) typing() bool {
+	switch m.phase {
+	case phaseBaseURL, phaseVirtualKey, phaseModel, phaseWorktreeList, phaseWorktreeName, phaseWorktreeBase:
+		return true
+	}
+	return m.editing != fieldNone
 }
 
 // updateBaseURL handles a key in the first-run base URL entry.
@@ -173,7 +194,9 @@ func (m chooserModel) updateHarness(s string) (chooserModel, tea.Cmd) {
 		m.harnessIdx = max(0, min(len(m.cfg.Harnesses)-1, m.harnessIdx+1))
 	case "enter":
 		picked := m.harnessAt(m.harnessIdx)
+		action := m.currentSummaryAction()
 		m.chosen.Harness = picked.ID
+		m.summaryIdx = m.summaryIndexForAction(action) // agents differ in rows
 		if !picked.Installed {
 			return m.leave(ExitInstall)
 		}

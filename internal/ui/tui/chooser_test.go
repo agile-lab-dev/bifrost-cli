@@ -37,6 +37,7 @@ func TestChooserViewShowsUpdatePrompt(t *testing.T) {
 		ConfigSrc:     "test",
 		UpdateVersion: "v1.2.3",
 	})
+	m.phase = phaseSummary
 
 	view := m.View()
 
@@ -74,6 +75,7 @@ func TestChooserSummaryArrowEnterOpensSelectedOption(t *testing.T) {
 		}},
 	})
 
+	m.summaryIdx = 0
 	next, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	got := next.(chooserModel)
 	if got.phase != phaseSummary || got.editing != fieldBaseURL {
@@ -105,6 +107,7 @@ func TestChooserSummaryArrowEnterOpensSelectedOption(t *testing.T) {
 			return []string{"gpt-4o-mini"}, nil
 		},
 	})
+	m.summaryIdx = 0
 	for i := 0; i < 2; i++ {
 		next, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
 		m = next.(chooserModel)
@@ -532,21 +535,6 @@ func TestChooserSummaryVirtualKeyVisibleWhileEditing(t *testing.T) {
 	view = got.View()
 	if !strings.Contains(view, "sk*******xyz") || strings.Contains(view, "sk-abcdefxyz") {
 		t.Fatalf("expected saved virtual key to be masked, got %q", view)
-	}
-}
-
-func TestUpdateConfirmUsesPopup(t *testing.T) {
-	m := newConfirm(promptUpdate, "Bifrost v1.2.3 is available. Update now?")
-	m.width, m.height = 100, 30
-
-	view := m.View()
-	for _, want := range []string{"Bifrost CLI", "Update available", "Bifrost v1.2.3 is available"} {
-		if !strings.Contains(view, want) {
-			t.Fatalf("expected update confirm view to contain %q, got %q", want, view)
-		}
-	}
-	if !strings.Contains(view, "╭") {
-		t.Fatalf("expected update confirm to render a popup border, got %q", view)
 	}
 }
 

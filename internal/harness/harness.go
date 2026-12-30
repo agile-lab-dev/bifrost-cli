@@ -185,10 +185,13 @@ func IDs() []string {
 	return ids
 }
 
+// NotInstalled is the version of a harness whose binary is not on PATH.
+const NotInstalled = "not-installed"
+
 // DetectVersion runs the harness binary with its version flag and returns the version string.
 func DetectVersion(h Harness) string {
 	if _, err := exec.LookPath(h.Binary); err != nil {
-		return "not-installed"
+		return NotInstalled
 	}
 
 	args := h.VersionArgs

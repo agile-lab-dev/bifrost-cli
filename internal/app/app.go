@@ -10,14 +10,10 @@ import (
 	"os"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/maximhq/bifrost/cli/internal/config"
-	"github.com/maximhq/bifrost/cli/internal/harness"
-	"github.com/maximhq/bifrost/cli/internal/installer"
 	"github.com/maximhq/bifrost/cli/internal/secrets"
 	"github.com/maximhq/bifrost/cli/internal/sessionauth"
-	"github.com/maximhq/bifrost/cli/internal/ui/tui"
 	"github.com/maximhq/bifrost/cli/internal/update"
 	"github.com/maximhq/bifrost/cli/internal/worktree"
 )
@@ -35,7 +31,6 @@ type Options struct {
 // App is the main Bifrost CLI application. It manages configuration, state,
 // and the interactive TUI loop for selecting and launching harnesses.
 type App struct {
-	in      io.Reader
 	out     io.Writer
 	errOut  io.Writer
 	opts    Options
@@ -56,9 +51,8 @@ type App struct {
 }
 
 // New creates a new App instance with the given I/O streams and options.
-func New(in io.Reader, out, errOut io.Writer, opts Options) *App {
+func New(out, errOut io.Writer, opts Options) *App {
 	return &App{
-		in:     in,
 		out:    out,
 		errOut: errOut,
 		opts:   opts,
@@ -85,23 +79,10 @@ func (a *App) Run(ctx context.Context) error {
 
 	selection := a.initialSelection(activeProfile.ID)
 
-	updateVersion := a.awaitUpdate(updateCh)
-	if updateVersion != "" {
-		shouldUpdate, err := a.confirmUpdate(updateVersion, a.in, a.out)
-		if err != nil {
-			return err
-		}
-		if shouldUpdate {
-			if installed, err := a.updateAndRestart(); installed || err != nil {
-				return err
-			}
-		}
-		updateVersion = ""
-	}
-
 	l := &launcher{
 		app: a, profile: activeProfile, selection: selection,
-		updateVersion: updateVersion, worktree: strings.TrimSpace(a.opts.Worktree),
+		updateResult: sync.OnceValue(func() *update.CheckResult { return <-updateCh }),
+		worktree:     strings.TrimSpace(a.opts.Worktree),
 	}
 	return l.loop(ctx)
 }
@@ -150,28 +131,17 @@ func (a *App) initialSelection(profileID string) config.Selection {
 	return selection
 }
 
-// awaitUpdate waits for the background update check and records what it found.
-// It returns the newer version, or "" when there is none to offer.
-func (a *App) awaitUpdate(updateCh <-chan *update.CheckResult) string {
-	// Wait for update check to complete (up to 4s — the HTTP request has a 3s timeout).
-	select {
-	case result := <-updateCh:
-		if result != nil {
-			a.saveVersionCheck(result.LatestVersion, result.CheckedAt)
-			if result.UpdateAvailable {
-				return result.LatestVersion
-			}
-		}
-	case <-time.After(4 * time.Second):
-	}
-	return ""
-}
-
 // saveVersionCheck caches the latest version; an empty one forces a new check.
+// It changes nothing else in state.json, which another command may have
+// written since the launcher read it.
 func (a *App) saveVersionCheck(latest string, checkedAt int64) {
-	a.state.LastKnownVersion = latest
-	a.state.LastVersionCheck = checkedAt
-	_ = config.SaveState(a.statePath, a.state) // best-effort
+	a.state.LastKnownVersion, a.state.LastVersionCheck = latest, checkedAt
+	saved, err := config.LoadState(a.statePath)
+	if err != nil {
+		return // best-effort: the next launch checks again
+	}
+	saved.LastKnownVersion, saved.LastVersionCheck = latest, checkedAt
+	_ = config.SaveState(a.statePath, saved)
 }
 
 // updateAndRestart installs the latest release and re-executes it. When there is
@@ -192,29 +162,4 @@ func (a *App) updateAndRestart() (bool, error) {
 		return true, nil
 	}
 	return true, a.reexec(execPath, os.Args, os.Environ())
-}
-
-// harnessOptions responds with available harness options with states like installed/not installed etc.
-// Version detection runs concurrently across all harnesses to avoid serial subprocess waits.
-func (a *App) harnessOptions() []tui.HarnessOption {
-	ids := harness.IDs()
-	out := make([]tui.HarnessOption, len(ids))
-
-	var wg sync.WaitGroup
-	for i, id := range ids {
-		h, _ := harness.Get(id)
-		out[i] = tui.HarnessOption{
-			ID:                    h.ID,
-			Label:                 h.Label,
-			SupportsModelOverride: h.RunArgsForMod != nil || h.ModelEnv != "" || h.PreLaunch != nil,
-		}
-		wg.Add(1)
-		go func(idx int, h harness.Harness) {
-			defer wg.Done()
-			out[idx].Installed = installer.IsInstalled(h)
-			out[idx].Version = harness.DetectVersion(h)
-		}(i, h)
-	}
-	wg.Wait()
-	return out
 }

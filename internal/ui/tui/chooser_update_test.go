@@ -54,7 +54,9 @@ func newTestChooserWith(change func(*ChooserConfig)) *testChooser {
 		FetchModels: func(context.Context, string, string) ([]string, error) { return []string{"p/a"}, nil },
 	}
 	change(&cfg)
-	return &testChooser{newChooserModel(cfg)}
+	c := &testChooser{newChooserModel(cfg)}
+	c.summaryIdx = 0 // the cases count rows from the top
+	return c
 }
 
 func (c *testChooser) state(cmd tea.Cmd) chooserState {

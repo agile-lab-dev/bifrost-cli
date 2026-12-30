@@ -16,3 +16,4 @@
 | [0012](0012-supply-pi-credentials-from-an-extension.md) | Supply Pi's credential from an extension | accepted | 2026-12-29 |
 | [0013](0013-supply-copilot-credentials-from-a-command.md) | Supply Copilot's credential from a command | accepted | 2026-12-29 |
 | [0014](0014-supply-claude-code-credentials-from-a-helper.md) | Supply Claude Code's credential from a helper | accepted | 2026-12-30 |
+| [0015](0015-load-launcher-checks-in-place.md) | Load launcher checks in place | accepted | 2026-12-30 |

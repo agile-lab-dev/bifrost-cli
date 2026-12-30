@@ -109,9 +109,15 @@ func TestChooserAcceptedGatewayEnablesEverything(t *testing.T) {
 }
 
 func TestChooserDisablesAgentRowsWhileChecking(t *testing.T) {
-	m := newChooserModel(gatewayChooser(ready(), Gateway{Status: GatewayAccepted}))
+	actions := newChooserModel(gatewayChooser(ready(), Gateway{Status: GatewayAccepted})).summaryActions()
 
-	wantGated(t, m, true)
+	for action, want := range map[summaryAction]bool{
+		summaryActionHarness: false, summaryActionModel: false, summaryActionLaunch: true, // start can wait
+	} {
+		if got := slices.Contains(actions, action); got != want {
+			t.Errorf("action %d selectable = %t, want %t", action, got, want)
+		}
+	}
 }
 
 func TestChooserUncheckedGatewayStaysEnabledAndWarns(t *testing.T) {

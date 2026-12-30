@@ -64,7 +64,9 @@ update      -> config, envvar
 
 **Interactive launcher** (`app.App.Run`)
 1. Load `state.json` and `config.json`; move a `virtual_key` found in config into the keyring.
-2. Background update check; offer self-update.
+2. Open the chooser before anything slow answers. The update check, agent versions and gateway check run while it is open, as
+   commands whose answers fill in the rows ([ADR-0015](documents/architecture/adr/0015-load-launcher-checks-in-place.md)).
+   A newer version is a notice; `y` leaves the chooser to install it.
    The chooser asks `checkGateway` (`/v1/models`, SSO discovery) about the chosen URL and key; a rejection blocks choosing and
    starting agents ([ADR-0010](documents/architecture/adr/0010-block-the-launcher-until-the-gateway-accepts-the-caller.md)).
 3. Loop: `tui.RunChooser` returns an `Exit` and the `Edits` -> save the edits (URL change, keyring, state, config) -> act on the exit:
