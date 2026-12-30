@@ -66,23 +66,11 @@ func claudeTokenHelper(t *testing.T) string {
 	return runtime.BuildCommandString(runtime.AuthCommand(executable, "test", "")...)
 }
 
-func TestConfigureClaudeWithSSOStoresNoCredential(t *testing.T) {
-	f := newClaudeSSOFixture(t)
-	f.secrets["test:agent-token"] = "sso-session-token"
-	f.secrets["test:virtual-key"] = "sk-bf-stored"
-	body, helper, env := f.configure()
-	if helper != claudeTokenHelper(t) {
-		t.Errorf("apiKeyHelper = %v", helper)
-	}
-	if env["ANTHROPIC_AUTH_TOKEN"] != "" || strings.Contains(body, "sso-session-token") || strings.Contains(body, "sk-bf-stored") {
-		t.Errorf("settings hold a credential: %s", body)
-	}
-}
-
 func TestConfigureClaudeStoresNoCredential(t *testing.T) {
 	for name, stored := range map[string]map[string]string{
 		"virtual key": {"test:virtual-key": "sk-bf-stored"},
 		"SSO session": {"test:agent-token": "sso-session-token"},
+		"both":        {"test:agent-token": "sso-session-token", "test:virtual-key": "sk-bf-stored"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newClaudeSSOFixture(t)
@@ -128,23 +116,14 @@ func TestConfigureClaudeRefusesAnotherGateway(t *testing.T) {
 	}
 }
 
-// The helper reads the context's stored session and its saved URL, so neither an
-// environment token nor another URL can use it.
+// The helper reads the context's stored session, so an environment token cannot
+// use it.
 func TestConfigureClaudeWithoutUsableSession(t *testing.T) {
-	for name, test := range map[string]struct {
-		token, envToken string
-		args            []string
-	}{
-		"environment token only": {envToken: "sso-env-token"},
-		"no credential":          {},
-	} {
+	for name, envToken := range map[string]string{"environment token only": "sso-env-token", "no credential": ""} {
 		t.Run(name, func(t *testing.T) {
 			f := newClaudeSSOFixture(t)
-			t.Setenv("BIFROST_AGENT_TOKEN", test.envToken)
-			if test.token != "" {
-				f.secrets["test:agent-token"] = test.token
-			}
-			err := f.run(append(test.args, "configure", "claude")...)
+			t.Setenv("BIFROST_AGENT_TOKEN", envToken)
+			err := f.run("configure", "claude")
 			if err == nil || !strings.Contains(err.Error(), "auth login") || !strings.Contains(err.Error(), "set-virtual-key") {
 				t.Fatalf("err = %v", err)
 			}

@@ -2,6 +2,7 @@
 package runtime
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -50,7 +51,7 @@ func BuildEnv(spec LaunchSpec) ([]string, error) {
 	env := os.Environ()
 	// Provider credentials inherited from the parent shell must never win over
 	// the Bifrost credential selected for this launch.
-	env = unsetEnv(env, spec.Harness.APIKeyEnv, spec.Harness.AuthTokenEnv, spec.Harness.AgentTokenEnv)
+	env = unsetEnv(env, spec.Harness.APIKeyEnv, spec.Harness.AgentTokenEnv)
 	env = setEnv(env, spec.Harness.BaseURLEnv, endpoint)
 
 	if spec.Harness.AuthCommandEnv != "" {
@@ -62,11 +63,7 @@ func BuildEnv(spec LaunchSpec) ([]string, error) {
 		if agentToken != "" && spec.Harness.AgentTokenEnv != "" {
 			env = setEnv(env, spec.Harness.AgentTokenEnv, agentToken)
 		} else if vk := strings.TrimSpace(spec.VirtualKey); vk != "" {
-			if spec.Harness.AuthTokenEnv != "" {
-				env = setEnv(env, spec.Harness.AuthTokenEnv, vk)
-			} else {
-				env = setEnv(env, spec.Harness.APIKeyEnv, vk)
-			}
+			env = setEnv(env, spec.Harness.APIKeyEnv, vk)
 		}
 	}
 	model := strings.TrimSpace(spec.Model)
@@ -265,20 +262,17 @@ func applyPreLaunch(spec LaunchSpec, env []string) ([]string, func(), error) {
 	if err != nil {
 		return nil, nil, fmt.Errorf("build endpoint for pre-launch: %w", err)
 	}
-	credential := strings.TrimSpace(spec.AgentToken)
-	if spec.Harness.AgentTokenEnv == "" {
-		credential = ""
-	}
-	if credential == "" {
-		credential = strings.TrimSpace(spec.VirtualKey)
-	}
+	var credential string
 	if spec.Harness.CredentialCommand {
 		// The agent's file gets a command that prints the credential instead.
 		if credential, err = launchHelperCommand(spec); err != nil {
 			return nil, nil, err
 		}
-	} else if credential == "" {
-		credential = "dummy-key"
+	} else {
+		if spec.Harness.AgentTokenEnv != "" {
+			credential = strings.TrimSpace(spec.AgentToken)
+		}
+		credential = cmp.Or(credential, strings.TrimSpace(spec.VirtualKey), "dummy-key")
 	}
 	extraEnv, cleanup, err := spec.Harness.PreLaunch(endpoint, credential, spec.Model, spec.Models)
 	if err != nil {

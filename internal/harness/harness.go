@@ -13,16 +13,15 @@ import (
 
 // Harness defines a coding assistant CLI that Bifrost can launch and manage.
 type Harness struct {
-	ID           string
-	Label        string
-	Binary       string
-	InstallPkg   string
-	InstallURL   string // manual install instructions when InstallPkg is empty
-	VersionArgs  []string
-	BasePath     string
-	BaseURLEnv   string
-	APIKeyEnv    string
-	AuthTokenEnv string
+	ID          string
+	Label       string
+	Binary      string
+	InstallPkg  string
+	InstallURL  string // manual install instructions when InstallPkg is empty
+	VersionArgs []string
+	BasePath    string
+	BaseURLEnv  string
+	APIKeyEnv   string
 	// AgentTokenEnv is the environment variable through which this harness can
 	// send a Bifrost Enterprise agent bearer. Empty means the harness cannot use
 	// an SSO session directly and still requires a virtual key.
@@ -88,7 +87,6 @@ var all = map[string]Harness{
 		BasePath:      "/anthropic",
 		BaseURLEnv:    "ANTHROPIC_BASE_URL",
 		APIKeyEnv:     anthropicKeyEnv,
-		AuthTokenEnv:  anthropicAuthEnv,
 		AgentTokenEnv: anthropicAuthEnv,
 		SupportsMCP:   true,
 		RunArgsForMod: func(model string) []string {

@@ -64,11 +64,10 @@ func sameURL(a, b string) bool {
 // errNoInferenceCredential names both ways to get a credential.
 var errNoInferenceCredential = errors.New("a credential is required; run 'bifrost auth login' or 'bifrost auth set-virtual-key'")
 
-// hasContextSession reports whether the context stores an SSO session for the
-// gateway being configured. A helper reads that session later, so a token from
-// the environment does not count.
+// hasContextSession reports whether the context stores an SSO session. A helper
+// reads that session later, so a token from the environment does not count.
 func (r *Runner) hasContextSession(env *environment) (bool, error) {
-	if env.Profile == nil || !sameURL(env.Client.BaseURL, env.Profile.BaseURL) {
+	if env.Profile == nil {
 		return false, nil
 	}
 	token, err := r.Secrets.Get(env.ProfileID, secrets.AgentToken)
