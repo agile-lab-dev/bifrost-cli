@@ -111,16 +111,7 @@ func codexPreLaunch(baseURL, _ string, model string, _ ModelLookup) ([]string, f
 	}
 	sourceConfig := filepath.Join(sourceHome, "config.toml")
 	targetConfig := filepath.Join(temporaryHome, "config.toml")
-	if existing, readErr := os.ReadFile(sourceConfig); readErr == nil {
-		if writeErr := config.WriteAtomic(targetConfig, existing, 0o600); writeErr != nil {
-			cleanup()
-			return nil, nil, fmt.Errorf("copy Codex config into temporary home: %w", writeErr)
-		}
-	} else if !errors.Is(readErr, os.ErrNotExist) {
-		cleanup()
-		return nil, nil, fmt.Errorf("read Codex config: %w", readErr)
-	}
-	if err := codexWriteConfigTOML(targetConfig, baseURL, "", model); err != nil {
+	if err := codexWriteConfigTOML(sourceConfig, targetConfig, baseURL, "", model); err != nil {
 		cleanup()
 		return nil, nil, err
 	}
@@ -155,10 +146,12 @@ func codexWriteNativeConfig(baseURL, apiKey, model string, _ ModelLookup) error 
 		return fmt.Errorf("create codex config dir: %w", err)
 	}
 
-	return codexWriteConfigTOML(filepath.Join(dir, "config.toml"), baseURL, apiKey, model)
+	path := filepath.Join(dir, "config.toml")
+	return codexWriteConfigTOML(path, path, baseURL, apiKey, model)
 }
 
-// codexWriteConfigTOML declares Bifrost as a custom Responses provider.
+// codexWriteConfigTOML reads the config at source, which may not exist, and
+// writes it to target with Bifrost declared as a custom Responses provider.
 // Current Codex versions ignore OPENAI_BASE_URL and require a custom provider
 // to disable OpenAI OAuth, so the provider table is part of the routing contract.
 //
@@ -167,14 +160,21 @@ func codexWriteNativeConfig(baseURL, apiKey, model string, _ ModelLookup) error 
 // directly. When apiKey is empty (the pre-launch path), env_key =
 // "OPENAI_API_KEY" is used instead because the launcher injects the key via
 // the environment.
-func codexWriteConfigTOML(path, baseURL, apiKey, model string) error {
+func codexWriteConfigTOML(source, target, baseURL, apiKey, model string) error {
 	var existing []byte
-	if b, err := os.ReadFile(path); err == nil {
+	if b, err := os.ReadFile(source); err == nil {
 		existing = b
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("read codex config: %w", err)
 	}
 
+	return writeTOMLEdit(source, target, existing, "bifrost", func(data []byte) []byte {
+		return codexEditConfig(data, baseURL, apiKey, model)
+	})
+}
+
+// codexEditConfig returns existing with the Bifrost provider selected and declared.
+func codexEditConfig(existing []byte, baseURL, apiKey, model string) []byte {
 	targets := map[string]string{"model_provider": "bifrost"}
 	if m := strings.TrimSpace(model); m != "" {
 		targets["model"] = m
@@ -207,8 +207,7 @@ func codexWriteConfigTOML(path, baseURL, apiKey, model string) error {
 	// credential written above, so drop it; other child tables such as
 	// http_headers and query_params belong to the user and are kept.
 	configured = removeTOMLTableTree(configured, "model_providers.bifrost.auth")
-	configured = replaceTOMLTable(configured, "model_providers.bifrost", providerBody)
-	return config.WriteAtomic(path, configured, 0o600)
+	return replaceTOMLTable(configured, "model_providers.bifrost", providerBody)
 }
 
 // NativeConfigPaths is shared by writers and restoration receipts.

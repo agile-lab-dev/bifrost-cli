@@ -177,6 +177,8 @@ update      -> config, envvar
   - `auth print-token` writes a token to stdout by design.
   - `configure vscode` copies the virtual key to the clipboard in an interactive terminal, unless `--no-clipboard`.
   - Claude MCP attach passes the virtual key to `claude mcp add-json` as an argument.
+- The line editor writes Codex's `config.toml`. `go-toml` only validates it, before and after the edit: an invalid
+  input or result is not written.
 - `configure` never persists SSO tokens. For Claude it stores a `print-token` helper, never a credential
   ([ADR-0014](documents/architecture/adr/0014-supply-claude-code-credentials-from-a-helper.md)).
 - A Claude launch passes a temporary `--settings` file that overrides the saved gateway, credential and models, and

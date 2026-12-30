@@ -98,9 +98,10 @@ func WriteProjectConfig(agent string, paths []string, project config.Project) er
 			return err
 		}
 		// Bifrost owns this provider; replace both static and environment project selectors.
-		body = setProjectTOMLHeaders(body, "model_providers.bifrost.http_headers", name, value)
-		body = setProjectTOMLHeaders(body, "model_providers.bifrost.env_http_headers", "", "")
-		return config.WriteAtomic(path, body, 0o600)
+		return writeTOMLEdit(path, path, body, "", func(data []byte) []byte {
+			data = setProjectTOMLHeaders(data, "model_providers.bifrost.http_headers", name, value)
+			return setProjectTOMLHeaders(data, "model_providers.bifrost.env_http_headers", "", "")
+		})
 	}
 	settings, err := readNativeJSON(paths[0])
 	if err != nil {
@@ -163,7 +164,7 @@ func replaceProjectHeader(headers map[string]any, name, value string) {
 func setProjectTOMLHeaders(body []byte, table, name, value string) []byte {
 	var lines []string
 	inside := false
-	for _, line := range strings.Split(string(body), "\n") {
+	for _, line := range splitTOMLStatements(string(body)) {
 		if isTOMLTableHeader(line) {
 			inside = tomlTableHeaderMatches(line, table)
 			continue
