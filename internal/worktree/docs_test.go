@@ -20,6 +20,13 @@ func TestDocsWorktreeDiagram(t *testing.T) {
 	testenv.CheckGenerated(t, docsRoot+"guides/worktrees.md", "worktree-diagram", want, *updateGolden)
 }
 
+// TestDocsDefaultBase keeps the order in which the guide names the bases.
+func TestDocsDefaultBase(t *testing.T) {
+	last := len(preferredBases) - 1
+	testenv.CheckSays(t, docsRoot+"guides/worktrees.md",
+		"first that exists of `"+strings.Join(preferredBases[:last], "`, `")+"` and `"+preferredBases[last]+"`")
+}
+
 // TestMermaidDrawsEveryStep checks the diagram has a node for every step, and
 // leaves out the failing arrows the docs caption explains.
 func TestMermaidDrawsEveryStep(t *testing.T) {

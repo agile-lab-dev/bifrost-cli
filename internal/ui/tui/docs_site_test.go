@@ -76,11 +76,7 @@ var siteExits = []string{
 	ExitLogin:   "Your browser opens for Enterprise SSO.",
 	ExitLogout:  "Bifrost signs you out of Enterprise SSO.",
 	ExitUpdate:  "Bifrost updates itself.",
-	"This demo stops here: the real launcher carries on.",
 }
-
-// The notice after the ways out.
-const noticeUnplayed = -(int(ExitUpdate) + 2)
 
 // notice returns the key value that shows text.
 func (r *siteRecorder) notice(text string) int {
@@ -185,7 +181,8 @@ func siteQuits(cmd tea.Cmd) bool {
 
 // siteKeys are the keys the replay accepts on m. Letters are left out where
 // they are text.
-func siteKeys(m chooserModel) []string {
+func siteKeys(t *testing.T, m chooserModel) []string {
+	t.Helper()
 	switch {
 	case m.prompt != promptNone:
 		return []string{"left", "right", "enter", "esc"}
@@ -201,8 +198,12 @@ func siteKeys(m chooserModel) []string {
 		return keys
 	case m.phase == phaseClaudeModels, m.phase == phaseWorktreeList:
 		return []string{"up", "down", "esc"}
-	default:
+	case m.phase == phaseBaseURL, m.phase == phaseVirtualKey, m.phase == phaseHarness, m.phase == phaseModel,
+		m.phase == phaseWorktreeName, m.phase == phaseWorktreeBase:
 		return []string{"up", "down", "enter", "esc"}
+	default:
+		t.Fatalf("say which keys the replay plays in phase %d", m.phase)
+		return nil
 	}
 }
 
@@ -211,7 +212,7 @@ func siteConfig(status GatewayStatus) ChooserConfig {
 	for _, id := range harness.IDs() {
 		agent, _ := harness.Get(id)
 		options = append(options, HarnessOption{
-			ID: id, Label: agent.Label, Installed: true, SupportsModelOverride: agent.RunArgsForMod != nil,
+			ID: id, Label: agent.Label, Installed: true, SupportsModelOverride: agent.SupportsModelOverride(),
 		})
 	}
 	return ChooserConfig{
@@ -245,6 +246,31 @@ func siteConfig(status GatewayStatus) ChooserConfig {
 	}
 }
 
+// siteOmitted are the settings of a real launch that the sample leaves unset.
+var siteOmitted = []string{
+	"Message", "Failure", "UpdateVersion", "AwaitUpdate", "EnterpriseSSOAvailable", "AgentSignedIn", "AgentIdentity",
+	"AfterSession", "Edits", "WorktreeScreen", "WorktreeFallback", "Known", "Bases", "Remove",
+}
+
+// TestDocsSiteSample makes a new launcher setting choose: sample it or omit it.
+func TestDocsSiteSample(t *testing.T) {
+	cfg := siteConfig(GatewayAccepted)
+	var unset []string
+	for _, value := range []reflect.Value{reflect.ValueOf(cfg), reflect.ValueOf(*cfg.Worktree)} {
+		for i := range value.NumField() {
+			if value.Field(i).IsZero() {
+				unset = append(unset, value.Type().Field(i).Name)
+			}
+		}
+	}
+	omitted := slices.Clone(siteOmitted)
+	slices.Sort(omitted)
+	slices.Sort(unset)
+	if !slices.Equal(unset, omitted) {
+		t.Errorf("siteConfig leaves %q unset, siteOmitted lists %q", unset, omitted)
+	}
+}
+
 func TestDocsSiteLauncher(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the replay is drawn as on a Unix terminal")
@@ -264,6 +290,12 @@ func TestDocsSiteLauncher(t *testing.T) {
 
 	r := &siteRecorder{lineIDs: map[string]int{}, seen: map[string]int{}}
 	r.replay.Notices = slices.Clone(siteExits)
+	unplayed := r.notice("This demo stops here: the real launcher carries on.")
+	for _, rule := range exitRules() {
+		if int(rule.exit) >= len(siteExits) || siteExits[rule.exit] == "" {
+			t.Fatalf("siteExits has no notice for %q", rule.how)
+		}
+	}
 	loading := func(m chooserModel) {
 		r.replay.Loading = append(r.replay.Loading, r.screen(t, m))
 		r.queue = r.queue[:0] // shown, not played
@@ -286,7 +318,7 @@ func TestDocsSiteLauncher(t *testing.T) {
 	for i := 0; i < len(r.queue); i++ {
 		from, id := r.queue[i].m, r.queue[i].id
 		keys := map[string]int{}
-		for _, key := range siteKeys(from) {
+		for _, key := range siteKeys(t, from) {
 			next, cmd := from.Update(keyMsg(key))
 			to := siteSettle(next.(chooserModel), cmd)
 			switch {
@@ -306,7 +338,7 @@ func TestDocsSiteLauncher(t *testing.T) {
 			}
 		}
 		for _, key := range siteUnplayed(from) {
-			keys[key] = noticeUnplayed
+			keys[key] = unplayed
 		}
 		r.replay.Screens[id].Keys = keys
 	}

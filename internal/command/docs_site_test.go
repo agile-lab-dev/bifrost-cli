@@ -1,8 +1,13 @@
 package command
 
 import (
+	"context"
 	"encoding/json"
 	"maps"
+	"net/http"
+	"os"
+	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -64,6 +69,44 @@ func TestDocsSiteReference(t *testing.T) {
 	testenv.CheckGeneratedFile(t, "../../website/src/data/reference.json", append(body, '\n'), *updateGolden)
 }
 
+var sitePlaceholder = regexp.MustCompile(`<[^<> ]+>`)
+
+// TestDocsSiteCommandsRun parses every command of the home page's resource
+// explorer, and dry-runs the ones that change something, as the page says one can.
+func TestDocsSiteCommandsRun(t *testing.T) {
+	upload := filepath.Join(t.TempDir(), "body")
+	if err := os.WriteFile(upload, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fill := strings.NewReplacer("<json>", "{}", "<path>", "'"+filepath.ToSlash(upload)+"'")
+	for name, descriptor := range resourceRegistry {
+		for action, spec := range descriptor.Actions {
+			command := siteCommand(name, action, spec)
+			examples := bifrostArguments(sitePlaceholder.ReplaceAllString(fill.Replace(command), "x"))
+			if len(examples) != 1 {
+				t.Errorf("%q is not one command", command)
+				continue
+			}
+			args := examples[0]
+			if err := checkExample(t, args); err != nil {
+				t.Errorf("%q: %v", command, err)
+			}
+			if spec.Method == http.MethodGet {
+				continue
+			}
+			runner, out, _ := newTestRunner(t, testRoundTripFunc(func(request *http.Request) (*http.Response, error) {
+				t.Errorf("%q with --dry-run sent %s %s", command, request.Method, request.URL.Path)
+				return jsonResponse(request, "{}"), nil
+			}))
+			if err := runner.Run(context.Background(), append(args, "--dry-run", "--output", "json")); err != nil {
+				t.Errorf("%q with --dry-run: %v", command, err)
+			} else if !strings.Contains(out.String(), "dry_run") {
+				t.Errorf("%q with --dry-run printed no plan", command)
+			}
+		}
+	}
+}
+
 // siteCommand is an action as typed. Two actions take flags of their own.
 func siteCommand(resource, action string, spec resourceAction) string {
 	words := []string{"bifrost", resource, action}
@@ -75,6 +118,8 @@ func siteCommand(resource, action string, spec resourceAction) string {
 		words = append(words, "--name <name> --value-stdin")
 	case resource == "virtual-keys" && action == "generate":
 		words = append(words, "--name <name>")
+	case spec.RawBody:
+		words = append(words, "--file <path>")
 	case spec.NeedsBody:
 		words = append(words, "--body '<json>'")
 	}

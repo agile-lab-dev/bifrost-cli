@@ -1135,7 +1135,7 @@
     {
      "method": "POST",
      "path": "/api/license",
-     "command": "bifrost license upload --body '\u003cjson\u003e'"
+     "command": "bifrost license upload --file \u003cpath\u003e"
     }
    ]
   },

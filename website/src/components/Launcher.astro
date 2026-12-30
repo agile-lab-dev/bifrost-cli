@@ -1,6 +1,6 @@
 ---
 import replay from '../data/launcher.json';
-import { lineToHtml, plain } from '../lib/terminal';
+import { lineToHtml, plain, spokenRow } from '../lib/terminal';
 
 const start = replay.screens[replay.start];
 // The tallest screen of a layout sets its height, so the page does not jump.
@@ -17,7 +17,21 @@ const moves = [
   ['enter', 'Enter', 'Select'],
   ['esc', 'Esc', 'Back'],
 ];
-const shortcuts = replay.keys.filter((key) => ['h', 'm', 'c', 'w', 'u', 'v'].includes(key.key));
+// The build fails when the replay no longer has what this page shows.
+const shortcuts = ['u', 'v', 'h', 'm', 'c', 'w'].map((wanted) => {
+  const found = replay.keys.find((key) => key.key === wanted);
+  if (!found) throw new Error(`the launcher has no ${wanted} key`);
+  return found;
+});
+if (replay.loading.length !== 2) throw new Error('the demo plays two loading screens');
+replay.lines.forEach(lineToHtml); // throws on a colour it cannot draw
+for (const screen of replay.screens as { k?: Record<string, number> }[]) {
+  for (const target of [screen.k?.up, screen.k?.down]) {
+    if (target !== undefined && target >= 0 && !spokenRow(replay.screens[target].w.map((line) => replay.lines[line]))) {
+      throw new Error(`screen ${target} has no highlighted row to read out`);
+    }
+  }
+}
 ---
 
 <figure class="bf-launcher">
@@ -55,7 +69,7 @@ const shortcuts = replay.keys.filter((key) => ['h', 'm', 'c', 'w', 'u', 'v'].inc
 
 <script>
   import replay from '../data/launcher.json';
-  import { lineToHtml, plain, spinnerFrames } from '../lib/terminal';
+  import { lineToHtml, spinnerFrames, spokenRow } from '../lib/terminal';
 
   type Screen = { w: number[]; n: number[]; k?: Record<string, number> };
   const screens = replay.screens as unknown as Screen[];
@@ -124,8 +138,7 @@ const shortcuts = replay.keys.filter((key) => ['h', 'm', 'c', 'w', 'u', 'v'].inc
       else {
         show(target);
         // Read out the highlighted line, not the whole screen.
-        const marked = screens[target].w.map((line) => plain(replay.lines[line])).find((line) => /^\s*(│\s*)?(>|●)/.test(line));
-        spoken.textContent = marked?.replace(/│/g, '').replace(/\s+/g, ' ').trim() ?? '';
+        spoken.textContent = spokenRow(screens[target].w.map((line) => replay.lines[line]));
       }
       return true;
     };

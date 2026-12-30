@@ -157,6 +157,9 @@ func Exclude() error {
 	return nil
 }
 
+// preferredBases are the branches a new worktree forks from, the first one first.
+var preferredBases = []string{"origin/main", "origin/master", "origin/develop", "origin/dev"}
+
 // DefaultBase returns the branch a new worktree branches from: the first of
 // origin/main, origin/master, origin/develop and origin/dev that exists, then
 // origin's default branch, then the alphabetically first origin branch, and the
@@ -166,7 +169,7 @@ func DefaultBase() string {
 	if branches := originBranches(); len(branches) > 0 {
 		head, _ := git("symbolic-ref", "--quiet", "refs/remotes/origin/HEAD")
 		head = strings.TrimPrefix(head, "refs/remotes/")
-		for _, preferred := range []string{"origin/main", "origin/master", "origin/develop", "origin/dev", head} {
+		for _, preferred := range append(slices.Clone(preferredBases), head) {
 			if slices.Contains(branches, preferred) {
 				return preferred
 			}

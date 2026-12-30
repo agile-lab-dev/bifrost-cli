@@ -11,7 +11,7 @@ import Launcher from './Launcher.astro';
 import '../styles/home.css';
 
 const names = reference.agents;
-// Titles and descriptions are the pages' own; an unknown slug fails the build.
+// Titles and descriptions are the pages' own.
 const docs = await getCollection('docs');
 const pages = [
   'start/launcher',
@@ -23,7 +23,15 @@ const pages = [
   'guides/projects',
   'reference/cli',
   'reference/development',
-].map((path) => ({ path, ...docs.find((page) => page.id === path)!.data }));
+].map((path) => {
+  const page = docs.find((page) => page.id === path);
+  if (!page) throw new Error(`the home page links ${path}, which is not a page`);
+  return { path, ...page.data };
+});
+// A new page joins the list above, or this one of pages linked elsewhere.
+const elsewhere = ['index', 'start/getting-started', 'guides/worktrees', 'guides/management'];
+const unlisted = docs.map((page) => page.id).filter((id) => !elsewhere.includes(id) && !pages.some((page) => page.path === id));
+if (unlisted.length) throw new Error(`the home page does not link ${unlisted.join(', ')}`);
 ---
 
 <div class="bf-home not-content">
@@ -60,7 +68,7 @@ const pages = [
     <div>
       <h2>A worktree per idea</h2>
       <p>
-        Start any agent on its own branch, in its own folder. List the untracked files each worktree needs in
+        Start any agent on its own branch, in its own folder. List the git-ignored files each worktree needs in
         <code>.worktreeinclude</code>.
       </p>
       <p><a href={`${base}/guides/worktrees/`}>How worktrees work</a></p>
@@ -74,7 +82,7 @@ const pages = [
   <section>
     <h2>Run the gateway from your shell</h2>
     <p>
-      Pick a resource to see its commands. Add <code>--dry-run</code> to try a change without sending it.
+      Pick a resource to see its commands. Add <code>--dry-run</code> to try a change without sending it; destructive ones otherwise need <code>--yes</code>.
       {' '}
       <a href={`${base}/guides/management/`}>Management guide</a>
     </p>

@@ -1,6 +1,7 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import starlightLinksValidator from 'starlight-links-validator';
+import checkSite from './src/lib/check-site';
 
 const repository = 'https://github.com/agile-lab-dev/bifrost-cli';
 
@@ -57,5 +58,6 @@ export default defineConfig({
         { label: 'Reference', items: ['reference/cli', 'reference/development'] },
       ],
     }),
+    checkSite(),
   ],
 });
