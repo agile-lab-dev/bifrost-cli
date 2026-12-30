@@ -22,6 +22,11 @@ type copilotConfig struct {
 	}
 	Models []struct {
 		ID, Provider string
+		Capabilities struct {
+			Supports struct {
+				Efforts []string `json:"reasoning_effort"`
+			}
+		}
 	}
 }
 
@@ -46,7 +51,7 @@ func copilotSpec(t *testing.T) (LaunchSpec, string) {
 	return LaunchSpec{
 		Harness: agent, Context: "test", BaseURL: "https://gw.example", VirtualKey: "sk-bf-vk", Model: "openai/gpt-5", Args: []string{"-p", "ping"},
 		Models: func(string) []harness.Model {
-			return []harness.Model{{ID: "anthropic/claude-x", ContextWindow: 9, MaxOutput: 3}, {ID: "openai/gpt-5"}}
+			return []harness.Model{{ID: "anthropic/claude-x", ContextWindow: 9, MaxOutput: 3, Efforts: []string{"low", "high"}}, {ID: "openai/gpt-5"}}
 		},
 	}, source
 }
@@ -101,7 +106,7 @@ func TestCopilotLaunch(t *testing.T) {
 		parsed.Providers[1].APIKey != "" || parsed.Providers[1].APIKeyCommand != helperCommand(t, "test", "https://gw.example") || parsed.Providers[1].Type != "openai" || parsed.Providers[1].BaseURL != "https://gw.example/openai/v1" {
 		t.Errorf("providers = %+v", parsed.Providers)
 	}
-	if len(parsed.Models) != 3 {
+	if len(parsed.Models) != 3 || !slices.Equal(parsed.Models[1].Capabilities.Supports.Efforts, []string{"low", "high"}) {
 		t.Errorf("models = %+v", parsed.Models)
 	}
 	if body, _ := os.ReadFile(source); string(body) != copilotUserProviders {

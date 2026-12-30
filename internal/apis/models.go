@@ -71,6 +71,20 @@ type ModelEntry struct {
 	SupportedMethods []string `json:"supported_methods"`
 	// Pricing stays raw: Price skips a malformed one instead of failing the list.
 	Pricing json.RawMessage `json:"pricing"`
+	// Reasoning stays raw for the same reason: see Efforts.
+	Reasoning json.RawMessage `json:"reasoning"`
+}
+
+// Efforts returns the reasoning effort levels the gateway reports for the model,
+// or every level it accepts when it reports none.
+func (m ModelEntry) Efforts() []string {
+	var reasoning struct {
+		SupportedEfforts []string `json:"supported_efforts"`
+	}
+	if err := sonic.Unmarshal(m.Reasoning, &reasoning); err != nil || len(reasoning.SupportedEfforts) == 0 {
+		return []string{"none", "minimal", "low", "medium", "high", "xhigh", "max"}
+	}
+	return reasoning.SupportedEfforts
 }
 
 // SupportsChat reports whether the model answers chat requests. Most providers

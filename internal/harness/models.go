@@ -16,6 +16,7 @@ type Model struct {
 	ID                       string
 	Price                    *Price
 	ContextWindow, MaxOutput int
+	Efforts                  []string // reasoning effort levels
 }
 
 // ModelLookup returns the gateway's chat models, and the selected model if the

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
@@ -30,6 +31,7 @@ type copilotFixture struct {
 	out                 *bytes.Buffer
 	secrets             memorySecretStore
 	providers, settings string
+	models              string
 	status              int
 }
 
@@ -38,12 +40,12 @@ func newCopilotFixture(t *testing.T) *copilotFixture {
 	home := t.TempDir()
 	testenv.SetHome(t, home)
 	fixture := &copilotFixture{
-		t: t, status: http.StatusOK,
+		t: t, models: copilotModels, status: http.StatusOK,
 		providers: filepath.Join(home, ".copilot", "providers.json"),
 		settings:  filepath.Join(home, ".copilot", "settings.json"),
 	}
 	fixture.runner, fixture.out, fixture.secrets = newTestRunner(t, testRoundTripFunc(func(request *http.Request) (*http.Response, error) {
-		response := jsonResponse(request, copilotModels)
+		response := jsonResponse(request, fixture.models)
 		response.StatusCode = fixture.status
 		return response, nil
 	}))
@@ -411,10 +413,35 @@ func TestCopilotListUnavailable(t *testing.T) {
 	f.configure()
 	f.status = http.StatusInternalServerError
 	f.mustRun("configure", "copilot", "--model", "m")
-	f.wantContains(f.providers, `"anthropic/claude-x"`, `"openai/gpt-5"`, `"id":"m"`)
+	f.wantContains(f.providers, `"anthropic/claude-x"`, `"openai/gpt-5"`,
+		// The model added without a list has no effort levels.
+		`{"capabilities":{"supports":{"tool_calls":true,"vision":true}},"id":"m","provider":"bifrost"}`,
+		`"reasoning_effort":["none"`)
 	f.wantContains(f.settings, `"model":"bifrost/m"`)
 	if errOut := f.runner.ErrOut.(*bytes.Buffer).String(); !strings.Contains(errOut, "warning") {
 		t.Errorf("stderr = %q", errOut)
+	}
+}
+
+func TestConfigureCopilotListsReasoningEfforts(t *testing.T) {
+	f := newCopilotFixture(t)
+	f.models = effortModels
+	f.mustRun("configure", "copilot", "--model", "a/listed")
+	var file struct {
+		Models []struct {
+			ID           string
+			Capabilities struct{ Supports map[string]any }
+		}
+	}
+	if err := json.Unmarshal([]byte(f.read(f.providers)), &file); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]any{}
+	for _, model := range file.Models {
+		got[model.ID] = model.Capabilities.Supports["reasoning_effort"]
+	}
+	if !reflect.DeepEqual(got, wantEfforts) {
+		t.Errorf("efforts = %v", got)
 	}
 }
 

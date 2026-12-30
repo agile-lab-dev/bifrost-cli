@@ -191,8 +191,8 @@ func TestConfigureVSCodeMergesBifrostEntry(t *testing.T) {
 	var want map[string]any
 	if err := json.Unmarshal([]byte(`{"name":"Bifrost","vendor":"customendpoint",
 		"apiKey":"${input:chat.lm.secret.0a0a0a0a}","apiType":"chat-completions","models":[
-		{"id":"a/chat","name":"a/chat","url":"https://gateway.example/openai/v1/chat/completions","toolCalling":true,"vision":true,"maxInputTokens":1000,"maxOutputTokens":100},
-		{"id":"b/chat","name":"b/chat","url":"https://gateway.example/openai/v1/chat/completions","toolCalling":true,"vision":true,"maxInputTokens":2000,"maxOutputTokens":200}],
+		{"id":"a/chat","name":"a/chat","url":"https://gateway.example/openai/v1/chat/completions","toolCalling":true,"vision":true,"maxInputTokens":1000,"maxOutputTokens":100,"supportsReasoningEffort":["none","minimal","low","medium","high","xhigh","max"]},
+		{"id":"b/chat","name":"b/chat","url":"https://gateway.example/openai/v1/chat/completions","toolCalling":true,"vision":true,"maxInputTokens":2000,"maxOutputTokens":200,"supportsReasoningEffort":["none","minimal","low","medium","high","xhigh","max"]}],
 		"settings":{"a/chat":{"effort":"low"}}}`), &want); err != nil {
 		t.Fatal(err)
 	}
@@ -216,6 +216,47 @@ func TestConfigureVSCodeMergesBifrostEntry(t *testing.T) {
 	}
 	if info, err := os.Stat(f.path); err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o644) {
 		t.Fatalf("file mode not kept: %v %v", info, err)
+	}
+}
+
+var allEfforts = []any{"none", "minimal", "low", "medium", "high", "xhigh", "max"}
+
+// effortModels covers a reporting model and each way of reporting nothing.
+const effortModels = `{"data":[
+ {"id":"a/listed","max_input_tokens":9,"max_output_tokens":9,"reasoning":{"supported_efforts":["low","high"]}},
+ {"id":"b/none","max_input_tokens":9,"max_output_tokens":9},
+ {"id":"c/nofield","max_input_tokens":9,"max_output_tokens":9,"reasoning":{}},
+ {"id":"d/empty","max_input_tokens":9,"max_output_tokens":9,"reasoning":{"supported_efforts":[]}}]}`
+
+var wantEfforts = map[string]any{
+	"a/listed": []any{"low", "high"}, "b/none": allEfforts, "c/nofield": allEfforts, "d/empty": allEfforts,
+}
+
+func TestConfigureVSCodeListsReasoningEfforts(t *testing.T) {
+	f := newVSCodeFixture(t)
+	f.models = effortModels
+	f.mustRun("configure", "vscode")
+	got := map[string]any{}
+	for _, item := range f.entry("Bifrost")["models"].([]any) {
+		model := item.(map[string]any)
+		got[model["id"].(string)] = model["supportsReasoningEffort"]
+	}
+	if !reflect.DeepEqual(got, wantEfforts) {
+		t.Errorf("efforts = %v", got)
+	}
+}
+
+// A chosen effort survives a rerun without --force.
+func TestConfigureVSCodeRerunKeepsChosenEffort(t *testing.T) {
+	f := newVSCodeFixture(t)
+	f.mustRun("configure", "vscode")
+	entries := f.entries()
+	chosen := map[string]any{"a/chat": map[string]any{"reasoningEffort": "high"}}
+	entries[0]["settings"] = chosen
+	f.save(entries)
+	f.mustRun("configure", "vscode")
+	if got := f.entry("Bifrost")["settings"]; !reflect.DeepEqual(got, chosen) {
+		t.Errorf("settings = %v", got)
 	}
 }
 

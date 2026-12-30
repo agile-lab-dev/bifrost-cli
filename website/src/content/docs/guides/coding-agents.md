@@ -156,6 +156,9 @@ Copilot cannot fall back to a GitHub model.
   `COPILOT_PROVIDERS_CONFIG`. Sessions, MCP servers and settings stay available.
   Inherited `COPILOT_PROVIDER_*` variables are dropped, and `COPILOT_MODEL` is
   set to the gateway model.
+- `/model` offers the reasoning effort levels the gateway reports for each model,
+  or `none`, `minimal`, `low`, `medium`, `high`, `xhigh` and `max` when it reports
+  none. Without a model list, the added model has no levels.
 - Headers of the `bifrost` provider, including the project, are kept only while
   its gateway URL stays the same.
 - No credential is written. Copilot runs

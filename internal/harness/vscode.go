@@ -36,6 +36,8 @@ type VSCodeModel struct {
 	Vision          bool   `json:"vision"`
 	MaxInputTokens  int    `json:"maxInputTokens"`
 	MaxOutputTokens int    `json:"maxOutputTokens"`
+	// SupportsReasoningEffort lists the levels VS Code's model picker offers.
+	SupportsReasoningEffort []string `json:"supportsReasoningEffort"`
 }
 
 // VSCodeFile is VS Code's chatLanguageModels.json. Bifrost owns one provider in

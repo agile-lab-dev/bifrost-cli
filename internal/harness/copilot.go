@@ -255,9 +255,13 @@ func (f *CopilotProviders) NewEntry(baseURL, command string, models []Model, com
 			continue
 		}
 		seen[model.ID] = true
+		supports := map[string]any{"vision": true, "tool_calls": true}
+		if len(model.Efforts) > 0 {
+			supports["reasoning_effort"] = model.Efforts
+		}
 		item := map[string]any{
 			"id": model.ID, "provider": copilotProvider,
-			"capabilities": map[string]any{"supports": map[string]any{"vision": true, "tool_calls": true}},
+			"capabilities": map[string]any{"supports": supports},
 		}
 		if model.ContextWindow > 0 {
 			item["maxPromptTokens"] = model.ContextWindow

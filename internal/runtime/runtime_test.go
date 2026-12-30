@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"slices"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -242,7 +242,7 @@ func TestPrepareCommandPassesModelsToPreLaunch(t *testing.T) {
 	if _, err := PrepareCommand(context.Background(), spec); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(got, want) {
+	if !reflect.DeepEqual(got, want) {
 		t.Errorf("models = %+v, want %+v", got, want)
 	}
 }
