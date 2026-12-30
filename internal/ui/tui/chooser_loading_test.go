@@ -56,7 +56,7 @@ func TestChooserMarksWhatIsNotKnownYet(t *testing.T) {
 	m = settle(m, m.Init())
 
 	for label, want := range map[string]string{
-		"Base URL": "https://gw.example", "Harness": "Codex CLI (9.8.7)", "Enterprise SSO": "sign in", "Update available": "v2.0.0",
+		"Base URL": "https://gw.example", "Harness": "Codex CLI 9.8.7", "Enterprise SSO": "sign in", "Update available": "v2.0.0",
 	} {
 		if got := row(m, label); !strings.Contains(got, want) || strings.Contains(got, mark) {
 			t.Errorf("%s = %q, want %q and no spinner", label, got, want)

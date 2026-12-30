@@ -21,14 +21,6 @@ func (m chooserModel) listRows(above string, w int) int {
 	return max(1, min(maxListRows, height-used-around))
 }
 
-// listCursor is the marker and the text style of a list row.
-func listCursor(st chooserStyles, selected bool) (string, lipgloss.Style) {
-	if selected {
-		return st.accent.Render("> "), lipgloss.NewStyle().Bold(true)
-	}
-	return "  ", st.label
-}
-
 // viewWorktreeList renders the Worktree list: the worktrees the filter shows,
 // then a row that creates a worktree of the typed branch.
 func (m chooserModel) viewWorktreeList(body *strings.Builder, st chooserStyles, w int) (title, footer string) {

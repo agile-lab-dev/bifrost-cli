@@ -115,9 +115,9 @@ func (m chooserModel) gatewayNotice(st chooserStyles) string {
 		if m.enterpriseSSOVisible() {
 			ways = append(ways, "sign in (a)")
 		}
-		return st.warnStyle.Render("The gateway rejects these credentials: " + strings.Join(ways, " or ") + ".")
+		return m.panelText(st.warnStyle, "Credentials rejected: "+strings.Join(ways, " or ")+".")
 	case GatewayUnreachable:
-		return renderWrapped(st.warnStyle, "Could not check the gateway: "+m.gateway.Err.Error(), m.screenWidth())
+		return m.panelText(st.warnStyle, "Could not check the gateway: "+m.gateway.Err.Error())
 	}
 	return ""
 }

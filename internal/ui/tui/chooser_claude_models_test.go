@@ -41,7 +41,7 @@ func claudeChooser(id, model string, roles map[string]string) chooserModel {
 
 func TestChooserClaudeModelsOnlyForClaude(t *testing.T) {
 	m := claudeChooser("claude", "p/main", nil)
-	if view := m.View(); !strings.Contains(view, "Claude models  none set") || !strings.Contains(view, "/m/c/") {
+	if view := m.View(); !strings.Contains(view, "c  Claude models   none set") {
 		t.Fatalf("view = %q", view)
 	}
 	if got := press(m, "c"); got.phase != phaseClaudeModels || !strings.Contains(got.View(), "p/main (main model)") || !strings.Contains(got.View(), "(not set)") {

@@ -221,7 +221,7 @@ func TestWorktreeListScrollsLongLists(t *testing.T) {
 	if !strings.Contains(view, "more below") {
 		t.Errorf("the scrolled window loses the below hint:\n%s", view)
 	}
-	if !strings.Contains(view, "> branch-05") {
+	if !strings.Contains(view, "● branch-05") {
 		t.Errorf("the cursor is not shown:\n%s", view)
 	}
 	if strings.Contains(view, "branch-24") {

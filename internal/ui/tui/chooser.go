@@ -254,6 +254,7 @@ func newChooserModel(cfg ChooserConfig) chooserModel {
 	// Reached through commands only.
 	m.cfg.FetchModels, m.cfg.OpenBrowser, m.cfg.CheckGateway = nil, nil, nil
 	m.cfg.DetectVersions, m.cfg.AwaitUpdate = nil, nil
+	m.cfg.ConfigSrc = homeAsTilde(m.cfg.ConfigSrc)
 	if m.chosen.Harness != "" {
 		m.chosen.Harness = m.currentHarness().ID // a saved agent may no longer exist
 	}
