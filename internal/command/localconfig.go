@@ -1,16 +1,20 @@
 package command
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
+	"github.com/maximhq/bifrost/cli/internal/client"
 	"github.com/maximhq/bifrost/cli/internal/config"
 	"github.com/maximhq/bifrost/cli/internal/output"
+	"github.com/maximhq/bifrost/cli/internal/sessionauth"
 )
 
 // runLocalConfig gets and mutates non-secret values in the selected context.
-func (r *Runner) runLocalConfig(env *environment, args []string) error {
+func (r *Runner) runLocalConfig(ctx context.Context, env *environment, args []string) error {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
 		_, err := fmt.Fprint(r.Out, `Usage:
   bifrost config get [base-url|default-model|context]
@@ -26,7 +30,7 @@ func (r *Runner) runLocalConfig(env *environment, args []string) error {
 	case "get":
 		return r.getLocalConfig(env, args[1:])
 	case "set":
-		return r.setLocalConfig(env, args[1:])
+		return r.setLocalConfig(ctx, env, args[1:])
 	case "unset":
 		return r.unsetLocalConfig(env, args[1:])
 	default:
@@ -60,7 +64,7 @@ func (r *Runner) getLocalConfig(env *environment, args []string) error {
 }
 
 // setLocalConfig validates and persists one selected-context value.
-func (r *Runner) setLocalConfig(env *environment, args []string) error {
+func (r *Runner) setLocalConfig(ctx context.Context, env *environment, args []string) error {
 	if len(args) != 2 {
 		return fmt.Errorf("usage: bifrost config set <base-url|default-model> <value>")
 	}
@@ -68,22 +72,48 @@ func (r *Runner) setLocalConfig(env *environment, args []string) error {
 	if value == "" {
 		return fmt.Errorf("config value cannot be empty")
 	}
-	switch args[0] {
-	case "base-url":
-		env.Profile.BaseURL = strings.TrimRight(value, "/")
-	case "default-model":
-		env.Profile.DefaultModel = value
-	default:
+	if args[0] != "base-url" && args[0] != "default-model" {
 		return fmt.Errorf("unknown or read-only config key %q", args[0])
 	}
 	if err := r.stop(); err != nil {
 		return err
+	}
+	if args[0] == "base-url" {
+		if err := r.changeBaseURL(ctx, env, strings.TrimRight(value, "/")); err != nil {
+			return err
+		}
+	} else {
+		env.Profile.DefaultModel = value
 	}
 	if err := config.SaveState(env.StatePath, env.State); err != nil {
 		return err
 	}
 	_, err := fmt.Fprintf(r.Out, "Set %s for context %q.\n", args[0], env.Profile.Name)
 	return err
+}
+
+// changeBaseURL signs out of Enterprise SSO at the gateway that issued the
+// session, so that the new one never receives its token. An error means the URL
+// stays as it was; a failed revocation is only warned about.
+func (r *Runner) changeBaseURL(ctx context.Context, env *environment, baseURL string) error {
+	if baseURL == strings.TrimRight(strings.TrimSpace(env.Profile.BaseURL), "/") {
+		return nil
+	}
+	if _, err := client.BuildEndpoint(baseURL, "/", nil); err != nil {
+		return err // before the session is lost to a typo
+	}
+	gateway := *env.BrowserAuth
+	gateway.BaseURL = env.Profile.BaseURL // --base-url may name another one
+	err := sessionauth.Authenticator{Store: r.Secrets, ProfileID: env.ProfileID, Client: &gateway}.Logout(ctx)
+	var revocationErr *sessionauth.RevocationError
+	if err != nil && !errors.As(err, &revocationErr) {
+		return err
+	}
+	if err != nil {
+		_, _ = fmt.Fprintf(r.ErrOut, "warning: %v\n", err)
+	}
+	env.Profile.BaseURL = baseURL
+	return nil
 }
 
 // unsetLocalConfig clears an optional selected-context value.

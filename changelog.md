@@ -1,3 +1,4 @@
+[fix]: `bifrost config set base-url` signs out of Enterprise SSO at the old gateway first, so the new one never receives its token; when the session cannot be cleared, the URL does not change; an invalid URL is refused
 [feat]: the model pickers of VS Code and GitHub Copilot CLI offer reasoning effort levels, as the gateway reports them per model or a default set; VS Code now sends `medium` by default (`high` for Claude models); rerun `bifrost configure vscode` or `configure copilot` to add them
 [fix]: in a repository whose default branch is not `main`, `master`, `develop` or `dev`, a new worktree forks from that branch, not from `origin`
 [fix]: `logs delete`, `mcp-logs delete`, `virtual-keys rotate-all`, `access-profiles propagate` and `prompt-sessions commit` ask for the `--body` or `--file` that the gateway requires, instead of sending a request without it

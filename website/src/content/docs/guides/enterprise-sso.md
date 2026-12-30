@@ -115,9 +115,9 @@ The interactive launcher exposes the same flow on its **Enterprise SSO** row.
 Select **sign in** to open the PKCE browser flow, or select the signed-in row to
 log out and press `y` in the confirmation prompt. After a successful token
 exchange, the browser shows a Bifrost CLI completion page, and the launcher
-returns to the same context. Saving a new base URL in the launcher revokes and
-clears the SSO session first. `bifrost config set base-url URL` does not: run
-`bifrost auth logout` before you change the URL with it.
+returns to the same context. Saving a new base URL, in the launcher or with
+`bifrost config set base-url URL`, revokes and clears the SSO session first. If
+the session cannot be cleared, the URL does not change.
 
 CLI browser SSO identifies itself as the public `bifrost-cli` OAuth client.
 
