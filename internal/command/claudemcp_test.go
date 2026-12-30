@@ -26,7 +26,7 @@ func TestConfigureClaudeAddsAndRemovesTheUserMCPServer(t *testing.T) {
 	store["test:virtual-key"] = "sk-bf-test"
 	saved := filepath.Join(home, ".claude.json")
 	var calls []string
-	fake := userScope(t, home)
+	fake := userScope(home)
 	runner.runClaude = func(cmd *exec.Cmd) ([]byte, error) {
 		calls = append(calls, strings.Join(cmd.Args[1:3], " "))
 		return fake(cmd)
@@ -97,7 +97,7 @@ func TestPrintTokenAsHeaders(t *testing.T) {
 
 // userScope fakes `claude mcp` for the user scope, in the configuration
 // directory that the command runs with.
-func userScope(t *testing.T, home string) mcp.Run {
+func userScope(home string) mcp.Run {
 	return func(cmd *exec.Cmd) ([]byte, error) {
 		dir := home
 		for _, entry := range cmd.Environ() {
@@ -123,7 +123,7 @@ func mcpFixture(t *testing.T) (*Runner, *bytes.Buffer, string) {
 	runner, out, store := newTestRunner(t, nil)
 	store["test:virtual-key"] = "sk-bf-test"
 	store["other:virtual-key"] = "sk-bf-other"
-	runner.runClaude = userScope(t, home)
+	runner.runClaude = userScope(home)
 	return runner, out, home
 }
 
