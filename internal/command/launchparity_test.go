@@ -67,7 +67,11 @@ func (f *launchFixture) launch(t *testing.T, args ...string) []string {
 	if err != nil {
 		t.Fatalf("%v did not run the agent: %v", args, err)
 	}
-	return strings.Split(strings.TrimSpace(strings.ReplaceAll(string(body), "\r", "")), "\n")
+	lines := strings.Split(strings.TrimSpace(string(body)), "\n")
+	for i := range lines {
+		lines[i] = strings.TrimSpace(lines[i]) // cmd's echo leaves a space
+	}
+	return lines
 }
 
 // Every way to start an agent gives it the same arguments and MCP server.
