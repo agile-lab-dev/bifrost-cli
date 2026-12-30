@@ -2,8 +2,6 @@ package runtime
 
 import (
 	"context"
-	"encoding/base64"
-	"encoding/binary"
 	"fmt"
 	"os"
 	"os/exec"
@@ -12,7 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"unicode/utf16"
+
+	"github.com/maximhq/bifrost/cli/internal/testenv"
 )
 
 // helperName is the copy of the test binary that answers like "bifrost auth print-token".
@@ -38,19 +37,7 @@ func TestBuildPowerShellCommandEncodesShellSensitiveArguments(t *testing.T) {
 		t.Fatalf("command exposes shell-sensitive executable path: %q", command)
 	}
 
-	encoded := strings.TrimPrefix(command, prefix)
-	bytes, err := base64.StdEncoding.DecodeString(encoded)
-	if err != nil {
-		t.Fatalf("decode command: %v", err)
-	}
-	if len(bytes)%2 != 0 {
-		t.Fatalf("decoded command has odd UTF-16LE byte length %d", len(bytes))
-	}
-	codeUnits := make([]uint16, len(bytes)/2)
-	for index := range codeUnits {
-		codeUnits[index] = binary.LittleEndian.Uint16(bytes[index*2:])
-	}
-	gotScript := string(utf16.Decode(codeUnits))
+	gotScript := testenv.Script(t, command)
 	wantScript := `& 'C:\Program Files\O''Brien & %BIFROST_TEST% 100% Ready\bifrost.exe' 'auth' 'print-token'`
 	if gotScript != wantScript {
 		t.Fatalf("decoded script = %q, want %q", gotScript, wantScript)

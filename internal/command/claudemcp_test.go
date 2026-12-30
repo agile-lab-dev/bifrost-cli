@@ -2,6 +2,7 @@ package command
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"os"
 	"os/exec"
@@ -39,12 +40,24 @@ func TestConfigureClaudeAddsAndRemovesTheUserMCPServer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`/mcp"`, "--format=headers", "--context=test"} {
-		if !strings.Contains(string(body), want) {
-			t.Errorf("saved server %s has no %s", body, want)
+	var config struct {
+		Servers map[string]mcp.Server `json:"mcpServers"`
+	}
+	if err := json.Unmarshal(body, &config); err != nil {
+		t.Fatal(err)
+	}
+	server := config.Servers[mcp.Name]
+	if server.URL != "https://gateway.example/mcp" {
+		t.Errorf("url = %q", server.URL)
+	}
+	helper := testenv.Script(t, server.HeadersHelper)
+	for _, want := range []string{"--format=headers", "--context=test"} {
+		if !strings.Contains(helper, want) {
+			t.Errorf("headersHelper %q has no %s", helper, want)
 		}
 	}
-	if strings.Contains(string(body)+out.String(), "sk-bf-test") {
+	// The decoded helper too: an encoded one would hide the key.
+	if strings.Contains(string(body)+helper+out.String(), "sk-bf-test") {
 		t.Error("the key was saved or printed")
 	}
 	runOK(t, runner, "configure", "claude")
