@@ -140,7 +140,8 @@ update      -> config, envvar
 **Operation**
 - Public routes come from `operations/openapi.json` (downloaded by `scripts/fetch-openapi.sh`); others go in `operations/management.json`
   (unique `operationId`, `x-cli-auth`, `x-cli-destructive`; a route in both fails generation).
-- Public non-DELETE destructive IDs go in `destructiveOperationIDs` (`operations/gen/main.go`).
+- An operation is destructive when it is a DELETE, carries `x-bifrost-destructive` or `x-cli-destructive`, or is in
+  `destructiveOperationIDs` (`operations/gen/main.go`). Its resource action sets `Destructive` to match.
 - `scripts/build.sh` fetches and regenerates; never edit `catalog.gen.go`.
 
 **Built-in command**: `commandSpecs` (or the switch in `Run`), `builtInCompletionCommands`, `helpCommands`. List a command or action without a flag set in `actionUsage`.
@@ -176,6 +177,8 @@ update      -> config, envvar
   - `auth print-token` writes a token to stdout by design.
   - `configure vscode` copies the virtual key to the clipboard in an interactive terminal, unless `--no-clipboard`.
   - Claude MCP attach passes the virtual key to `claude mcp add-json` as an argument.
+- The line editor writes Codex's `config.toml`. `go-toml` only validates it, before and after the edit: an invalid
+  input or result is not written.
 - `configure` never persists SSO tokens. For Claude it stores a `print-token` helper, never a credential
   ([ADR-0014](documents/architecture/adr/0014-supply-claude-code-credentials-from-a-helper.md)).
 - A Claude launch passes a temporary `--settings` file that overrides the saved gateway, credential and models, and

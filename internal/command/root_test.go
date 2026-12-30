@@ -192,6 +192,44 @@ func TestPersistentAuthRequiresNamedContext(t *testing.T) {
 	}
 }
 
+// TestAdHocAuthChangesNoStoredCredential verifies that without a context,
+// logout and clear-* touch neither the default context's secrets nor a gateway.
+func TestAdHocAuthChangesNoStoredCredential(t *testing.T) {
+	const gateway = "https://adhoc.example"
+	for _, action := range []string{"logout", "clear-selection", "clear-virtual-key", "clear-management-key"} {
+		for name, c := range map[string]struct {
+			flags []string
+			env   map[string]string
+		}{
+			"flag":                      {flags: []string{"--base-url", gateway}},
+			"environment URL":           {env: map[string]string{envvar.BaseURL: gateway}},
+			"environment agent token":   {flags: []string{"--base-url", gateway}, env: map[string]string{envvar.AgentToken: "ck-bf-agent-env"}},
+			"environment session token": {flags: []string{"--base-url", gateway}, env: map[string]string{envvar.SessionToken: "session-env"}},
+		} {
+			t.Run(action+"/"+name, func(t *testing.T) {
+				for key, value := range c.env {
+					t.Setenv(key, value)
+				}
+				runner, _, store := newTestRunner(t, testRoundTripFunc(func(request *http.Request) (*http.Response, error) {
+					t.Errorf("unexpected request to %s", request.URL)
+					return jsonResponse(request, `{}`), nil
+				}))
+				for _, kind := range secrets.Kinds() {
+					store["default:"+string(kind)] = "stored"
+				}
+				want := maps.Clone(store)
+				err := runner.Run(context.Background(), append(c.flags, "auth", action))
+				if err == nil || !strings.Contains(err.Error(), "named context") {
+					t.Fatalf("error = %v, want named-context guidance", err)
+				}
+				if !maps.Equal(store, want) {
+					t.Fatalf("stored credentials = %v, want %v", store, want)
+				}
+			})
+		}
+	}
+}
+
 func TestAdHocContextDoesNotInstallKeyringBackedRefresh(t *testing.T) {
 	statePath := filepath.Join(t.TempDir(), "state.json")
 	store := &recordingSecretStore{values: map[string]string{}}
@@ -1276,6 +1314,15 @@ func TestAPICallRequiresConfirmationForDestructivePOST(t *testing.T) {
 		{operation: "cancelBatch", params: []string{"--param", "batch_id=batch-1"}},
 		{operation: "cancelResponse", params: []string{"--param", "response_id=response-1"}},
 		{operation: "bulkRotateVirtualKeys"},
+		{operation: "reauthorizeMCPClient", params: []string{"--param", "id=client-1"}},
+		{operation: "reregisterMCPClient", params: []string{"--param", "id=client-1"}},
+		{operation: "deactivateAccessProfile", params: []string{"--param", "profile_id=profile-1"}},
+		{operation: "deactivateAccessProfileLegacy", params: []string{"--param", "profile_id=profile-1"}},
+		{operation: "propagateAccessProfile", params: []string{"--param", "profile_id=profile-1"}},
+		{operation: "propagateAccessProfileLegacy", params: []string{"--param", "profile_id=profile-1"}},
+		{operation: "recalculateLogCosts"},
+		{operation: "flushVaultCache"},
+		{operation: "redeliverWebhook", params: []string{"--param", "id=delivery-1"}},
 	}
 	for _, test := range tests {
 		t.Run(test.operation, func(t *testing.T) {
