@@ -3,26 +3,25 @@ package runtime
 import (
 	"encoding/json"
 	"os"
-	"slices"
 	"strings"
 	"testing"
 
+	"github.com/maximhq/bifrost/cli/internal/mcp"
 	"github.com/maximhq/bifrost/cli/internal/testenv"
 )
 
 // mcpFile returns the content of the launch's --mcp-config file, or "".
 func mcpFile(t *testing.T, args []string) string {
 	t.Helper()
-	for _, arg := range args {
-		if path, ok := strings.CutPrefix(arg, "--mcp-config="); ok {
-			body, err := os.ReadFile(path)
-			if err != nil {
-				t.Fatal(err)
-			}
-			return string(body)
-		}
+	path, found := flagValue(args, "--mcp-config")
+	if !found {
+		return ""
 	}
-	return ""
+	body, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(body)
 }
 
 func TestClaudeLaunchPassesTheMCPServer(t *testing.T) {
@@ -30,10 +29,7 @@ func TestClaudeLaunchPassesTheMCPServer(t *testing.T) {
 		args, _ := launchClaude(t, t.TempDir(), LaunchSpec{MCP: true, VirtualKey: "sk-bf-launch", Context: "work"})
 		body := mcpFile(t, args)
 		var config struct {
-			Servers map[string]struct {
-				URL           string `json:"url"`
-				HeadersHelper string `json:"headersHelper"`
-			} `json:"mcpServers"`
+			Servers map[string]mcp.Server `json:"mcpServers"`
 		}
 		if err := json.Unmarshal([]byte(body), &config); err != nil {
 			t.Fatal(err)
@@ -62,7 +58,7 @@ func TestClaudeLaunchPassesTheMCPServer(t *testing.T) {
 	})
 	t.Run("not asked", func(t *testing.T) {
 		args, _ := launchClaude(t, t.TempDir(), LaunchSpec{VirtualKey: "sk-bf-launch"})
-		if slices.ContainsFunc(args, func(arg string) bool { return strings.HasPrefix(arg, "--mcp-config") }) {
+		if _, found := flagValue(args, "--mcp-config"); found {
 			t.Errorf("arguments = %q", args)
 		}
 	})

@@ -68,9 +68,5 @@ func (r *Runner) claudePricing(ctx context.Context, env *environment, args []str
 
 // claudeManagedSettingsPath is where Claude Code reads managed settings on goos.
 func claudeManagedSettingsPath(goos string) string {
-	separator := "/"
-	if goos == "windows" {
-		separator = `\`
-	}
-	return harness.ClaudeManagedDir(goos) + separator + "managed-settings.json"
+	return harness.ClaudeManagedFile(goos, "managed-settings.json")
 }

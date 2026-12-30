@@ -8,7 +8,6 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
@@ -51,7 +50,7 @@ func (s Server) Config() ([]byte, error) {
 // Managed reports whether an organization controls Claude Code's MCP servers.
 // Claude Code then exits when it is given --mcp-config.
 func Managed() bool {
-	_, err := os.Stat(filepath.Join(harness.ClaudeManagedDir(runtime.GOOS), "managed-mcp.json"))
+	_, err := os.Stat(harness.ClaudeManagedFile(runtime.GOOS, "managed-mcp.json"))
 	return err == nil
 }
 

@@ -1,5 +1,7 @@
 # Plan: the launcher updates its Claude MCP entry (#53)
 
+Superseded by [the per-launch plan](2026-12-30-claude-mcp-per-launch.md).
+
 Worktree `.worktrees/fix-claude-mcp-replace`, branch `fix/claude-mcp-replace`.
 
 **Cause:** `AttachBestEffort` (`internal/mcp/mcp.go`) only runs `claude mcp add`/`add-json bifrost`. Claude Code 2.1.358
