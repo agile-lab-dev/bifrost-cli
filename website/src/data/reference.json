@@ -119,7 +119,7 @@
     {
      "method": "POST",
      "path": "/api/governance/access-profiles/{profile_id}/propagate",
-     "command": "bifrost access-profiles propagate \u003cprofile-id\u003e"
+     "command": "bifrost access-profiles propagate \u003cprofile-id\u003e --body '\u003cjson\u003e'"
     },
     {
      "method": "PUT",
@@ -1172,7 +1172,7 @@
     {
      "method": "DELETE",
      "path": "/api/logs",
-     "command": "bifrost logs delete",
+     "command": "bifrost logs delete --body '\u003cjson\u003e'",
      "destructive": true
     },
     {
@@ -1454,7 +1454,7 @@
     {
      "method": "DELETE",
      "path": "/api/mcp-logs",
-     "command": "bifrost mcp-logs delete",
+     "command": "bifrost mcp-logs delete --body '\u003cjson\u003e'",
      "destructive": true
     },
     {
@@ -1886,7 +1886,7 @@
     {
      "method": "POST",
      "path": "/api/prompt-repo/sessions/{id}/commit",
-     "command": "bifrost prompt-sessions commit \u003cid\u003e"
+     "command": "bifrost prompt-sessions commit \u003cid\u003e --body '\u003cjson\u003e'"
     },
     {
      "method": "DELETE",
@@ -2624,7 +2624,7 @@
     {
      "method": "POST",
      "path": "/api/governance/virtual-keys/rotate",
-     "command": "bifrost virtual-keys rotate-all",
+     "command": "bifrost virtual-keys rotate-all --body '\u003cjson\u003e'",
      "destructive": true
     },
     {
