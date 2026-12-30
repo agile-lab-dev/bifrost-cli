@@ -170,6 +170,7 @@ update      -> config, envvar
   - `configure` writes the virtual key into native files (not for `claude`, `vscode`, `pi` or `copilot`); receipts (0600)
     hold original contents.
   - Temporary harness config and env can carry the credential; Claude, Copilot and Pi use a credential command instead.
+    Their launches drop an exported `BIFROST_VIRTUAL_KEY` or `BIFROST_AGENT_TOKEN` that is not the selected one.
   - `auth print-token` writes a token to stdout by design.
   - `configure vscode` copies the virtual key to the clipboard in an interactive terminal, unless `--no-clipboard`.
   - Claude MCP attach passes the virtual key to `claude mcp add-json` as an argument.

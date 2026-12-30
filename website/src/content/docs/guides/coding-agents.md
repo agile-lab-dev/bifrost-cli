@@ -94,7 +94,15 @@ the SSO token, otherwise the virtual key. So a configured Claude Code needs that
 `BIFROST_STATE_PATH`. `configure claude` sets `ANTHROPIC_AUTH_TOKEN` and
 `ANTHROPIC_API_KEY` to empty in `settings.json`, so a key exported in your shell
 does not replace the helper's. It refuses a `--base-url` other than the selected
-context's URL.
+context's URL. Rerun `configure claude` after you change that URL: until then
+Claude Code calls the old gateway with the context's current credential.
+
+Claude Code's bare mode ignores the helper in your settings. Start it with one of:
+
+```bash
+claude --bare --settings ~/.claude/settings.json
+bifrost claude -- --bare
+```
 
 A Claude Code configured by an earlier version keeps its key in `settings.json`
 until you rerun `configure claude` or `unconfigure claude`. The launcher's MCP

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/maximhq/bifrost/cli/internal/config"
+	"github.com/maximhq/bifrost/cli/internal/envvar"
 	"github.com/maximhq/bifrost/cli/internal/harness"
 	"github.com/maximhq/bifrost/cli/internal/testenv"
 )
@@ -243,5 +244,30 @@ func TestPrepareCommandPassesModelsToPreLaunch(t *testing.T) {
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("models = %+v, want %+v", got, want)
+	}
+}
+
+// The credential command reads these variables before the keyring, so one that
+// the launch did not select must not reach it.
+func TestBuildEnvDropsCredentialsTheLaunchDidNotSelect(t *testing.T) {
+	claude, _ := harness.Get("claude")
+	for name, test := range map[string]struct{ exported, selected, want string }{
+		"another":      {"sk-bf-other", "sk-bf-chosen", ""},
+		"none chosen":  {"sk-bf-other", "", ""},
+		"the selected": {"sk-bf-chosen", "sk-bf-chosen", "sk-bf-chosen"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv(envvar.VirtualKey, test.exported)
+			t.Setenv(envvar.AgentToken, test.exported)
+			env, err := BuildEnv(LaunchSpec{Harness: claude, BaseURL: "https://gateway.example", VirtualKey: test.selected, AgentToken: test.selected})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, variable := range []string{envvar.VirtualKey, envvar.AgentToken} {
+				if got := environmentValue(env, variable); got != test.want {
+					t.Errorf("%s = %q, want %q", variable, got, test.want)
+				}
+			}
+		})
 	}
 }

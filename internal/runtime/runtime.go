@@ -66,6 +66,9 @@ func BuildEnv(spec LaunchSpec) ([]string, error) {
 			env = setEnv(env, spec.Harness.APIKeyEnv, vk)
 		}
 	}
+	if spec.Harness.CredentialCommand || spec.Harness.AuthCommandEnv != "" {
+		env = dropUnselectedCredentials(spec, env)
+	}
 	model := strings.TrimSpace(spec.Model)
 	if model != "" {
 		env = setEnv(env, envvar.Model, model)
@@ -84,6 +87,18 @@ func BuildEnv(spec LaunchSpec) ([]string, error) {
 		env = setEnv(env, envvar.StatePath, spec.StatePath)
 	}
 	return env, nil
+}
+
+// dropUnselectedCredentials removes the exported credentials that differ from
+// the launch's. The credential command reads them before the keyring, and the
+// launcher selects from the keyring only.
+func dropUnselectedCredentials(spec LaunchSpec, env []string) []string {
+	for name, selected := range map[string]string{envvar.VirtualKey: spec.VirtualKey, envvar.AgentToken: spec.AgentToken} {
+		if strings.TrimSpace(lookupEnv(env, name)) != strings.TrimSpace(selected) {
+			env = unsetEnv(env, name)
+		}
+	}
+	return env
 }
 
 // AuthCommand returns the arguments that make executable print the current
