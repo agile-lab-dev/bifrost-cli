@@ -9,50 +9,171 @@ import (
 	"github.com/maximhq/bifrost/cli/internal/harness"
 )
 
+// gutter is the space left of the panel, where the highlight is marked.
+const gutter = 2
+
+// panelWidth is the width of the logo and the Ready screen, without the gutter.
+func (m chooserModel) panelWidth() int { return max(1, min(60, m.screenWidth()-gutter)) }
+
+// panelLeft is the space left of the gutter, which centers the panel.
+func (m chooserModel) panelLeft() int { return max(0, (m.screenWidth()-m.panelWidth()-gutter)/2) }
+
+// valueColumn is where the values start, counted from the gutter: after the
+// key, two spaces and the longest label.
+const valueColumn = gutter + 3 + labelWidth
+
+// labelWidth is the width of the longest label and the space after it.
+const labelWidth = len("Enterprise SSO") + 2
+
 // viewSummary renders the Ready screen.
 func (m chooserModel) viewSummary(body *strings.Builder, st chooserStyles) (title, footer string) {
 	m.writeSummaryRows(body, st)
 	return st.accent.Render("Ready to launch"), m.summaryFooter(st)
 }
 
-// writeSummaryRows writes the Ready screen's rows.
+// writeSummaryRows writes the Ready screen's rows, section by section.
 func (m chooserModel) writeSummaryRows(body *strings.Builder, st chooserStyles) {
-	const labelWidth = len("Enterprise SSO")
-
-	current := m.currentSummaryAction()
+	section := sectionStart
+	var inline []string // the links or exits of the current section
+	flush := func() {
+		if len(inline) > 0 {
+			body.WriteString(wrapItems(inline, m.panelWidth()+gutter) + "\n")
+			inline = nil
+		}
+	}
 	for _, row := range m.visibleRows() {
-		cursor, nameStyle, valueStyle := "  ", st.label, lipgloss.NewStyle()
-		value, state := row.value(m, st), m.readiness(row)
-		if row.action == current {
-			cursor = st.accent.Render("> ")
-			nameStyle = lipgloss.NewStyle().Bold(true)
-			valueStyle = lipgloss.NewStyle().Bold(true)
-			if row.accented {
-				value = st.accent.Render(value)
+		if row.section != section {
+			flush()
+			section = row.section
+			body.WriteString(m.sectionHeading(section, st))
+		}
+		switch section {
+		case sectionStart:
+			body.WriteString(m.startRow(row, st) + "\n")
+		case sectionLinks, sectionExits:
+			mark, key, text := m.rowStyles(row, st)
+			inline = append(inline, mark+key.Render(row.key)+" "+text.Render(row.label))
+		default:
+			body.WriteString(m.valueRow(row, st) + "\n")
+			if row.note != nil {
+				body.WriteString(row.note(m, st))
 			}
 		}
-		if state != met {
-			value = ansi.Strip(value) // a nested style would end the row's style
-		}
-		switch state {
-		case pending: // dimmed only: it is usually over within a few frames
-			highlighted := row.action == current
-			nameStyle, valueStyle = st.hint.Bold(highlighted), st.hint.Bold(highlighted)
-		case unmet:
-			cursor, nameStyle, valueStyle = st.errorStyle.Render("✗ "), st.blocked, st.blocked
-		}
-		if row.gap {
-			body.WriteString("\n")
-		}
-		body.WriteString(cursor + nameStyle.Render(row.label) + strings.Repeat(" ", labelWidth-len(row.label)+1) + valueStyle.Render(value) + "\n")
-		if row.note != nil {
-			body.WriteString(row.note(m, st))
-		}
 	}
+	flush()
 	for _, notice := range m.notices(st) {
-		body.WriteString("\n" + notice + "\n")
+		body.WriteString("\n" + indent(notice, gutter) + "\n")
 	}
 	m.writeUnsaved(body, st)
+}
+
+// sectionHeading is the line that opens section, with a blank one above it. The
+// gateway's names the file its settings come from.
+func (m chooserModel) sectionHeading(section summarySection, st chooserStyles) string {
+	name, source := "", ""
+	switch section {
+	case sectionAgent:
+		name = "AGENT "
+	case sectionGateway:
+		name = "GATEWAY "
+		if m.cfg.ConfigSrc != "" && m.cfg.ConfigSrc != "none" {
+			source = " " + m.cfg.ConfigSrc
+		}
+	case sectionLinks:
+		name = "MORE "
+	default:
+		return ""
+	}
+	const minRule = 3
+	room := max(0, m.panelWidth()-lipgloss.Width(name)-minRule)
+	if over := lipgloss.Width(source) - room; over > 0 {
+		source = ansi.TruncateLeft(source, over+2, " …") // the file name is at the end
+	}
+	rule := strings.Repeat("─", max(0, m.panelWidth()-lipgloss.Width(name)-lipgloss.Width(source)))
+	return "\n" + strings.Repeat(" ", gutter) + st.label.Render(name+rule+source) + "\n"
+}
+
+// rowStyles returns the gutter of row and the styles of its key and text.
+func (m chooserModel) rowStyles(row summaryRow, st chooserStyles) (mark string, key, text lipgloss.Style) {
+	mark, key, text = "  ", st.brand, lipgloss.NewStyle()
+	if row.inert != nil && row.inert(m) {
+		key = st.hint
+	}
+	switch m.readiness(row) {
+	case pending: // dimmed only: it is usually over within a few frames
+		key, text = st.hint, st.hint
+	case unmet:
+		return st.errorStyle.Render("✗ "), st.blocked, st.blocked
+	}
+	if row.action == m.currentSummaryAction() {
+		mark, key, text = st.brand.Render("▌")+" ", key.Bold(true), text.Bold(true)
+	}
+	return mark, key, text
+}
+
+// valueRow is a row with its key, label and value.
+func (m chooserModel) valueRow(row summaryRow, st chooserStyles) string {
+	mark, key, text := m.rowStyles(row, st)
+	label, value := text, row.value(m, st)
+	if m.readiness(row) == met {
+		label = st.label
+		if row.action == m.currentSummaryAction() {
+			label = text
+		}
+	} else {
+		value = ansi.Strip(value) // a nested style would end the row's style
+	}
+	return mark + key.Render(row.key) + "  " + label.Render(row.label) +
+		strings.Repeat(" ", labelWidth-len(row.label)) + text.Render(value)
+}
+
+// startRow is the Start button, with why it does not start yet.
+func (m chooserModel) startRow(row summaryRow, st chooserStyles) string {
+	mark, _, _ := m.rowStyles(row, st)
+	button, hint := st.button, ""
+	switch m.readiness(row) {
+	case pending:
+		button, hint = st.buttonPending, "checking the gateway"
+		if m.startQueued {
+			hint = "starting when ready"
+		}
+	case unmet:
+		button = st.blocked
+	case met:
+		if row.action == m.currentSummaryAction() {
+			hint = "↵ enter"
+		}
+	}
+	return mark + button.Render("  ▶  "+row.label+" "+m.currentHarness().Label+"  ") + "  " + st.hint.Render(hint)
+}
+
+// wrapItems joins items, and breaks the line before one that would pass width.
+func wrapItems(items []string, width int) string {
+	lines := []string{items[0]}
+	for _, item := range items[1:] {
+		last := &lines[len(lines)-1]
+		if lipgloss.Width(*last)+1+lipgloss.Width(item) > width {
+			lines = append(lines, item)
+			continue
+		}
+		*last += " " + item
+	}
+	return strings.Join(lines, "\n")
+}
+
+// gatewayDot says how the gateway answered.
+func (m chooserModel) gatewayDot(st chooserStyles) string {
+	switch m.gateway.Status {
+	case GatewayChecking:
+		return "  " + st.hint.Render(m.pendingMark()+" checking")
+	case GatewayAccepted:
+		return "  " + st.success.Render("●") + st.hint.Render(" connected")
+	case GatewayUnreachable:
+		return "  " + st.warnStyle.Render("●") + st.hint.Render(" unreachable")
+	case GatewayRejected:
+		return "  " + st.errorStyle.Render("●") + st.hint.Render(" rejected")
+	}
+	return ""
 }
 
 // baseURLSummary is the gateway URL, or its input while it is edited.
@@ -60,10 +181,9 @@ func (m chooserModel) baseURLSummary(st chooserStyles) string {
 	if m.editing == fieldBaseURL {
 		return m.baseInput.View()
 	}
-	if m.gateway.Status == GatewayChecking {
-		return m.chosen.BaseURL + "  " + st.hint.Render(m.pendingMark()+" checking")
-	}
-	return m.chosen.BaseURL
+	dot := m.gatewayDot(st)
+	room := m.screenWidth() - m.panelLeft() - valueColumn - lipgloss.Width(dot)
+	return ansi.Truncate(m.chosen.BaseURL, max(1, room), "…") + dot
 }
 
 // harnessSummary names the agent and its version.
@@ -75,7 +195,11 @@ func (m chooserModel) harnessSummary(chooserStyles) string {
 	case ho.Version == "":
 		return ho.Label
 	}
-	return ho.Label + " (" + ho.Version + ")"
+	version := strings.TrimSuffix(ho.Version, " ("+ho.Label+")") // claude --version repeats its name
+	if version[0] < '0' || version[0] > '9' {
+		version = "(" + version + ")" // such as unknown
+	}
+	return ho.Label + " " + version
 }
 
 // modelSummary is the model, or who manages it.
@@ -91,24 +215,10 @@ func (m chooserModel) modelWarning(st chooserStyles) string {
 	if !m.isClaude() || !strings.Contains(strings.ToLower(m.chosen.Model), "gemini") {
 		return ""
 	}
-	indent := st.label.Render("               ") + " "
+	indent := strings.Repeat(" ", valueColumn)
 	return indent + st.warnStyle.Render("⚠ Gemini function calling is not compatible with") + "\n" +
 		indent + st.warnStyle.Render("  Claude Code and may not work as intended") + "\n"
 }
-
-// startSummary names the agent, and why it does not start yet.
-func (m chooserModel) startSummary(chooserStyles) string {
-	label := m.currentHarness().Label
-	switch {
-	case m.startQueued:
-		return label + "  starting when ready"
-	case m.gateway.Status == GatewayChecking:
-		return label + "  checking the gateway"
-	}
-	return label
-}
-
-func (m chooserModel) dashboardSummary(chooserStyles) string { return m.chosen.BaseURL }
 
 // writeUnsaved names the edits that Quit & Discard would drop.
 func (m chooserModel) writeUnsaved(body *strings.Builder, st chooserStyles) {
@@ -117,9 +227,9 @@ func (m chooserModel) writeUnsaved(body *strings.Builder, st chooserStyles) {
 	if len(names) == 0 {
 		return
 	}
-	body.WriteString("\n" + st.hint.Render("Unsaved: "+strings.Join(names, ", ")) + "\n")
+	body.WriteString("\n" + indent(renderWrapped(st.hint, "Unsaved: "+strings.Join(names, ", "), m.panelWidth()), gutter) + "\n")
 	if m.cfg.AgentSignedIn && edits.BaseURL != nil {
-		body.WriteString(st.hint.Render("Saving the new gateway URL signs you out of Enterprise SSO.") + "\n")
+		body.WriteString(indent(renderWrapped(st.hint, "Saving the new gateway URL signs you out of Enterprise SSO.", m.panelWidth()), gutter) + "\n")
 	}
 }
 
@@ -177,11 +287,5 @@ func (m chooserModel) summaryFooter(st chooserStyles) string {
 	if m.currentSummaryAction() == summaryActionEnterpriseSSO && m.enterpriseSignedIn() {
 		return st.hint.Render("Press Enter to sign out")
 	}
-	var shortcuts []string
-	for _, key := range readyKeys() {
-		if key.hinted != nil && key.hinted(m) {
-			shortcuts = append(shortcuts, key.keys[0])
-		}
-	}
-	return st.hint.Render("up/down: move  enter: select  shortcuts: " + strings.Join(shortcuts, "/"))
+	return st.hint.Render("↑↓ move   enter select   letters jump")
 }

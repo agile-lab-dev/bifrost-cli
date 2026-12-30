@@ -26,10 +26,23 @@ const (
 	summaryActionQuitDiscard
 )
 
+// summarySection groups the rows of the Ready screen under a heading.
+type summarySection int
+
+const (
+	sectionStart summarySection = iota // the button on top, without a heading
+	sectionAgent
+	sectionGateway
+	sectionLinks // side by side, as sectionExits below them
+	sectionExits
+)
+
 // summaryRow is one row of the Ready screen.
 type summaryRow struct {
-	action summaryAction
-	label  string
+	action  summaryAction
+	section summarySection
+	key     string // the letter that runs the row; readyKeys binds it
+	label   string
 	// shown is nil for a row that every agent has.
 	shown func(chooserModel) bool
 	// inert reports a row that is shown but cannot be highlighted.
@@ -41,64 +54,69 @@ type summaryRow struct {
 	waits bool
 	value func(chooserModel, chooserStyles) string
 	// note is written under the row.
-	note     func(chooserModel, chooserStyles) string
-	accented bool // the highlighted value takes the accent colour
-	gap      bool // a blank line precedes the row
-	run      func(chooserModel) (chooserModel, tea.Cmd)
+	note func(chooserModel, chooserStyles) string
+	run  func(chooserModel) (chooserModel, tea.Cmd)
 }
 
 // summaryRows lists the Ready screen's rows from top to bottom.
 func summaryRows() []summaryRow {
 	gateway := []prerequisite{gatewayAccess()}
 	return []summaryRow{
-		{action: summaryActionBaseURL, label: "Base URL", value: chooserModel.baseURLSummary, run: editRow(fieldBaseURL)},
-		{action: summaryActionHarness, label: "Harness", requires: gateway, value: chooserModel.harnessSummary, run: chooserModel.changeHarness},
+		{action: summaryActionLaunch, section: sectionStart, label: "Start", requires: gateway, waits: true, run: chooserModel.launch},
 		{
-			action: summaryActionModel, label: "Model", requires: gateway, value: chooserModel.modelSummary, note: chooserModel.modelWarning,
-			accented: true, inert: chooserModel.modelManaged, run: chooserModel.changeModel,
+			action: summaryActionHarness, section: sectionAgent, key: "h", label: "Harness", requires: gateway,
+			value: chooserModel.harnessSummary, run: chooserModel.changeHarness,
 		},
 		{
-			action: summaryActionClaudeModels, label: "Claude models", requires: gateway, shown: chooserModel.isClaude,
-			value: chooserModel.claudeRolesSummary, run: chooserModel.showClaudeModels,
+			action: summaryActionModel, section: sectionAgent, key: "m", label: "Model", requires: gateway,
+			value: chooserModel.modelSummary, note: chooserModel.modelWarning, inert: chooserModel.modelManaged, run: chooserModel.changeModel,
 		},
 		{
-			action: summaryActionEnterpriseSSO, label: "Enterprise SSO", shown: chooserModel.showsSSORow,
+			action: summaryActionClaudeModels, section: sectionAgent, key: "c", label: "Claude models", requires: gateway,
+			shown: chooserModel.isClaude, value: chooserModel.claudeRolesSummary, run: chooserModel.showClaudeModels,
+		},
+		{
+			action: summaryActionWorktree, section: sectionAgent, key: "w", label: "Worktree", requires: gateway,
+			shown: chooserModel.showsWorktreeRow, value: chooserModel.worktreeSummary, run: chooserModel.openWorktreeList,
+		},
+		{
+			action: summaryActionBaseURL, section: sectionGateway, key: "u", label: "Base URL",
+			value: chooserModel.baseURLSummary, run: editRow(fieldBaseURL),
+		},
+		{
+			action: summaryActionEnterpriseSSO, section: sectionGateway, key: "a", label: "Enterprise SSO", shown: chooserModel.showsSSORow,
 			inert: func(m chooserModel) bool { return !m.enterpriseSSOVisible() },
 			value: chooserModel.enterpriseSSOSummary, run: chooserModel.requestEnterpriseAuth,
 		},
-		{action: summaryActionVirtualKey, label: "Virtual key", value: chooserModel.virtualKeySummary, run: editRow(fieldVirtualKey)},
 		{
-			action: summaryActionWorktree, label: "Worktree", requires: gateway, shown: chooserModel.showsWorktreeRow,
-			value: chooserModel.worktreeSummary, run: chooserModel.openWorktreeList,
+			action: summaryActionVirtualKey, section: sectionGateway, key: "v", label: "Virtual key",
+			value: chooserModel.virtualKeySummary, run: editRow(fieldVirtualKey),
 		},
-		{action: summaryActionLaunch, label: "Start", requires: gateway, waits: true, gap: true, value: chooserModel.startSummary, run: chooserModel.launch},
 		{
-			action: summaryActionDashboard, label: "Dashboard", value: chooserModel.dashboardSummary,
+			action: summaryActionDashboard, section: sectionLinks, key: "d", label: "Dashboard",
 			run: func(m chooserModel) (chooserModel, tea.Cmd) { return m, m.openDashboard() },
 		},
-		linkRow(summaryActionDocs, "Docs", docsURL, "docs"),
-		linkRow(summaryActionIssues, "Report issue", issuesURL, "GitHub issues"),
-		linkRow(summaryActionRepo, "Star", repoURL, "GitHub repo"),
-		exitRow(summaryActionQuitSave, "Quit & Save", ExitSave),
-		exitRow(summaryActionQuitDiscard, "Quit & Discard", ExitDiscard),
+		linkRow(summaryActionDocs, "r", "Docs", docsURL, "docs"),
+		linkRow(summaryActionIssues, "i", "Report issue", issuesURL, "GitHub issues"),
+		linkRow(summaryActionRepo, "s", "Star", repoURL, "GitHub repo"),
+		exitRow(summaryActionQuitSave, "x", "Quit & Save", ExitSave),
+		exitRow(summaryActionQuitDiscard, "q", "Quit & Discard", ExitDiscard),
 	}
 }
 
 // linkRow is a row that opens url.
-func linkRow(action summaryAction, label, url, name string) summaryRow {
+func linkRow(action summaryAction, key, label, url, name string) summaryRow {
 	return summaryRow{
-		action: action, label: label,
-		value: func(chooserModel, chooserStyles) string { return url },
-		run:   func(m chooserModel) (chooserModel, tea.Cmd) { return m, m.commands.openURL(url, name) },
+		action: action, section: sectionLinks, key: key, label: label,
+		run: func(m chooserModel) (chooserModel, tea.Cmd) { return m, m.commands.openURL(url, name) },
 	}
 }
 
 // exitRow is a row that ends the chooser.
-func exitRow(action summaryAction, label string, exit Exit) summaryRow {
+func exitRow(action summaryAction, key, label string, exit Exit) summaryRow {
 	return summaryRow{
-		action: action, label: label,
-		value: func(chooserModel, chooserStyles) string { return "" },
-		run:   func(m chooserModel) (chooserModel, tea.Cmd) { return m.leave(exit) },
+		action: action, section: sectionExits, key: key, label: label,
+		run: func(m chooserModel) (chooserModel, tea.Cmd) { return m.leave(exit) },
 	}
 }
 

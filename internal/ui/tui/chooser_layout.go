@@ -2,6 +2,7 @@ package tui
 
 import (
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
@@ -26,6 +27,36 @@ func maskVirtualKey(value string) string {
 	}
 
 	return string(runes[:2]) + strings.Repeat("*", len(runes)-5) + string(runes[len(runes)-3:])
+}
+
+// indent moves every line of block n columns to the right.
+func indent(block string, n int) string {
+	pad := strings.Repeat(" ", n)
+	return pad + strings.ReplaceAll(block, "\n", "\n"+pad)
+}
+
+// dropBlankLines removes up to n blank lines, the lowest first.
+func dropBlankLines(block string, n int) string {
+	lines := strings.Split(block, "\n")
+	for i := len(lines) - 1; i >= 0 && n > 0; i-- {
+		if strings.TrimSpace(lines[i]) == "" {
+			lines = slices.Delete(lines, i, i+1)
+			n--
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+// homeAsTilde shortens a path in the user's home directory.
+func homeAsTilde(path string) string {
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return path
+	}
+	if rest, found := strings.CutPrefix(path, home+string(os.PathSeparator)); found {
+		return "~" + string(os.PathSeparator) + rest
+	}
+	return path
 }
 
 // centerBlock centers each line of a multi-line string within the given width.

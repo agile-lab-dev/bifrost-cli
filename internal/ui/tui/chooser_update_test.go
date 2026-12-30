@@ -54,9 +54,7 @@ func newTestChooserWith(change func(*ChooserConfig)) *testChooser {
 		FetchModels: func(context.Context, string, string) ([]string, error) { return []string{"p/a"}, nil },
 	}
 	change(&cfg)
-	c := &testChooser{newChooserModel(cfg)}
-	c.summaryIdx = 0 // the cases count rows from the top
-	return c
+	return &testChooser{newChooserModel(cfg)}
 }
 
 func (c *testChooser) state(cmd tea.Cmd) chooserState {
@@ -393,7 +391,7 @@ func TestChooserUpdateSummaryEditing(t *testing.T) {
 func TestChooserUpdateSummaryShortcuts(t *testing.T) {
 	at := func(index int) chooserSetup { return func(c *testChooser) { c.summaryIdx = index } }
 	moved := func(index int) func(*chooserState) { return func(s *chooserState) { s.summary = index } }
-	// Rows for codex: URL, harness, model, key, start, dashboard, docs, issues, repo, save, discard.
+	// Rows for codex: start, harness, model, URL, key, dashboard, docs, issues, repo, save, discard.
 	runUpdateCases(t, []updateCase{
 		{"up", setups(at(3)), keys("up", "k"), moved(2)},
 		{"up wraps", nil, keys("up", "k"), moved(10)},
@@ -403,10 +401,10 @@ func TestChooserUpdateSummaryShortcuts(t *testing.T) {
 			s.phase, s.returnTo, s.harness = phaseHarness, phaseSummary, 1
 		}},
 		{"edit URL", setups(at(3)), keys("u"), func(s *chooserState) {
-			s.summary, s.editing, s.urlDraft, s.focus = 0, fieldBaseURL, "https://gw.example", "base"
+			s.summary, s.editing, s.urlDraft, s.focus = 3, fieldBaseURL, "https://gw.example", "base"
 		}},
 		{"edit key", nil, keys("v"), func(s *chooserState) {
-			s.summary, s.editing, s.keyDraft, s.focus = 3, fieldVirtualKey, "vk", "vk"
+			s.summary, s.editing, s.keyDraft, s.focus = 4, fieldVirtualKey, "vk", "vk"
 		}},
 		{"sign in", setups(withSSO), keys("a"), leaves(ExitLogin)},
 		{"no SSO", nil, keys("a"), unchanged},

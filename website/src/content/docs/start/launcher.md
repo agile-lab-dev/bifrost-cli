@@ -5,6 +5,12 @@ description: The interactive screen that configures and starts coding agents.
 
 Run `bifrost` without a command. The launcher asks for the gateway URL, a credential, a coding agent and a model, then shows the Ready screen.
 
+## Ready screen
+
+**Start** is on top and highlighted. Below it are the coding agent's choices, the gateway's, and links and ways to quit.
+Each row shows the key that runs it. The dot beside the gateway URL is green when the gateway accepts you, red when it
+rejects you and orange when it cannot be reached.
+
 ## Ready screen keys
 
 <!-- generated:launcher-keys -->

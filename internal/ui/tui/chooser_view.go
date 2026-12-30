@@ -11,6 +11,7 @@ import (
 // chooserStyles are the text styles the chooser shares between phases.
 type chooserStyles struct {
 	hint, label, errorStyle, warnStyle, accent, brand, blocked lipgloss.Style
+	success, button, buttonPending                             lipgloss.Style
 }
 
 // headingStyle is the style of popup and section titles.
@@ -28,6 +29,10 @@ func newChooserStyles() chooserStyles {
 		accent:     lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("28")),
 		brand:      lipgloss.NewStyle().Foreground(logo.BrandColor),
 		blocked:    lipgloss.NewStyle().Foreground(lipgloss.Color("238")).Strikethrough(true),
+		success:    lipgloss.NewStyle().Foreground(lipgloss.Color("28")),
+		button:     lipgloss.NewStyle().Bold(true).Background(logo.BrandColor).Foreground(lipgloss.Color("#0e1f53")),
+
+		buttonPending: lipgloss.NewStyle().Background(lipgloss.Color("238")).Foreground(lipgloss.Color("250")),
 	}
 }
 
@@ -39,7 +44,11 @@ func (m chooserModel) View() string {
 
 	// Build the phase content as a centered title, the notices and a left-aligned body
 	var noticeText, body strings.Builder
-	m.writeViewNotices(&noticeText, st, w)
+	noticeWidth := w
+	if m.onReady() {
+		noticeWidth = m.panelWidth()
+	}
+	m.writeViewNotices(&noticeText, st, noticeWidth)
 	notices := noticeText.String()
 	switch {
 	case m.prompt != promptNone: // a prompt shows none
@@ -50,7 +59,7 @@ func (m chooserModel) View() string {
 	}
 	title, footer := m.viewPhase(&body, st, w)
 
-	return m.layoutView(st, title, notices, body.String(), footer, w)
+	return m.layoutView(title, notices, body.String(), footer, w)
 }
 
 // screenWidth is the terminal width, or 80 before it is known.
@@ -60,6 +69,9 @@ func (m chooserModel) screenWidth() int {
 	}
 	return m.width
 }
+
+// onReady reports whether the Ready screen is shown, with nothing over it.
+func (m chooserModel) onReady() bool { return m.phase == phaseSummary && m.prompt == promptNone }
 
 // popupOverSummary reports whether the phase is a popup over the Ready screen.
 func (m chooserModel) popupOverSummary() bool {
@@ -89,12 +101,16 @@ func (m chooserModel) writeViewNotices(body *strings.Builder, st chooserStyles, 
 		body.WriteString("\n\n")
 	}
 	if updateVersion := strings.TrimSpace(m.cfg.UpdateVersion); updateVersion != "" {
-		body.WriteString(st.accent.Render("Update available: "))
-		body.WriteString(st.hint.Render("bifrost " + updateVersion))
+		offer := st.accent.Render("Update available: ") + st.hint.Render("bifrost "+updateVersion)
 		if !m.typing() { // where y is a letter
-			body.WriteString(st.accent.Render("  press y to update now"))
+			key := st.accent.Render("press y to update now")
+			separator := "  "
+			if lipgloss.Width(offer+separator+key) > w {
+				separator = "\n"
+			}
+			offer += separator + key
 		}
-		body.WriteString("\n\n")
+		body.WriteString(offer + "\n\n")
 	}
 	if m.loadErr != "" {
 		body.WriteString(renderWrapped(st.errorStyle, m.loadErr, w))
@@ -103,96 +119,66 @@ func (m chooserModel) writeViewNotices(body *strings.Builder, st chooserStyles, 
 }
 
 // layoutView places the logo, title, notices, body and footer on a screen w
-// columns wide.
-func (m chooserModel) layoutView(st chooserStyles, title, notices, bodyStr, footer string, w int) string {
+// columns wide: the logo and content centered vertically, the footer at the
+// bottom.
+func (m chooserModel) layoutView(title, notices, body, footer string, w int) string {
+	if m.plainLayout {
+		return renderPlainChooserView(title, notices+body, footer)
+	}
 	h := m.height
 	if h == 0 {
 		h = 24
 	}
+	left := m.panelLeft()
 
-	logoBlock := ""
+	header := ""
 	if !m.popupOverSummary() {
-		logoBlock = logo.Render(w)
+		version := fmt.Sprintf("%s (%s)", m.cfg.Version, m.cfg.Commit)
+		header = indent(logo.Render(m.panelWidth(), version), left+gutter) + "\n\n"
 	}
 
-	// Meta line
-	meta := st.hint.Render(fmt.Sprintf("%s (%s)  config=%s", m.cfg.Version, m.cfg.Commit, m.cfg.ConfigSrc))
-
-	// Compose: vertically center logo+content, footer at bottom
-	// Center body: per-line for input phases, block-aligned for harness/summary
-	align := centerBlockLeft
-	switch m.phase {
-	case phaseBaseURL, phaseVirtualKey, phaseModel:
-		align = centerBlock
-	}
-
-	// Combine title (if any) + body into content
+	notices = strings.TrimRight(notices, "\n")
 	var content strings.Builder
-	if title != "" {
-		content.WriteString(centerLine(title, w))
-		content.WriteString("\n\n")
-	}
-	// Notices are aligned on their own, so a wide one does not move the body.
-	if notices != "" {
-		content.WriteString(align(strings.TrimRight(notices, "\n"), w))
-		content.WriteString("\n\n")
-	}
-	content.WriteString(align(bodyStr, w))
-	contentStr := content.String()
-
-	if m.plainLayout {
-		return renderPlainChooserView(title, notices+bodyStr, footer)
-	}
-
-	logoLines := 0
-	if logoBlock != "" {
-		logoLines = strings.Count(logoBlock, "\n") + 1
-	}
-	contentLines := strings.Count(contentStr, "\n") + 1
-
-	// Calculate how many lines the footer will occupy after wrapping
-	footerLines := 1
-	if lipgloss.Width(footer) > w {
-		footerLines = strings.Count(wrapFooter(footer, w), "\n") + 1
-	}
-
-	bodyHeight := logoLines + contentLines
-	if logoBlock != "" {
-		bodyHeight += 2 // meta line and blank gap after logo
-	}
-	topPad := (h - bodyHeight - footerLines) / 2
-	if topPad < 0 {
-		topPad = 0
-	}
-	bottomPad := h - topPad - bodyHeight - footerLines
-	if bottomPad < 1 {
-		bottomPad = 1
-	}
-
-	centeredMeta := centerLine(meta, w)
-
-	var out strings.Builder
-	if topPad > 0 {
-		out.WriteString(strings.Repeat("\n", topPad))
-	}
-	if logoBlock != "" {
-		out.WriteString(centerBlock(logoBlock, w))
-		out.WriteString("\n")
-		out.WriteString(centeredMeta)
-		out.WriteString("\n\n")
-	}
-	out.WriteString(contentStr)
-	// N newlines between two text blocks produce N-1 visible blank lines,
-	// so emit bottomPad+1 to get exactly bottomPad blank lines.
-	out.WriteString(strings.Repeat("\n", bottomPad+1))
-	// Wrap footer into multiple centered lines if it exceeds terminal width
-	if lipgloss.Width(footer) > w {
-		out.WriteString(wrapFooter(footer, w))
+	if m.onReady() {
+		// At a fixed place, so that no value moves the screen as it changes.
+		if notices != "" {
+			content.WriteString(indent(notices, left+gutter) + "\n\n")
+		}
+		content.WriteString(indent(strings.TrimRight(body, "\n"), left))
 	} else {
-		out.WriteString(centerLine(footer, w))
+		align := centerBlockLeft
+		switch m.phase {
+		case phaseBaseURL, phaseVirtualKey, phaseModel:
+			align = centerBlock
+		}
+		if title != "" {
+			content.WriteString(centerLine(title, w) + "\n\n")
+		}
+		// Notices are aligned on their own, so a wide one does not move the body.
+		if notices != "" {
+			content.WriteString(align(notices, w) + "\n\n")
+		}
+		content.WriteString(align(body, w))
 	}
 
-	return out.String()
+	switch {
+	case lipgloss.Width(footer) > w:
+		footer = wrapFooter(footer, w)
+	case m.onReady():
+		footer = indent(footer, min(left+gutter, w-lipgloss.Width(footer)))
+	default:
+		footer = centerLine(footer, w)
+	}
+
+	main := header + content.String()
+	free := h - lipgloss.Height(main) - lipgloss.Height(footer)
+	if free < 1 {
+		main = dropBlankLines(main, 1-free)
+		free = max(1, h-lipgloss.Height(main)-lipgloss.Height(footer))
+	}
+	topPad := free / 2
+	// N newlines between two text blocks produce N-1 visible blank lines.
+	return strings.Repeat("\n", topPad) + main + strings.Repeat("\n", free-topPad+1) + footer
 }
 
 func renderPlainChooserView(title, body, footer string) string {

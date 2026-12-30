@@ -9,27 +9,15 @@ import (
 	"github.com/muesli/termenv"
 )
 
-func TestRenderShowsAgileLab(t *testing.T) {
-	got := Render(61)
-	for _, want := range []string{
-		"▛▀▖▜▘▛▀▘▛▀▖▞▀▖▞▀▖▀▛▘", // BIFROST, first line
-		"▀▀ ▀▘▘  ▘ ▘▝▀ ▝▀  ▘",  // BIFROST, last line
-		"CLI  ·  by agilelab",
-		"https://github.com/agile-lab-dev/bifrost-cli",
-	} {
-		if !strings.Contains(got, want) {
-			t.Errorf("logo does not show %q:\n%s", want, got)
-		}
+func TestRenderShowsLogoAndVersionOverARule(t *testing.T) {
+	want := "◖◯  BIFROST CLI  ·  by agilelab             v1.4.0 (c2365a9)\n" + strings.Repeat("─", 60)
+	got := Render(60, "v1.4.0 (c2365a9)")
+	if got != want {
+		t.Errorf("logo =\n%s\nwant\n%s", got, want)
 	}
-	if strings.Contains(got, "maximhq") {
-		t.Errorf("logo still shows the upstream project:\n%s", got)
-	}
-}
-
-func TestRenderLinesHaveOneWidth(t *testing.T) {
-	for number, line := range strings.Split(Render(61), "\n") {
-		if width := lipgloss.Width(line); width != 61 {
-			t.Errorf("line %d is %d columns wide, want 61: %q", number+1, width, line)
+	for number, line := range strings.Split(got, "\n") {
+		if width := lipgloss.Width(line); width != 60 {
+			t.Errorf("line %d is %d columns wide, want 60", number+1, width)
 		}
 	}
 }
@@ -44,7 +32,7 @@ func TestRenderColoursFollowTheTerminalBackground(t *testing.T) {
 		renderer.SetHasDarkBackground(dark)
 	})
 	renderer.SetColorProfile(termenv.Ascii)
-	want := Render(61)
+	want := Render(60, "v1.4.0")
 	renderer.SetColorProfile(termenv.TrueColor)
 
 	// termenv rounds some channels down by one, so match its own output.
@@ -57,7 +45,7 @@ func TestRenderColoursFollowTheTerminalBackground(t *testing.T) {
 		{dark: false, letters: "#0e1f53", none: "#ffffff"},
 	} {
 		renderer.SetHasDarkBackground(background.dark)
-		got := Render(61)
+		got := Render(60, "v1.4.0")
 		for _, hex := range []string{"#02a4bd", "#3f7f90", background.letters} {
 			if !strings.Contains(got, sequence(hex)) {
 				t.Errorf("dark=%t: colour %s is missing", background.dark, hex)
