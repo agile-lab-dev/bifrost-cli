@@ -44,11 +44,21 @@ func copilotSpec(t *testing.T) (LaunchSpec, string) {
 		t.Fatal("copilot is not registered")
 	}
 	return LaunchSpec{
-		Harness: agent, BaseURL: "https://gw.example", VirtualKey: "sk-bf-vk", Model: "openai/gpt-5", Args: []string{"-p", "ping"},
+		Harness: agent, Context: "test", BaseURL: "https://gw.example", VirtualKey: "sk-bf-vk", Model: "openai/gpt-5", Args: []string{"-p", "ping"},
 		Models: func(string) []harness.Model {
 			return []harness.Model{{ID: "anthropic/claude-x", ContextWindow: 9, MaxOutput: 3}, {ID: "openai/gpt-5"}}
 		},
 	}, source
+}
+
+// copilotCommand is the credential command a launch must save.
+func copilotCommand(t *testing.T, contextID, baseURL string) string {
+	t.Helper()
+	executable, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return BuildCommandString(AuthCommand(executable, contextID, baseURL)...)
 }
 
 // prepareCopilot returns the prepared command and the providers file it names.
@@ -88,7 +98,7 @@ func TestCopilotLaunch(t *testing.T) {
 		t.Errorf("mode: %v, %v", info, err)
 	}
 	if len(parsed.Providers) != 2 || parsed.Providers[0].Name != "other" || parsed.Providers[1].Name != "bifrost" ||
-		parsed.Providers[1].APIKey != "sk-bf-vk" || parsed.Providers[1].Type != "openai" || parsed.Providers[1].BaseURL != "https://gw.example/openai/v1" {
+		parsed.Providers[1].APIKey != "" || parsed.Providers[1].APIKeyCommand != copilotCommand(t, "test", "https://gw.example") || parsed.Providers[1].Type != "openai" || parsed.Providers[1].BaseURL != "https://gw.example/openai/v1" {
 		t.Errorf("providers = %+v", parsed.Providers)
 	}
 	if len(parsed.Models) != 3 {
@@ -116,25 +126,41 @@ func TestCopilotLaunchDropsInheritedProviderVariables(t *testing.T) {
 	}
 }
 
-func TestCopilotLaunchWithSSO(t *testing.T) {
-	for _, virtualKey := range []string{"sk-bf-vk", ""} {
-		spec, _ := copilotSpec(t)
-		spec.VirtualKey, spec.AgentToken = virtualKey, "sso-token"
-		var err error
-		if spec.TokenHelperCommand, err = PrepareLaunchAuthentication(spec.Harness, spec.AgentToken, virtualKey); err != nil {
-			t.Fatal(err)
-		}
-		prepared, _, body, parsed := prepareCopilot(t, spec)
-		provider := parsed.Providers[1]
-		if spec.TokenHelperCommand == "" || provider.APIKeyCommand != spec.TokenHelperCommand || provider.APIKey != "" {
-			t.Errorf("provider = %+v", provider)
-		}
-		if strings.Contains(string(body), "sso-token") || strings.Contains(string(body), "sk-bf-vk") {
-			t.Errorf("file holds a credential: %s", body)
-		}
-		if slices.Contains(prepared.Cmd.Args, "--settings") {
-			t.Errorf("args = %v", prepared.Cmd.Args)
-		}
+func TestCopilotLaunchStoresNoCredential(t *testing.T) {
+	for name, credential := range map[string]struct{ context, virtualKey, agentToken string }{
+		"virtual key":    {"test", "sk-bf-vk", ""},
+		"session":        {"test", "", "sso-token"},
+		"both":           {"test", "sk-bf-vk", "sso-token"},
+		"ad hoc gateway": {"", "sk-bf-vk", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			spec, _ := copilotSpec(t)
+			spec.Context, spec.VirtualKey, spec.AgentToken = credential.context, credential.virtualKey, credential.agentToken
+			var err error
+			if spec.TokenHelperCommand, err = PrepareLaunchAuthentication(spec.Harness, spec.AgentToken, spec.VirtualKey); err != nil {
+				t.Fatal(err)
+			}
+			prepared, _, body, parsed := prepareCopilot(t, spec)
+			provider := parsed.Providers[1]
+			if provider.APIKeyCommand != copilotCommand(t, credential.context, spec.BaseURL) || provider.APIKey != "" {
+				t.Errorf("provider = %+v", provider)
+			}
+			if strings.Contains(string(body), "sso-token") || strings.Contains(string(body), "sk-bf-vk") {
+				t.Errorf("file holds a credential: %s", body)
+			}
+			if slices.Contains(prepared.Cmd.Args, "--settings") {
+				t.Errorf("args = %v", prepared.Cmd.Args)
+			}
+		})
+	}
+}
+
+func TestCopilotLaunchWithoutCredential(t *testing.T) {
+	spec, _ := copilotSpec(t)
+	spec.VirtualKey = ""
+	_, _, _, parsed := prepareCopilot(t, spec)
+	if provider := parsed.Providers[1]; provider.APIKey != "" || provider.APIKeyCommand != "" {
+		t.Errorf("provider = %+v", provider)
 	}
 }
 

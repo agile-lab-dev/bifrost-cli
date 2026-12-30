@@ -32,7 +32,8 @@ type Harness struct {
 	RunArgsForMod func(model string) []string
 	// PreLaunch is called before launching the harness binary. It can write
 	// config files and return extra environment variables to inject. The
-	// returned cleanup function is deferred after the process exits.
+	// returned cleanup function is deferred after the process exits. With
+	// CredentialCommand, apiKey is the command that prints the credential.
 	PreLaunch func(baseURL, apiKey, model string, models ModelLookup) (extraEnv []string, cleanup func(), err error)
 	// WriteNativeConfig persists the bifrost connection settings into the
 	// harness CLI's own config file so the same configuration is available
@@ -51,6 +52,9 @@ type Harness struct {
 	// TokenHelper means a launch hands the agent a command that prints a
 	// current SSO token, so the session can refresh it.
 	TokenHelper bool
+	// CredentialCommand means configure and launch store a command that prints
+	// the current credential in the agent's providers file.
+	CredentialCommand bool
 	// AuthCommandEnv is the variable through which a launch hands the agent the
 	// arguments of a command that prints the current credential, instead of the
 	// credential.
@@ -61,6 +65,12 @@ type Harness struct {
 // agent. Copilot has its own per-entry writer instead of WriteNativeConfig.
 func (h Harness) SupportsConfigure() bool {
 	return h.WriteNativeConfig != nil || h.WriteCommandConfig != nil || h.PerEntryConfigure
+}
+
+// UsesCredentialCommand reports whether configure stores a command that prints
+// the current credential, so that none is written.
+func (h Harness) UsesCredentialCommand() bool {
+	return h.WriteCommandConfig != nil || h.CredentialCommand
 }
 
 // Environment variables through which harnesses receive credentials. The constant
@@ -128,7 +138,7 @@ var all = map[string]Harness{
 			}
 			return []string{"--model", bifrostModelRef(copilotModelID(model))}
 		},
-		PreLaunch: copilotPreLaunch, PerEntryConfigure: true, TokenHelper: true,
+		PreLaunch: copilotPreLaunch, PerEntryConfigure: true, CredentialCommand: true,
 	},
 	"opencode": {
 		ID:         "opencode",

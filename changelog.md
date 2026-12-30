@@ -1,3 +1,4 @@
+[feat]: GitHub Copilot CLI no longer stores a credential, and `configure copilot` also works with SSO; a configured Copilot needs the `bifrost` binary at run time, and `configure copilot` refuses a `--base-url` other than the context's (breaking change); rerun `bifrost configure copilot` to remove the key an earlier version saved
 [feat]: Pi no longer stores a credential, and a running session keeps working after the SSO token expires; `configure pi` also works with SSO; it needs Pi 0.81.0 or later and the `bifrost` binary at run time (breaking change); rerun `bifrost configure pi` to remove the key an earlier version saved
 [feat]: `auth print-token --allow-virtual-key` prints the virtual key when there is no SSO session
 [fix]: project trust decisions made in `bifrost pi` are kept

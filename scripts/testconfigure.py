@@ -4,6 +4,7 @@
 Run: python3 scripts/testconfigure.py -v
 No personal configuration, keyring credentials, live gateway, or provider is used.
 """
+import hashlib
 import json
 import os
 import shutil
@@ -210,7 +211,7 @@ class CLIProcessTests(unittest.TestCase):
             env["BIFROST_VIRTUAL_KEY"] = ""
             for agent in AGENTS:
                 result = self.cli(env, "configure", agent, "--model", "provider/model", succeeds=False)
-                missing = "a credential is required" if agent in ("claude", "pi") else "a virtual key is required"
+                missing = "a credential is required" if agent in ("claude", "copilot", "pi") else "a virtual key is required"
                 self.assertIn(missing, result.stderr)
                 for path in config_paths(home, agent):
                     self.assertFalse(path.exists())
@@ -362,6 +363,30 @@ class CLIProcessTests(unittest.TestCase):
             server.server_close()
             thread.join(timeout=5)
 
+    def check_copilot_command(self, env, providers):
+        """The saved command prints exactly the credential."""
+        command = json.loads(providers.read_text())["providers"][-1]["apiKeyCommand"]
+        output = subprocess.run(command, shell=True, env=env, capture_output=True,
+                                text=True, timeout=15, check=True).stdout
+        self.assertEqual(output, KEY + "\n")
+
+    def check_copilot_migration(self, env, providers, base):
+        """A rerun replaces the key the previous version stored, without --force."""
+        configured = providers.read_bytes()
+        data = json.loads(configured)
+        entry = data["providers"][-1]
+        del entry["apiKeyCommand"]
+        entry["apiKey"] = KEY
+        providers.write_text(json.dumps(data))
+        owned = {"provider": entry, "models": [m for m in data["models"] if m["provider"] == "bifrost"]}
+        canonical = json.dumps(owned, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        [path] = (providers.parents[1] / "bifrost/receipts").glob("*.json")
+        receipt = json.loads(path.read_text())
+        receipt["files"][0]["configured_sha256"] = hashlib.sha256(canonical.encode()).hexdigest()
+        path.write_text(json.dumps(receipt))
+        self.cli(env, "configure", "copilot", base=base)
+        self.assertEqual(json.loads(providers.read_text()), json.loads(configured))
+
     @unittest.skipIf(os.name == "nt", "POSIX executable fixtures")
     def test_copilot_launch_configure_and_restore(self):
         class Handler(BaseHTTPRequestHandler):
@@ -392,7 +417,11 @@ class CLIProcessTests(unittest.TestCase):
                 executable = bin_dir / "copilot"
                 executable.write_text("#!" + shutil.which("python3") + "\n" +
                     "import os,json,sys\n" +
+                    "import subprocess\n" +
                     "c=json.load(open(os.environ['COPILOT_PROVIDERS_CONFIG']))\n" +
+                    "p=c['providers'][-1]\n" +
+                    "assert 'apiKey' not in p\n" +
+                    "assert subprocess.check_output(p['apiKeyCommand'],shell=True,text=True).strip()=='" + KEY + "'\n" +
                     "assert [p['name'] for p in c['providers']]==['other','bifrost']\n" +
                     "assert sys.argv[1:]==['--model','bifrost/provider/a','-p','ping']\n" +
                     "print('AGENT_FIXTURE_OK')\n")
@@ -409,8 +438,11 @@ class CLIProcessTests(unittest.TestCase):
                 self.cli(env, "configure", "copilot", base=base)
                 self.assertEqual((providers.read_bytes(), settings.read_bytes()), configured)
                 self.assertEqual(json.loads(settings.read_text())["model"], "bifrost/provider/a")
-                for path in (providers, settings):
+                for path in (providers, settings, *(home / "bifrost/receipts").glob("*.json")):
                     self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+                    self.assertNotIn(KEY, path.read_text(), str(path))
+                self.check_copilot_command(env, providers)
+                self.check_copilot_migration(env, providers, base)
 
                 settings.write_text(json.dumps({"beep": False, "model": "bifrost/provider/b"}))
                 self.cli(env, "unconfigure", "copilot", base=base)

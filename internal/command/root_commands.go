@@ -127,7 +127,7 @@ var commandSpecs = map[string]commandSpec{
 func configureCredentialRequirements(args []string) credentialRequirements {
 	if len(args) > 0 {
 		agent, _ := harness.Get(args[0])
-		if args[0] == vscodeAgent || agent.WriteCommandConfig != nil {
+		if args[0] == vscodeAgent || agent.UsesCredentialCommand() {
 			return credentialsInference
 		}
 	}

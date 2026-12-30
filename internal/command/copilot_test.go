@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/maximhq/bifrost/cli/internal/harness"
+	cliruntime "github.com/maximhq/bifrost/cli/internal/runtime"
 	"github.com/maximhq/bifrost/cli/internal/testenv"
 )
 
@@ -128,13 +130,142 @@ func (f *copilotFixture) refused(want string, args ...string) {
 	}
 }
 
+func (f *copilotFixture) receipt() string {
+	return filepath.Join(filepath.Dir(f.runner.StatePath), "receipts", "test-copilot.json")
+}
+
+// wantCredentialCommand checks that Copilot gets its credential from bifrost and
+// that no written file holds secret.
+func (f *copilotFixture) wantCredentialCommand(secret string) {
+	f.t.Helper()
+	var file struct {
+		Providers []struct{ Name, APIKey, APIKeyCommand string }
+	}
+	if err := json.Unmarshal([]byte(f.read(f.providers)), &file); err != nil {
+		f.t.Fatal(err)
+	}
+	executable, err := os.Executable()
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	want := cliruntime.BuildCommandString(cliruntime.AuthCommand(executable, "test", "")...)
+	found := false
+	for _, provider := range file.Providers {
+		if provider.Name != "bifrost" {
+			continue
+		}
+		found = true
+		if provider.APIKey != "" || provider.APIKeyCommand != want {
+			f.t.Errorf("provider = %+v", provider)
+		}
+	}
+	if !found {
+		f.t.Error("no bifrost provider")
+	}
+	receipt := f.receipt()
+	if f.read(receipt) == "" {
+		f.t.Error("no receipt")
+	}
+	for _, path := range []string{f.providers, f.settings, receipt} {
+		if strings.Contains(f.read(path), secret) {
+			f.t.Errorf("%s holds the credential", path)
+		}
+	}
+}
+
+func TestCopilotConfigureWithSession(t *testing.T) {
+	f := newCopilotFixture(t)
+	delete(f.secrets, "test:virtual-key")
+	f.secrets["test:agent-token"] = "ck-bf-agent-secret"
+	f.configure()
+	f.wantCredentialCommand("ck-bf-agent-secret")
+}
+
+// The files of the previous version hold the key itself.
+func TestCopilotConfigureMigratesStoredKey(t *testing.T) {
+	const own = `{"providers":[{"baseUrl":"http://mine","name":"bifrost"}]}`
+	for name, row := range map[string]struct{ before, kept, restored string }{
+		"no entry":  {copilotProviders, `"name":"other"`, `"name":"other"`},
+		"own entry": {own, `"name":"bifrost"`, `"baseUrl":"http://mine"`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newCopilotFixture(t)
+			f.write(f.providers, row.before)
+			f.write(f.settings, copilotSettings)
+			f.configureAsPreviousVersion()
+
+			f.mustRun("configure", "copilot")
+			f.wantCredentialCommand("sk-bf-copilot")
+			f.wantContains(f.providers, `"headers":{"x-bf-project-id":"p1"}`, row.kept)
+			providers, settings := f.read(f.providers), f.read(f.settings)
+			f.mustRun("configure", "copilot")
+			if f.read(f.providers) != providers || f.read(f.settings) != settings {
+				t.Error("a second run changed a file")
+			}
+			f.mustRun("unconfigure", "copilot")
+			f.wantContains(f.providers, row.restored)
+			f.wantContains(f.settings, `"model":"gpt-old"`)
+		})
+	}
+}
+
+func TestCopilotUnconfigureStoredKey(t *testing.T) {
+	f := newCopilotFixture(t)
+	f.write(f.providers, copilotProviders)
+	f.configureAsPreviousVersion()
+	f.mustRun("unconfigure", "copilot")
+	f.wantContains(f.providers, `"name":"other"`)
+	if strings.Contains(f.read(f.providers), "bifrost") {
+		t.Errorf("providers = %s", f.read(f.providers))
+	}
+}
+
+// configureAsPreviousVersion leaves the files and receipt that stored the key.
+func (f *copilotFixture) configureAsPreviousVersion() {
+	f.t.Helper()
+	f.configure("--project-id", "p1")
+	var file map[string]any
+	if err := json.Unmarshal([]byte(f.read(f.providers)), &file); err != nil {
+		f.t.Fatal(err)
+	}
+	for _, item := range file["providers"].([]any) {
+		if provider := item.(map[string]any); provider["name"] == "bifrost" {
+			delete(provider, "apiKeyCommand")
+			provider["apiKey"] = "sk-bf-copilot"
+		}
+	}
+	body, err := json.Marshal(file)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	f.write(f.providers, string(body))
+	parsed, err := harness.ReadCopilotProviders(f.providers)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	digest, err := parsed.Entry().Digest()
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	path := f.receipt()
+	receipt, err := loadConfigReceipt(path)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	receipt.Files[0].ConfiguredSHA256 = digest
+	if err := saveConfigReceipt(path, receipt); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
 func TestCopilotConfigure(t *testing.T) {
 	f := newCopilotFixture(t)
 	f.write(f.providers, copilotProviders)
 	f.write(f.settings, copilotSettings)
 	f.configure()
 
-	f.wantContains(f.providers, `"apiKey":"sk-bf-copilot"`, `"baseUrl":"https://gateway.example/openai/v1"`, `"name":"other"`,
+	f.wantCredentialCommand("sk-bf-copilot")
+	f.wantContains(f.providers, `"baseUrl":"https://gateway.example/openai/v1"`, `"name":"other"`,
 		`"id":"m","provider":"other"`, `"id":"openai/gpt-5","maxOutputTokens":100,"maxPromptTokens":1000,"provider":"bifrost"`,
 		`"id":"anthropic/claude-x","provider":"bifrost"`, `"vision":true`)
 	f.wantContains(f.settings, `"model":"bifrost/openai/gpt-5"`, `"beep":true`)
@@ -156,11 +287,15 @@ func TestCopilotConfigureRefusals(t *testing.T) {
 	t.Run("no model", func(t *testing.T) {
 		newCopilotFixture(t).refused("--model", "configure", "copilot")
 	})
-	t.Run("no virtual key", func(t *testing.T) {
+	t.Run("no credential", func(t *testing.T) {
 		f := newCopilotFixture(t)
 		delete(f.secrets, "test:virtual-key")
-		f.secrets["test:agent-token"] = "sso"
-		f.refused("a virtual key is required", "configure", "copilot", "--model", "openai/gpt-5")
+		for _, want := range []string{"bifrost auth login", "bifrost auth set-virtual-key"} {
+			f.refused(want, "configure", "copilot", "--model", "openai/gpt-5")
+		}
+	})
+	t.Run("another gateway", func(t *testing.T) {
+		newCopilotFixture(t).refused("--base-url", "--context", "test", "--base-url", "https://other.example", "configure", "copilot", "--model", "openai/gpt-5")
 	})
 	for name, body := range map[string]string{"providers": `{"providers":{}}`, "models": `{"models":1}`, "syntax": `{`} {
 		t.Run("malformed "+name, func(t *testing.T) {
@@ -234,7 +369,7 @@ func TestCopilotEditedEntry(t *testing.T) {
 		t.Run(command, func(t *testing.T) {
 			f := newCopilotFixture(t)
 			f.configure()
-			f.replace(f.providers, "sk-bf-copilot", "mine")
+			f.replace(f.providers, `"apiKeyCommand": "`, `"apiKeyCommand": "mine `)
 			f.refused("--force", command, "copilot")
 			f.refused("providers.json", command, "copilot")
 			f.mustRun(command, "copilot", "--force")
