@@ -86,7 +86,7 @@ func (r *Runner) removeClaudeMCP(ctx context.Context, receipt *configReceipt, re
 		case errors.Is(err, mcp.ErrNotOurs):
 			_, _ = fmt.Fprintf(r.Out, "MCP: kept your user-scope server '%s', because it changed since configure.\n", mcp.Name)
 		case err != nil:
-			_, _ = fmt.Fprintf(r.ErrOut, "warning: MCP server not removed: %v. Run: claude mcp remove -s user %s\n", err, mcp.Name)
+			_, _ = fmt.Fprintf(r.ErrOut, "warning: MCP server not removed: %v. Run: %s\n", err, mcp.ManualCommand(configDir, "mcp", "remove", "-s", "user", mcp.Name))
 		}
 		if !removed {
 			continue

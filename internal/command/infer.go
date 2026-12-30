@@ -266,7 +266,7 @@ func (r *Runner) runInfer(ctx context.Context, env *environment, args []string) 
 // runHarness launches one coding agent directly with argument passthrough.
 func (r *Runner) runHarness(ctx context.Context, env *environment, args []string) error {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-		_, err := fmt.Fprintf(r.Out, "Usage: bifrost run <%s> [--model MODEL] [--project-id ID|--project-name NAME] [--worktree NAME [--worktree-base BRANCH]] [--skip-verify] [-- agent arguments]\n", strings.Join(harness.IDs(), "|"))
+		_, err := fmt.Fprintf(r.Out, "Usage: bifrost run <%s> %s\n", strings.Join(harness.IDs(), "|"), harnessUsage)
 		return err
 	}
 	agent, ok := harness.Get(args[0])
@@ -276,12 +276,8 @@ func (r *Runner) runHarness(ctx context.Context, env *environment, args []string
 	fs := flag.NewFlagSet("bifrost run "+agent.ID, flag.ContinueOnError)
 	fs.SetOutput(r.ErrOut)
 	var project config.Project
-	project.BindFlags(fs)
 	flags := runFlags{model: defaultModel(env)}
-	fs.StringVar(&flags.model, "model", flags.model, "model identifier")
-	fs.BoolVar(&flags.skipVerify, "skip-verify", false, "skip binary and gateway preflight")
-	fs.StringVar(&flags.worktree, "worktree", "", "start the agent in a new worktree named NAME, or reuse an existing one")
-	fs.StringVar(&flags.base, "worktree-base", "", "branch the new worktree branches from")
+	bindHarnessFlags(fs, &flags, &project)
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
 	}

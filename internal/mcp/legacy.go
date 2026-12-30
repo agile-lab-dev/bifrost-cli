@@ -51,6 +51,12 @@ func holdsSavedKey(entry json.RawMessage) bool {
 		strings.HasPrefix(saved.Headers["Authorization"], "Bearer sk-bf-")
 }
 
+// gitRepositoryVariables tell git which repository to use.
+var gitRepositoryVariables = []string{
+	"GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_NAMESPACE",
+	"GIT_CEILING_DIRECTORIES", "GIT_DISCOVERY_ACROSS_FILESYSTEM",
+}
+
 // projectKey is the key of dir's project in .claude.json, as Claude Code 2.1.358
 // gives it: the main checkout for a worktree, the checkout itself for a submodule
 // or a separate git directory, and dir outside git. It is "" when unsure.
@@ -59,6 +65,9 @@ func projectKey(ctx context.Context, dir string) string {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "git", "rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir", "--show-toplevel")
 	cmd.Dir = dir
+	// Claude Code goes by the directory alone. These would name another
+	// repository, and the removal would hit the wrong project.
+	cmd.Env = withoutVariables(cmd.Environ(), gitRepositoryVariables...)
 	output, err := cmd.Output()
 	lines := strings.Split(strings.TrimSpace(strings.ReplaceAll(string(output), "\r", "")), "\n")
 	if err != nil || len(lines) != 3 {

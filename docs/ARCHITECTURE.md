@@ -57,10 +57,11 @@ update      -> config, envvar
 **Dispatch** (`command/root.go`, `Runner.Run`)
 1. No args, or a first arg that is a [launcher flag](../website/src/content/docs/start/launcher.md#flags) -> launcher.
 2. Global flags are extracted up to `--` or a harness name, also after `run`; after a harness name everything belongs to
-   it. `run <agent>` is then the alias `<agent>`, and launcher flags before an agent name become its flags or are refused.
+   it. `run <agent>` is then the alias `<agent>`, and both go to `runHarness`; launcher flags before an agent name
+   become its flags or are refused.
 3. `--help`/`-h` after a command or action in `actionUsage` prints its usage and returns.
 4. `help`, `version`, `update`, `launch`, `context`, `completion`, offline `api`/`resources`/help need no gateway.
-5. Otherwise: `commandSpecs`, then harness alias (-> `runHarness`), then `resourceRegistry`.
+5. Otherwise: `commandSpecs`, then `resourceRegistry`.
 6. `resolveEnvironment` loads only the credential kinds the command declares. URL: `--base-url`/`BIFROST_BASE_URL`, context, default `config.json`.
 
 **Interactive launcher** (`app.App.Run`)

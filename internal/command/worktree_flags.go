@@ -3,7 +3,9 @@ package command
 import (
 	"flag"
 	"fmt"
+	"io"
 
+	"github.com/maximhq/bifrost/cli/internal/config"
 	"github.com/maximhq/bifrost/cli/internal/worktree"
 )
 
@@ -15,12 +17,16 @@ type runFlags struct {
 	base       string
 }
 
-// bindRunFlags adds the run flags to fs.
-func bindRunFlags(fs *flag.FlagSet, flags *runFlags) {
-	fs.StringVar(&flags.model, "model", "", "model identifier")
+// harnessUsage lists the Bifrost flags of a harness invocation, for usage lines.
+const harnessUsage = "[--model MODEL] [--project-id ID|--project-name NAME] [--worktree NAME [--worktree-base BRANCH]] [--skip-verify] [-- agent arguments]"
+
+// bindHarnessFlags adds every Bifrost flag of a harness invocation to fs.
+func bindHarnessFlags(fs *flag.FlagSet, flags *runFlags, project *config.Project) {
+	fs.StringVar(&flags.model, "model", flags.model, "model identifier")
 	fs.BoolVar(&flags.skipVerify, "skip-verify", false, "skip binary and gateway preflight")
 	fs.StringVar(&flags.worktree, "worktree", "", "start the agent in a new worktree named NAME, or reuse an existing one")
 	fs.StringVar(&flags.base, "worktree-base", "", "branch the new worktree branches from")
+	project.BindFlags(fs)
 }
 
 // checkWorktreeFlagsEarly parses the worktree flags of a harness invocation
@@ -30,11 +36,10 @@ func (r *Runner) checkWorktreeFlagsEarly(args []string) error {
 	if len(args) < 2 {
 		return nil
 	}
-	fs, flags, err := r.harnessFlagSet(args[0], args[1:])
+	flags, err := harnessFlags(args[1:])
 	if err != nil {
 		return nil // the command reports its own parse errors
 	}
-	_ = fs
 	// Before the environment is resolved only the flags that need no git can
 	// be checked: the name and the base need the repository.
 	if flags.base != "" && flags.worktree == "" {
@@ -43,15 +48,16 @@ func (r *Runner) checkWorktreeFlagsEarly(args []string) error {
 	return nil
 }
 
-// harnessFlagSet parses the Bifrost flags of a harness invocation, ignoring
-// what comes after the separator.
-func (r *Runner) harnessFlagSet(agentID string, args []string) (*flag.FlagSet, runFlags, error) {
-	fs := flag.NewFlagSet("bifrost run "+agentID, flag.ContinueOnError)
-	fs.SetOutput(r.ErrOut)
+// harnessFlags parses the Bifrost flags of a harness invocation, ignoring what
+// comes after the separator. It prints nothing: the command reports errors.
+func harnessFlags(args []string) (runFlags, error) {
+	fs := flag.NewFlagSet("bifrost run", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
 	var flags runFlags
-	bindRunFlags(fs, &flags)
+	var project config.Project
+	bindHarnessFlags(fs, &flags, &project)
 	err := fs.Parse(args)
-	return fs, flags, err
+	return flags, err
 }
 
 // validateWorktreeFlags checks the two worktree flags before anything starts.

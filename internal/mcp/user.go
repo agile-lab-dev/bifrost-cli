@@ -48,8 +48,8 @@ func AddUser(ctx context.Context, run Run, configDir string, want Server, owned 
 	var old bytes.Buffer
 	if json.Compact(&old, current) != nil || addUser(context.WithoutCancel(ctx), run, configDir, old.Bytes()) != nil {
 		// The entry is one of Bifrost's: it holds no credential.
-		quoted := strings.ReplaceAll(old.String(), "'", `'\''`)
-		return fmt.Errorf("%w; the previous server was removed; restore it with: claude mcp add-json -s user %s '%s'", err, Name, quoted)
+		restore := ManualCommand(configDir, "mcp", "add-json", "-s", "user", Name, old.String())
+		return fmt.Errorf("%w; the previous server was removed; restore it with: %s", err, restore)
 	}
 	return err
 }
@@ -85,10 +85,7 @@ func removeUser(ctx context.Context, run Run, configDir string) error {
 // userCommand runs `claude mcp` on the configuration in configDir.
 func userCommand(ctx context.Context, run Run, configDir string, args ...string) ([]byte, error) {
 	return command(ctx, func(cmd *exec.Cmd) ([]byte, error) {
-		cmd.Env = slices.DeleteFunc(cmd.Environ(), func(entry string) bool {
-			name, _, _ := strings.Cut(entry, "=")
-			return strings.EqualFold(name, "CLAUDE_CONFIG_DIR")
-		})
+		cmd.Env = withoutVariables(cmd.Environ(), "CLAUDE_CONFIG_DIR")
 		if configDir != "" {
 			cmd.Env = append(cmd.Env, "CLAUDE_CONFIG_DIR="+configDir)
 		}
@@ -101,6 +98,14 @@ func userCommand(ctx context.Context, run Run, configDir string, args ...string)
 func sameServer(entry json.RawMessage, server Server) bool {
 	body, err := json.Marshal(server)
 	return err == nil && harness.SameJSON(entry, body)
+}
+
+// withoutVariables removes the named variables from env, in any case.
+func withoutVariables(env []string, names ...string) []string {
+	return slices.DeleteFunc(env, func(entry string) bool {
+		variable, _, _ := strings.Cut(entry, "=")
+		return slices.ContainsFunc(names, func(name string) bool { return strings.EqualFold(name, variable) })
+	})
 }
 
 // claudeConfig is the part of Claude Code's .claude.json that holds MCP servers.

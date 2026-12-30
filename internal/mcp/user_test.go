@@ -83,10 +83,9 @@ func TestAddUserRestoresTheServerItCannotReplace(t *testing.T) {
 	entry := `{"type":"http","url":"https://gw.example/mcp","headersHelper":"'helper' old"}`
 	for name, test := range map[string]struct {
 		restoreFails bool
-		message      string
 	}{
-		"restored": {false, "claude mcp add-json: exit status 1"},
-		"lost":     {true, `removed; restore it with: claude mcp add-json -s user bifrost '{"type":"http","url":"https://gw.example/mcp","headersHelper":"'\''helper'\'' old"}'`},
+		"restored": {false},
+		"lost":     {true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			config(t, `{"mcpServers":{"bifrost":`+entry+`}}`)
@@ -99,8 +98,12 @@ func TestAddUserRestoresTheServerItCannotReplace(t *testing.T) {
 				return nil, nil
 			}
 			err := AddUser(context.Background(), run, os.Getenv("CLAUDE_CONFIG_DIR"), want, []Server{old})
-			if err == nil || !strings.Contains(err.Error(), test.message) {
-				t.Errorf("err = %v, want %q", err, test.message)
+			message := "claude mcp add-json: exit status 1"
+			if test.restoreFails {
+				message = "removed; restore it with: " + ManualCommand(os.Getenv("CLAUDE_CONFIG_DIR"), "mcp", "add-json", "-s", "user", Name, entry)
+			}
+			if err == nil || !strings.Contains(err.Error(), message) {
+				t.Errorf("err = %v, want %q", err, message)
 			}
 			if len(calls) != 3 || calls[2] != "mcp add-json -s user bifrost "+entry {
 				t.Errorf("claude ran %q", calls)

@@ -238,3 +238,23 @@ func TestAttachOnlyPrintsForOtherAgents(t *testing.T) {
 		t.Errorf("codex: calls %q, output %q", c.calls, &c.stdout)
 	}
 }
+
+// Claude Code keys a project by its directory, whatever GIT_DIR says.
+func TestAttachIgnoresGitRepositoryVariables(t *testing.T) {
+	repo := func() string {
+		dir := t.TempDir()
+		cmd := exec.Command("git", "init", "-q")
+		cmd.Dir = dir
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git init: %v: %s", err, out)
+		}
+		return dir
+	}
+	current, other := repo(), repo()
+	config(t, saved(t, other, keyed))
+	t.Setenv("GIT_DIR", filepath.Join(other, ".git"))
+	t.Setenv("GIT_WORK_TREE", other)
+	c := &claude{t: t, dir: current}
+	c.attach("claude", key)
+	c.want(session, "")
+}

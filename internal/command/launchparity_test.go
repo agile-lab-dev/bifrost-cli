@@ -46,12 +46,14 @@ func newLaunchFixture(t *testing.T) *launchFixture {
 	}
 	bin := t.TempDir()
 	log := filepath.Join(bin, "log")
-	name, script := "claude", "#!/bin/sh\necho \"$@\" >> '"+log+"'\n"
-	if runtime.GOOS == "windows" {
-		name, script = name+".bat", "@echo %* >> \""+log+"\"\r\n"
-	}
-	if err := os.WriteFile(filepath.Join(bin, name), []byte(script), 0o755); err != nil {
-		t.Fatal(err)
+	for _, name := range []string{"claude", "codex"} {
+		script := "#!/bin/sh\necho \"$@\" >> '" + log + "'\npwd -P > '" + log + ".cwd'\n"
+		if runtime.GOOS == "windows" {
+			name, script = name+".bat", "@echo %* >> \""+log+"\"\r\n@cd > \""+log+".cwd\"\r\n"
+		}
+		if err := os.WriteFile(filepath.Join(bin, name), []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	return &launchFixture{runner: runner, stderr: stderr, log: log, dir: dir}
@@ -74,33 +76,92 @@ func (f *launchFixture) launch(t *testing.T, args ...string) []string {
 	return lines
 }
 
+// wantDir checks where the agent ran.
+func (f *launchFixture) wantDir(t *testing.T, want string) {
+	t.Helper()
+	body, err := os.ReadFile(f.log + ".cwd")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, gotErr := os.Stat(strings.TrimSpace(string(body)))
+	expected, wantErr := os.Stat(want)
+	if gotErr != nil || wantErr != nil || !os.SameFile(got, expected) {
+		t.Errorf("the agent ran in %q, want %q", body, want)
+	}
+}
+
 // Every way to start an agent gives it the same arguments and MCP server.
-func TestEveryFormLaunchesClaudeTheSame(t *testing.T) {
+func TestEveryFormLaunchesTheSame(t *testing.T) {
 	// Each of these is also a Bifrost flag somewhere else.
 	const own = "--debug --output json --context x --base-url y --quiet --timeout 1s --verbose"
-	for _, form := range [][]string{
-		{"claude"},
-		{"run", "claude"},
-		{"claude", "--worktree", "w"},
-		{"--worktree", "w", "claude"},
-		{"--worktree=w", "claude", "--worktree-base="},
-		{"--worktree", "w", "run", "claude"},
-		{"run", "--worktree", "w", "claude"},
-		{"--debug", "--worktree", "w", "claude"},
-		{"--worktree", "w", "--debug", "claude"},
-		{"--worktree", "claude", "claude"},
+	for _, agent := range []struct{ name, server, message string }{
+		{"claude", "--mcp-config=", "MCP: this session has the gateway's MCP server"},
+		{"codex", "", "MCP: Codex CLI "},
 	} {
+		for _, form := range [][]string{
+			{agent.name},
+			{"run", agent.name},
+			{agent.name, "--worktree", "w"},
+			{"--worktree", "w", agent.name},
+			{"--worktree=w", agent.name, "--worktree-base="},
+			{"--worktree", "w", "run", agent.name},
+			{"run", "--worktree", "w", agent.name},
+			{"--debug", "--worktree", "w", agent.name},
+			{"--worktree", "w", "--debug", agent.name},
+			{"--worktree", agent.name, agent.name},
+		} {
+			t.Run(strings.Join(form, " "), func(t *testing.T) {
+				f := newLaunchFixture(t)
+				calls := f.launch(t, append(form, strings.Fields(own)...)...)
+				last := calls[len(calls)-1]
+				if !strings.Contains(last, agent.server) || !strings.HasSuffix(last, own) {
+					t.Errorf("%s got %q, want %q and %q", agent.name, last, agent.server, own)
+				}
+				if !strings.Contains(f.stderr.String(), agent.message) {
+					t.Errorf("stderr = %q", f.stderr)
+				}
+				want := f.dir
+				if !strings.Contains(strings.Join(form, " "), "--worktree") {
+					var err error
+					if want, err = os.Getwd(); err != nil {
+						t.Fatal(err)
+					}
+				}
+				f.wantDir(t, want)
+			})
+		}
+	}
+}
+
+// A project flag must not hide the worktree flags from the early check.
+func TestProjectFlagsDoNotHideTheWorktreeFlags(t *testing.T) {
+	for _, form := range [][]string{{"codex"}, {"run", "codex"}} {
 		t.Run(strings.Join(form, " "), func(t *testing.T) {
 			f := newLaunchFixture(t)
-			calls := f.launch(t, append(form, strings.Fields(own)...)...)
-			last := calls[len(calls)-1]
-			if !strings.Contains(last, "--mcp-config=") || !strings.HasSuffix(last, own) {
-				t.Errorf("claude got %q, want the MCP server and %q", last, own)
-			}
-			if !strings.Contains(f.stderr.String(), "MCP: this session has the gateway's MCP server") {
+			f.launch(t, append(form, "--project-id", "p1", "--skip-verify")...)
+			if strings.Contains(f.stderr.String(), "flag provided but not defined") {
 				t.Errorf("stderr = %q", f.stderr)
 			}
+			// No gateway is asked: the flags are wrong before that.
+			f.runner.HTTPClient = &http.Client{Transport: testRoundTripFunc(func(request *http.Request) (*http.Response, error) {
+				t.Errorf("asked %s", request.URL)
+				return jsonResponse(request, `{"data":[]}`), nil
+			})}
+			err := f.runner.Run(context.Background(), append(form, "--project-name", "p", "--worktree-base", "main", "--base-url=x"))
+			if err == nil || err.Error() != "--worktree-base requires --worktree" {
+				t.Errorf("err = %v", err)
+			}
 		})
+	}
+}
+
+func TestRunHelpListsTheWorktreeFlags(t *testing.T) {
+	for _, args := range [][]string{{"run", "codex", "--help"}, {"claude", "--help"}} {
+		runner, out, _ := newTestRunner(t, nil)
+		runOK(t, runner, args...)
+		if !strings.Contains(out.String(), "[--worktree NAME [--worktree-base BRANCH]]") {
+			t.Errorf("%v: %q", args, out)
+		}
 	}
 }
 

@@ -127,7 +127,8 @@ accepts it on `/mcp`.
 - With a `managed-mcp.json`, your organization controls the MCP servers and Bifrost
   adds none.
 
-For other agents every launch prints the `/mcp` URL on stderr.
+For other agents every launch prints the `/mcp` URL: the launcher on stdout, a
+direct launch on stderr unless you pass `--quiet` before the agent name.
 
 An earlier version saved your key in a local `bifrost` server of each project. The
 next launch of Claude Code there removes it, only if it is exactly

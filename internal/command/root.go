@@ -231,8 +231,7 @@ func leadingAgent(args []string) (flags, agent []string, ok bool) {
 			break
 		}
 		flags = append(flags, argument)
-		boolean, isBool := known.Value.(interface{ IsBoolFlag() bool })
-		if !inline && (!isBool || !boolean.IsBoolFlag()) && index+1 < len(args) {
+		if !inline && !isBoolFlag(known) && index+1 < len(args) {
 			index++
 			flags = append(flags, args[index])
 		}

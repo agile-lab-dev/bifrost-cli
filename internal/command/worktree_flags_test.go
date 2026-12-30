@@ -1,7 +1,6 @@
 package command
 
 import (
-	"bytes"
 	"context"
 	"os"
 	"path/filepath"
@@ -9,7 +8,7 @@ import (
 	"testing"
 )
 
-// TestWorktreeFlagsOnRun checks the two flags reach the runner's flag set,
+// TestWorktreeFlagsOnRun checks the two flags are parsed,
 // with their values.
 func TestWorktreeFlagsOnRun(t *testing.T) {
 	for _, test := range []struct {
@@ -22,8 +21,7 @@ func TestWorktreeFlagsOnRun(t *testing.T) {
 		{[]string{"--worktree", "feature/x", "--worktree-base", "main"}, "feature/x", "main"},
 		{[]string{"--worktree-base", "main", "--worktree", "feature/x"}, "feature/x", "main"},
 	} {
-		runner := &Runner{ErrOut: &bytes.Buffer{}}
-		_, flags, err := runner.harnessFlagSet("codex", test.args)
+		flags, err := harnessFlags(test.args)
 		if err != nil {
 			t.Errorf("%v: %v", test.args, err)
 			continue

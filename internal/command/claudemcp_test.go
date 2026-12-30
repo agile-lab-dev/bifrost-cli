@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -183,13 +185,43 @@ func TestUnconfigureSaysWhichContextLostTheMCPServer(t *testing.T) {
 func TestUnconfigureNamesOnlyContextsOfTheSameDirectory(t *testing.T) {
 	runner, out, _ := mcpFixture(t)
 	runOK(t, runner, "context", "add", "other", "--base-url", "https://other.example")
-	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	kept, removed := t.TempDir(), t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", kept)
 	runOK(t, runner, "--context=test", "configure", "claude")
-	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	before := readServer(t, kept)
+	t.Setenv("CLAUDE_CONFIG_DIR", removed)
 	runOK(t, runner, "--context=other", "configure", "claude")
 	out.Reset()
 	runOK(t, runner, "--context=other", "unconfigure", "claude")
 	if strings.Contains(out.String(), "still configured") {
 		t.Errorf("output = %q", out)
+	}
+	if got := readServer(t, removed); got != `{}` {
+		t.Errorf("unconfigured directory = %s, want no server", got)
+	}
+	if got := readServer(t, kept); got != before || !strings.Contains(got, "bifrost") {
+		t.Errorf("other directory = %s, want %s", got, before)
+	}
+}
+
+func TestUnconfigureRecoveryCommandNamesTheConfiguredDirectory(t *testing.T) {
+	runner, _, _ := mcpFixture(t)
+	stderr := &bytes.Buffer{}
+	runner.ErrOut = stderr
+	configured := filepath.Join(t.TempDir(), "it's here")
+	if err := os.Mkdir(configured, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CLAUDE_CONFIG_DIR", configured)
+	runOK(t, runner, "configure", "claude")
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
+	runner.runClaude = func(*exec.Cmd) ([]byte, error) { return nil, errors.New("exit status 1") }
+	runOK(t, runner, "unconfigure", "claude")
+	want := "CLAUDE_CONFIG_DIR='" + strings.ReplaceAll(configured, "'", `'\''`) + "' claude mcp remove -s user bifrost"
+	if runtime.GOOS == "windows" {
+		want = "$env:CLAUDE_CONFIG_DIR='" + strings.ReplaceAll(configured, "'", "''") + "'; claude mcp remove -s user bifrost"
+	}
+	if !strings.Contains(stderr.String(), want) {
+		t.Errorf("stderr = %q, want %q", stderr, want)
 	}
 }
