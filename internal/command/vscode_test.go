@@ -191,8 +191,8 @@ func TestConfigureVSCodeMergesBifrostEntry(t *testing.T) {
 	var want map[string]any
 	if err := json.Unmarshal([]byte(`{"name":"Bifrost","vendor":"customendpoint",
 		"apiKey":"${input:chat.lm.secret.0a0a0a0a}","apiType":"chat-completions","models":[
-		{"id":"a/chat","name":"a/chat","url":"https://gateway.example/openai/v1/chat/completions","toolCalling":true,"vision":true,"maxInputTokens":1000,"maxOutputTokens":100,"supportsReasoningEffort":["none","minimal","low","medium","high","xhigh","max"]},
-		{"id":"b/chat","name":"b/chat","url":"https://gateway.example/openai/v1/chat/completions","toolCalling":true,"vision":true,"maxInputTokens":2000,"maxOutputTokens":200,"supportsReasoningEffort":["none","minimal","low","medium","high","xhigh","max"]}],
+		{"id":"a/chat","name":"a/chat","url":"https://gateway.example/openai/v1/chat/completions","toolCalling":true,"vision":true,"maxInputTokens":1000,"maxOutputTokens":100,"supportsReasoningEffort":["none","low","medium","high","xhigh","max"]},
+		{"id":"b/chat","name":"b/chat","url":"https://gateway.example/openai/v1/chat/completions","toolCalling":true,"vision":true,"maxInputTokens":2000,"maxOutputTokens":200,"supportsReasoningEffort":["none","low","medium","high","xhigh","max"]}],
 		"settings":{"a/chat":{"effort":"low"}}}`), &want); err != nil {
 		t.Fatal(err)
 	}
@@ -219,7 +219,7 @@ func TestConfigureVSCodeMergesBifrostEntry(t *testing.T) {
 	}
 }
 
-var allEfforts = []any{"none", "minimal", "low", "medium", "high", "xhigh", "max"}
+var allEfforts = []any{"none", "low", "medium", "high", "xhigh", "max"}
 
 // effortModels covers a reporting model and each way of reporting nothing.
 const effortModels = `{"data":[

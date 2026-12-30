@@ -38,7 +38,7 @@ func TestModelLookup(t *testing.T) {
 	}
 	want := []harness.Model{
 		{ID: "p/free", ContextWindow: 9, MaxOutput: 3, Efforts: []string{"low"}},
-		{ID: "p/m", Price: &harness.Price{Input: 1, Output: 2, CacheRead: 1, CacheWrite: 1}, Efforts: []string{"none", "minimal", "low", "medium", "high", "xhigh", "max"}},
+		{ID: "p/m", Price: &harness.Price{Input: 1, Output: 2, CacheRead: 1, CacheWrite: 1}, Efforts: []string{"none", "low", "medium", "high", "xhigh", "max"}},
 	}
 	if got := lookup("p/m"); !reflect.DeepEqual(got, want) || warnings.Len() != 0 {
 		t.Errorf("models = %+v, warnings = %q", got, warnings.String())

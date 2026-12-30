@@ -4,7 +4,7 @@
 
 ## Approach
 - Per model, use the gateway's `reasoning.supported_efforts`, verbatim.
-- If absent or empty, every chat model gets `none, minimal, low, medium, high, xhigh, max`.
+- If absent or empty, every chat model gets `none, low, medium, high, xhigh, max`.
 - VS Code: `supportsReasoningEffort` on each model in `chatLanguageModels.json`.
 - Copilot: `capabilities.supports.reasoning_effort` in `providers.json`, for both `configure` and launch.
 - No new flag. Additive only: a rerun adds the field and keeps VS Code `settings`.

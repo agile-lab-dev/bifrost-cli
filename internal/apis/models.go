@@ -76,13 +76,14 @@ type ModelEntry struct {
 }
 
 // Efforts returns the reasoning effort levels the gateway reports for the model,
-// or every level it accepts when it reports none.
+// or a default set when it reports none. It omits minimal, which the gateway accepts
+// but which was not told apart from low (#32).
 func (m ModelEntry) Efforts() []string {
 	var reasoning struct {
 		SupportedEfforts []string `json:"supported_efforts"`
 	}
 	if err := sonic.Unmarshal(m.Reasoning, &reasoning); err != nil || len(reasoning.SupportedEfforts) == 0 {
-		return []string{"none", "minimal", "low", "medium", "high", "xhigh", "max"}
+		return []string{"none", "low", "medium", "high", "xhigh", "max"}
 	}
 	return reasoning.SupportedEfforts
 }

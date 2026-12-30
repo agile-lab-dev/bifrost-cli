@@ -41,7 +41,7 @@ to the VS Code file. When it asks you to set the key:
   key you paste into VS Code allows.
 - Agent mode fails on a model without tool support.
 - The model picker offers the reasoning effort levels the gateway reports for the
-  model, or `none`, `minimal`, `low`, `medium`, `high`, `xhigh` and `max` when it
+  model, or `none`, `low`, `medium`, `high`, `xhigh` and `max` when it
   reports none. VS Code sends `medium` by default (`high` for Claude models), also
   for a model without reasoning, whose provider may reject it. Choose another
   level in the picker.
