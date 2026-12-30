@@ -39,7 +39,9 @@ func writeTOMLEdit(source, target string, data []byte, provider string, edit fun
 	out := edit(text)
 	parsed, err := parseTOML(source, out)
 	if err != nil {
-		return fmt.Errorf("nothing was changed, as the edited result would be invalid: %w", err)
+		// Only the parser's reason: its line is in the result, which the user never sees.
+		return fmt.Errorf("nothing was changed: Bifrost cannot edit %s and keep it valid TOML (%w); "+
+			"declare model_providers.bifrost as a [table] or remove it", source, errors.Unwrap(err))
 	}
 	if provider != "" && parsed["model_provider"] != provider {
 		return fmt.Errorf("nothing was changed: editing %s would not select model_provider %q", source, provider)

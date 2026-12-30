@@ -150,6 +150,35 @@ func TestCodexPreLaunchNamesRefusedUserConfig(t *testing.T) {
 	}
 }
 
+func TestCodexConfigRefusesEditThatBreaksValidTOML(t *testing.T) {
+	t.Parallel()
+
+	content := "model_providers.bifrost.name = \"secret-value\"\n"
+	path := filepath.Join(t.TempDir(), "config.toml")
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	err := codexWriteConfigTOML(path, path, "http://gw.example", "sk-bf-key", "openai/gpt-5")
+	if err == nil {
+		t.Fatal("expected the edit to be refused")
+	}
+	message := err.Error()
+	for _, want := range []string{path, "nothing was changed", "model_providers.bifrost", "[table]"} {
+		if !strings.Contains(message, want) {
+			t.Errorf("error %q lacks %q", message, want)
+		}
+	}
+	for _, unwanted := range []string{"is not valid TOML", "at line", "secret-value", "sk-bf-key"} {
+		if strings.Contains(message, unwanted) {
+			t.Errorf("error %q must not say %q", message, unwanted)
+		}
+	}
+	if out, err := os.ReadFile(path); err != nil || string(out) != content {
+		t.Errorf("file changed (%v):\n%s", err, out)
+	}
+}
+
 func TestCodexConfigKeepsByteOrderMark(t *testing.T) {
 	t.Parallel()
 
