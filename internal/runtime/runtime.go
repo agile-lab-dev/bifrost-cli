@@ -328,14 +328,14 @@ func CheckLaunchAuthentication(agent harness.Harness, agentToken, virtualKey str
 // prepareSettings hands the launch's settings and credential helper to the harness.
 // It returns the arguments that do so and the agent arguments to pass on.
 func prepareSettings(spec LaunchSpec, env, managed []string) (settingsArgs, userArgs []string, cleanup func(), err error) {
-	switch {
-	case spec.Harness.ID == "claude":
+	switch spec.Harness.ID {
+	case "claude":
 		userArgs, path, cleanup, err := claudeLaunchSettings(spec, env, managed)
 		if err != nil {
 			return nil, nil, nil, err
 		}
 		return []string{"--settings", path}, userArgs, cleanup, nil
-	case spec.Harness.ID == "pi":
+	case "pi":
 		// -e loads the extension even with --no-extensions.
 		return []string{"-e", filepath.Join(lookupEnv(env, "PI_CODING_AGENT_DIR"), harness.PiExtensionName)}, spec.Args, nil, nil
 	}
