@@ -51,8 +51,8 @@ func copilotSpec(t *testing.T) (LaunchSpec, string) {
 	}, source
 }
 
-// copilotCommand is the credential command a launch must save.
-func copilotCommand(t *testing.T, contextID, baseURL string) string {
+// helperCommand is the credential command a launch must save.
+func helperCommand(t *testing.T, contextID, baseURL string) string {
 	t.Helper()
 	executable, err := os.Executable()
 	if err != nil {
@@ -98,7 +98,7 @@ func TestCopilotLaunch(t *testing.T) {
 		t.Errorf("mode: %v, %v", info, err)
 	}
 	if len(parsed.Providers) != 2 || parsed.Providers[0].Name != "other" || parsed.Providers[1].Name != "bifrost" ||
-		parsed.Providers[1].APIKey != "" || parsed.Providers[1].APIKeyCommand != copilotCommand(t, "test", "https://gw.example") || parsed.Providers[1].Type != "openai" || parsed.Providers[1].BaseURL != "https://gw.example/openai/v1" {
+		parsed.Providers[1].APIKey != "" || parsed.Providers[1].APIKeyCommand != helperCommand(t, "test", "https://gw.example") || parsed.Providers[1].Type != "openai" || parsed.Providers[1].BaseURL != "https://gw.example/openai/v1" {
 		t.Errorf("providers = %+v", parsed.Providers)
 	}
 	if len(parsed.Models) != 3 {
@@ -136,13 +136,9 @@ func TestCopilotLaunchStoresNoCredential(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			spec, _ := copilotSpec(t)
 			spec.Context, spec.VirtualKey, spec.AgentToken = credential.context, credential.virtualKey, credential.agentToken
-			var err error
-			if spec.TokenHelperCommand, err = PrepareLaunchAuthentication(spec.Harness, spec.AgentToken, spec.VirtualKey); err != nil {
-				t.Fatal(err)
-			}
 			prepared, _, body, parsed := prepareCopilot(t, spec)
 			provider := parsed.Providers[1]
-			if provider.APIKeyCommand != copilotCommand(t, credential.context, spec.BaseURL) || provider.APIKey != "" {
+			if provider.APIKeyCommand != helperCommand(t, credential.context, spec.BaseURL) || provider.APIKey != "" {
 				t.Errorf("provider = %+v", provider)
 			}
 			if strings.Contains(string(body), "sso-token") || strings.Contains(string(body), "sk-bf-vk") {

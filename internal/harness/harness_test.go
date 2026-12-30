@@ -62,7 +62,7 @@ func unsetEnvForTest(t *testing.T, key string) {
 	})
 }
 
-func TestClaudeWriteNativeConfigPinsTierDefaults(t *testing.T) {
+func TestClaudeWriteHelperConfigPinsTierDefaults(t *testing.T) {
 	home := t.TempDir()
 	testenv.SetHome(t, home)
 
@@ -76,8 +76,8 @@ func TestClaudeWriteNativeConfigPinsTierDefaults(t *testing.T) {
 		t.Fatalf("write initial settings: %v", err)
 	}
 
-	if err := claudeWriteNativeConfig("https://example.com/anthropic", "test-key", "openai/gpt-5", nil); err != nil {
-		t.Fatalf("claudeWriteNativeConfig() error = %v", err)
+	if err := claudeWriteHelperConfig("https://example.com/anthropic", "new-helper", "openai/gpt-5"); err != nil {
+		t.Fatalf("claudeWriteHelperConfig() error = %v", err)
 	}
 
 	b, err := os.ReadFile(settingsPath)
@@ -102,7 +102,8 @@ func TestClaudeWriteNativeConfigPinsTierDefaults(t *testing.T) {
 	for key, want := range map[string]string{
 		"EXISTING":                                   "keep",
 		"ANTHROPIC_BASE_URL":                         "https://example.com/anthropic",
-		"ANTHROPIC_AUTH_TOKEN":                       "test-key",
+		"ANTHROPIC_AUTH_TOKEN":                       "",
+		"ANTHROPIC_API_KEY":                          "",
 		"ANTHROPIC_MODEL":                            "openai/gpt-5",
 		"ANTHROPIC_DEFAULT_SONNET_MODEL":             "openai/gpt-5",
 		"ANTHROPIC_DEFAULT_OPUS_MODEL":               "openai/gpt-5",
@@ -115,11 +116,8 @@ func TestClaudeWriteNativeConfigPinsTierDefaults(t *testing.T) {
 		}
 	}
 
-	if _, ok := envMap["ANTHROPIC_API_KEY"]; ok {
-		t.Fatalf("did not expect competing ANTHROPIC_API_KEY in settings env: %#v", envMap)
-	}
-	if _, ok := settings["apiKeyHelper"]; ok {
-		t.Fatalf("did not expect competing apiKeyHelper in settings: %#v", settings)
+	if got := settings["apiKeyHelper"]; got != "new-helper" {
+		t.Fatalf("apiKeyHelper = %v", got)
 	}
 	if got, _ := settings["model"].(string); got != "openai/gpt-5" {
 		t.Fatalf("settings.model = %q", got)
@@ -760,7 +758,7 @@ func TestClaudeConfigureRejectsNullSettings(t *testing.T) {
 			t.Errorf("null config panicked: %v", recovered)
 		}
 	}()
-	if err := claudeWriteNativeConfig("https://gateway", "virtual-key", "model", nil); err == nil {
+	if err := claudeWriteHelperConfig("https://gateway", "helper", "model"); err == nil {
 		t.Fatal("null settings accepted")
 	}
 }

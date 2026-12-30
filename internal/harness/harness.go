@@ -13,16 +13,15 @@ import (
 
 // Harness defines a coding assistant CLI that Bifrost can launch and manage.
 type Harness struct {
-	ID           string
-	Label        string
-	Binary       string
-	InstallPkg   string
-	InstallURL   string // manual install instructions when InstallPkg is empty
-	VersionArgs  []string
-	BasePath     string
-	BaseURLEnv   string
-	APIKeyEnv    string
-	AuthTokenEnv string
+	ID          string
+	Label       string
+	Binary      string
+	InstallPkg  string
+	InstallURL  string // manual install instructions when InstallPkg is empty
+	VersionArgs []string
+	BasePath    string
+	BaseURLEnv  string
+	APIKeyEnv   string
 	// AgentTokenEnv is the environment variable through which this harness can
 	// send a Bifrost Enterprise agent bearer. Empty means the harness cannot use
 	// an SSO session directly and still requires a virtual key.
@@ -42,18 +41,14 @@ type Harness struct {
 	// WriteCommandConfig persists the connection with the arguments of a command
 	// that prints the current credential, so that none is stored.
 	WriteCommandConfig func(baseURL string, command []string, model string, models ModelLookup) error
-	// WriteHelperConfig persists the connection with a command that prints a
-	// current SSO token instead of a key. Empty means configure needs a
-	// virtual key.
+	// WriteHelperConfig persists the connection with a shell command that prints
+	// the current credential, so that none is stored.
 	WriteHelperConfig func(baseURL, helperCommand, model string) error
 	// PerEntryConfigure means configure has its own writer, which restores one
 	// entry of the agent's files, instead of WriteNativeConfig.
 	PerEntryConfigure bool
-	// TokenHelper means a launch hands the agent a command that prints a
-	// current SSO token, so the session can refresh it.
-	TokenHelper bool
 	// CredentialCommand means configure and launch store a command that prints
-	// the current credential in the agent's providers file.
+	// the current credential in the agent's settings.
 	CredentialCommand bool
 	// AuthCommandEnv is the variable through which a launch hands the agent the
 	// arguments of a command that prints the current credential, instead of the
@@ -64,7 +59,7 @@ type Harness struct {
 // SupportsConfigure reports whether configure can persist a connection for the
 // agent. Copilot has its own per-entry writer instead of WriteNativeConfig.
 func (h Harness) SupportsConfigure() bool {
-	return h.WriteNativeConfig != nil || h.WriteCommandConfig != nil || h.PerEntryConfigure
+	return h.WriteNativeConfig != nil || h.WriteCommandConfig != nil || h.WriteHelperConfig != nil || h.PerEntryConfigure
 }
 
 // UsesCredentialCommand reports whether configure stores a command that prints
@@ -92,7 +87,6 @@ var all = map[string]Harness{
 		BasePath:      "/anthropic",
 		BaseURLEnv:    "ANTHROPIC_BASE_URL",
 		APIKeyEnv:     anthropicKeyEnv,
-		AuthTokenEnv:  anthropicAuthEnv,
 		AgentTokenEnv: anthropicAuthEnv,
 		SupportsMCP:   true,
 		RunArgsForMod: func(model string) []string {
@@ -102,9 +96,8 @@ var all = map[string]Harness{
 			return []string{"--model", model}
 		},
 		PreLaunch:         claudePreLaunch,
-		WriteNativeConfig: claudeWriteNativeConfig,
 		WriteHelperConfig: claudeWriteHelperConfig,
-		TokenHelper:       true,
+		CredentialCommand: true,
 	},
 	"codex": {
 		ID:         "codex",

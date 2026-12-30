@@ -179,7 +179,7 @@ func ReleaseClaudeModels(path string, theirs, ours map[string]string, original [
 }
 
 // WriteClaudeModels applies the roles to a settings file already written by
-// claudeWriteNativeConfig and returns what Bifrost now owns there. A key in
+// claudeWriteHelperConfig and returns what Bifrost now owns there. A key in
 // managed that is no longer resolved, and still holds what Bifrost wrote,
 // reverts to its value in original (the pre-Bifrost file) as amended by inherited.
 func WriteClaudeModels(path, model string, roles, managed map[string]string, original []byte, inherited map[string]any) (map[string]string, error) {

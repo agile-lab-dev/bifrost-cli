@@ -123,7 +123,7 @@ func (l *launcher) chooseAndPrepare(ctx context.Context, request chooserRequest)
 		// so a rejected credential creates nothing, nor does one the agent
 		// cannot use.
 		if l.worktree != "" {
-			if _, err := runtime.PrepareLaunchAuthentication(h, a.agentToken(l.profile.ID), l.virtualKey); err != nil {
+			if err := runtime.CheckLaunchAuthentication(h, a.agentToken(l.profile.ID), l.virtualKey); err != nil {
 				request = chooserRequest{message: err.Error()}
 				continue
 			}
@@ -429,8 +429,7 @@ func (l *launcher) prepareLaunch(ctx context.Context, h harness.Harness, dir str
 	a := l.app
 	a.attachMCP(ctx, a.out, a.errOut, h, l.profile.BaseURL, l.virtualKey, dir)
 	agentToken := a.agentToken(l.profile.ID)
-	tokenHelperCommand, err := runtime.PrepareLaunchAuthentication(h, agentToken, l.virtualKey)
-	if err != nil {
+	if err := runtime.CheckLaunchAuthentication(h, agentToken, l.virtualKey); err != nil {
 		return nil, err
 	}
 
@@ -440,7 +439,7 @@ func (l *launcher) prepareLaunch(ctx context.Context, h harness.Harness, dir str
 
 	return &runtime.LaunchSpec{
 		Harness: h, BaseURL: l.profile.BaseURL, VirtualKey: l.virtualKey, AgentToken: agentToken,
-		Context: l.profile.ID, StatePath: a.statePath, TokenHelperCommand: tokenHelperCommand,
+		Context: l.profile.ID, StatePath: a.statePath,
 		Model: l.selection.Model, ClaudeModels: l.profile.ClaudeModels,
 		Dir: dir, Models: models,
 	}, nil

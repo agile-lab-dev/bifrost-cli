@@ -63,69 +63,67 @@ func claudeTokenHelper(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return runtime.BuildCommandString(executable, "--context", "test", "auth", "print-token")
+	return runtime.BuildCommandString(runtime.AuthCommand(executable, "test", "")...)
 }
 
-func TestConfigureClaudeWithSSOStoresNoCredential(t *testing.T) {
-	f := newClaudeSSOFixture(t)
-	f.secrets["test:agent-token"] = "sso-session-token"
-	f.secrets["test:virtual-key"] = "sk-bf-stored"
-	body, helper, env := f.configure()
-	if helper != claudeTokenHelper(t) {
-		t.Errorf("apiKeyHelper = %v", helper)
-	}
-	if _, ok := env["ANTHROPIC_AUTH_TOKEN"]; ok || strings.Contains(body, "sso-session-token") || strings.Contains(body, "sk-bf-stored") {
-		t.Errorf("settings hold a credential: %s", body)
-	}
-}
-
-func TestConfigureClaudeSwitchesBetweenSSOAndVirtualKey(t *testing.T) {
-	f := newClaudeSSOFixture(t)
-	original := []byte(`{"theme":"dark"}`)
-	if err := os.MkdirAll(filepath.Dir(f.path), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(f.path, original, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	f.secrets["test:virtual-key"] = "sk-bf-stored"
-	if _, helper, env := f.configure(); helper != nil || env["ANTHROPIC_AUTH_TOKEN"] != "sk-bf-stored" {
-		t.Fatalf("virtual key: helper = %v, env = %v", helper, env)
-	}
-	f.secrets["test:agent-token"] = "sso-session-token"
-	if _, helper, env := f.configure(); helper == nil || env["ANTHROPIC_AUTH_TOKEN"] != nil {
-		t.Fatalf("SSO: helper = %v, env = %v", helper, env)
-	}
-	delete(f.secrets, "test:agent-token")
-	if _, helper, env := f.configure(); helper != nil || env["ANTHROPIC_AUTH_TOKEN"] != "sk-bf-stored" {
-		t.Fatalf("back to the key: helper = %v, env = %v", helper, env)
-	}
-	if err := f.run("unconfigure", "claude"); err != nil {
-		t.Fatal(err)
-	}
-	if restored, err := os.ReadFile(f.path); err != nil || !bytes.Equal(restored, original) {
-		t.Fatalf("restored = %q, %v", restored, err)
-	}
-}
-
-// The helper reads the context's stored session and its saved URL, so neither an
-// environment token nor another URL can use it.
-func TestConfigureClaudeWithoutUsableSession(t *testing.T) {
-	for name, test := range map[string]struct {
-		token, envToken string
-		args            []string
-	}{
-		"environment token only": {envToken: "sso-env-token"},
-		"other gateway URL":      {token: "sso-session-token", args: []string{"--context", "test", "--base-url", "https://other.example"}},
-		"no credential":          {},
+func TestConfigureClaudeStoresNoCredential(t *testing.T) {
+	for name, stored := range map[string]map[string]string{
+		"virtual key": {"test:virtual-key": "sk-bf-stored"},
+		"SSO session": {"test:agent-token": "sso-session-token"},
+		"both":        {"test:agent-token": "sso-session-token", "test:virtual-key": "sk-bf-stored"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newClaudeSSOFixture(t)
-			t.Setenv("BIFROST_AGENT_TOKEN", test.envToken)
-			if test.token != "" {
-				f.secrets["test:agent-token"] = test.token
+			original := []byte(`{"env":{"ANTHROPIC_AUTH_TOKEN":"old-key"}}`)
+			if err := os.MkdirAll(filepath.Dir(f.path), 0o700); err != nil {
+				t.Fatal(err)
 			}
-			err := f.run(append(test.args, "configure", "claude")...)
+			if err := os.WriteFile(f.path, original, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			for key, value := range stored {
+				f.secrets[key] = value
+			}
+			body, helper, env := f.configure()
+			if helper != claudeTokenHelper(t) || env["ANTHROPIC_AUTH_TOKEN"] != "" {
+				t.Fatalf("helper = %v, env = %v", helper, env)
+			}
+			for _, secret := range []string{"sk-bf-stored", "sso-session-token", "old-key"} {
+				if strings.Contains(body, secret) {
+					t.Errorf("settings hold %q: %s", secret, body)
+				}
+			}
+			if err := f.run("unconfigure", "claude"); err != nil {
+				t.Fatal(err)
+			}
+			if restored, err := os.ReadFile(f.path); err != nil || !bytes.Equal(restored, original) {
+				t.Fatalf("restored = %q, %v", restored, err)
+			}
+		})
+	}
+}
+
+// The helper reads the context's credential, so it must not reach another gateway.
+func TestConfigureClaudeRefusesAnotherGateway(t *testing.T) {
+	f := newClaudeSSOFixture(t)
+	f.secrets["test:virtual-key"] = "sk-bf-stored"
+	err := f.run("--context", "test", "--base-url", "https://other.example", "configure", "claude")
+	if err == nil || !strings.Contains(err.Error(), "--base-url") {
+		t.Fatalf("err = %v", err)
+	}
+	if _, err := os.Stat(f.path); !os.IsNotExist(err) {
+		t.Fatalf("settings were written: %v", err)
+	}
+}
+
+// The helper reads the context's stored session, so an environment token cannot
+// use it.
+func TestConfigureClaudeWithoutUsableSession(t *testing.T) {
+	for name, envToken := range map[string]string{"environment token only": "sso-env-token", "no credential": ""} {
+		t.Run(name, func(t *testing.T) {
+			f := newClaudeSSOFixture(t)
+			t.Setenv("BIFROST_AGENT_TOKEN", envToken)
+			err := f.run("configure", "claude")
 			if err == nil || !strings.Contains(err.Error(), "auth login") || !strings.Contains(err.Error(), "set-virtual-key") {
 				t.Fatalf("err = %v", err)
 			}

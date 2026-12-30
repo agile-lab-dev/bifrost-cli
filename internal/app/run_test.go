@@ -538,7 +538,7 @@ func TestRunChangesGatewayURL(t *testing.T) {
 			if len(f.store) != 0 {
 				t.Errorf("session kept: %v", f.store)
 			}
-			if got := f.specs[0]; got.BaseURL != "https://new.example" || got.AgentToken != "" || got.TokenHelperCommand != "" {
+			if got := f.specs[0]; got.BaseURL != "https://new.example" || got.AgentToken != "" {
 				t.Errorf("launch spec = %+v", got)
 			}
 			if got := f.state().ProfileByID("default").BaseURL; got != "https://new.example" {
@@ -690,10 +690,6 @@ func TestRunLaunchesWithEnterpriseSession(t *testing.T) {
 	f := newRunFixture(t, Options{})
 	signedIn(t, f)
 	f.choosers = []chooserStep{pick(choice{harness: "claude"}), pick(choice{harness: "antigravity"})}
-	executable, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	f.run()
 
@@ -701,7 +697,7 @@ func TestRunLaunchesWithEnterpriseSession(t *testing.T) {
 		t.Errorf("chooser = %+v", got)
 	}
 	spec := f.specs[0]
-	if spec.AgentToken != "ck-bf-agent-old" || spec.TokenHelperCommand != cliruntime.BuildCommandString(executable, "auth", "print-token") {
+	if spec.AgentToken != "ck-bf-agent-old" {
 		t.Errorf("launch spec = %+v", spec)
 	}
 	// Antigravity cannot use the session without a virtual key, so it is not launched.

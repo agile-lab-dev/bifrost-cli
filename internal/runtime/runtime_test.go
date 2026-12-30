@@ -10,11 +10,12 @@ import (
 	"testing"
 
 	"github.com/maximhq/bifrost/cli/internal/config"
+	"github.com/maximhq/bifrost/cli/internal/envvar"
 	"github.com/maximhq/bifrost/cli/internal/harness"
 	"github.com/maximhq/bifrost/cli/internal/testenv"
 )
 
-func TestBuildEnvUsesAgentTokenWithoutLeakingCompetingClaudeKey(t *testing.T) {
+func TestBuildEnvLeavesClaudeCredentialsEmpty(t *testing.T) {
 	t.Setenv("ANTHROPIC_API_KEY", "provider-key-from-shell")
 	t.Setenv("ANTHROPIC_AUTH_TOKEN", "stale-token-from-shell")
 	claude, _ := harness.Get("claude")
@@ -24,8 +25,8 @@ func TestBuildEnvUsesAgentTokenWithoutLeakingCompetingClaudeKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := environmentValue(env, "ANTHROPIC_AUTH_TOKEN"); got != "ck-bf-agent-current" {
-		t.Fatalf("ANTHROPIC_AUTH_TOKEN = %q", got)
+	if got := environmentValue(env, "ANTHROPIC_AUTH_TOKEN"); got != "" {
+		t.Fatalf("ANTHROPIC_AUTH_TOKEN = %q, want empty", got)
 	}
 	if got := environmentValue(env, "ANTHROPIC_API_KEY"); got != "" {
 		t.Fatalf("ANTHROPIC_API_KEY = %q, want empty", got)
@@ -40,8 +41,7 @@ func TestPrepareCommandUsesTemporaryClaudeTokenHelper(t *testing.T) {
 	t.Setenv("ANTHROPIC_AUTH_TOKEN", "stale-token-from-shell")
 	claude, _ := harness.Get("claude")
 	prepared, err := PrepareCommand(context.Background(), LaunchSpec{
-		Harness: claude, BaseURL: "https://gateway.example", AgentToken: "ck-bf-agent-current",
-		TokenHelperCommand: "'/opt/bifrost cli' auth print-token",
+		Harness: claude, BaseURL: "https://gateway.example", Context: "work", AgentToken: "ck-bf-agent-current",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -64,7 +64,7 @@ func TestPrepareCommandUsesTemporaryClaudeTokenHelper(t *testing.T) {
 	if err := json.Unmarshal(body, &settings); err != nil {
 		t.Fatal(err)
 	}
-	if got := *settings.APIKeyHelper; got != "'/opt/bifrost cli' auth print-token" {
+	if got := *settings.APIKeyHelper; got != helperCommand(t, "work", "https://gateway.example") {
 		t.Fatalf("apiKeyHelper = %q", got)
 	}
 	if got := environmentValue(prepared.Cmd.Env, "ANTHROPIC_AUTH_TOKEN"); got != "" {
@@ -131,7 +131,7 @@ func TestProjectLaunchIsolation(t *testing.T) {
 	agent, _ := harness.Get("claude")
 	var paths []string
 	for _, project := range []string{"alpha", "beta"} {
-		prepared, err := PrepareCommand(context.Background(), LaunchSpec{Harness: agent, BaseURL: "https://gateway.example/prefix", Project: config.Project{Name: project}, TokenHelperCommand: "bifrost auth print-token"})
+		prepared, err := PrepareCommand(context.Background(), LaunchSpec{Harness: agent, BaseURL: "https://gateway.example/prefix", Project: config.Project{Name: project}, VirtualKey: "launch-vk"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -153,7 +153,7 @@ func TestProjectLaunchIsolation(t *testing.T) {
 		if settings.Env["ANTHROPIC_CUSTOM_HEADERS"] != want || environmentValue(prepared.Cmd.Env, "ANTHROPIC_CUSTOM_HEADERS") != want {
 			t.Fatalf("wrong headers: %s", body)
 		}
-		if settings.APIKeyHelper != "bifrost auth print-token" {
+		if settings.APIKeyHelper != helperCommand(t, "", "https://gateway.example/prefix") {
 			t.Fatal("lost helper")
 		}
 	}
@@ -244,5 +244,30 @@ func TestPrepareCommandPassesModelsToPreLaunch(t *testing.T) {
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("models = %+v, want %+v", got, want)
+	}
+}
+
+// The credential command reads these variables before the keyring, so one that
+// the launch did not select must not reach it.
+func TestBuildEnvDropsCredentialsTheLaunchDidNotSelect(t *testing.T) {
+	claude, _ := harness.Get("claude")
+	for name, test := range map[string]struct{ exported, selected, want string }{
+		"another":      {"sk-bf-other", "sk-bf-chosen", ""},
+		"none chosen":  {"sk-bf-other", "", ""},
+		"the selected": {"sk-bf-chosen", "sk-bf-chosen", "sk-bf-chosen"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv(envvar.VirtualKey, test.exported)
+			t.Setenv(envvar.AgentToken, test.exported)
+			env, err := BuildEnv(LaunchSpec{Harness: claude, BaseURL: "https://gateway.example", VirtualKey: test.selected, AgentToken: test.selected})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, variable := range []string{envvar.VirtualKey, envvar.AgentToken} {
+				if got := environmentValue(env, variable); got != test.want {
+					t.Errorf("%s = %q, want %q", variable, got, test.want)
+				}
+			}
+		})
 	}
 }

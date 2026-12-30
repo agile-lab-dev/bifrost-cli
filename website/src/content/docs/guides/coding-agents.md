@@ -86,10 +86,28 @@ or a default.
 
 An existing `opencode.jsonc` is written instead of `opencode.json`.
 
-Signed in with SSO, `configure claude` stores no credential: Claude Code runs
-`bifrost --context <id> auth print-token` as its `apiKeyHelper`. It needs that
-`bifrost` binary and the session, so rerun `configure claude` after moving the
-binary. It does not work with a custom `BIFROST_STATE_PATH`.
+`configure claude` and `bifrost claude` store no credential. Claude Code runs
+`bifrost auth print-token --allow-virtual-key` as its `apiKeyHelper`: it prints
+the SSO token, otherwise the virtual key. So a configured Claude Code needs that
+`bifrost` binary, and an unlocked keyring or `BIFROST_VIRTUAL_KEY`. Rerun
+`configure claude` after moving the binary. It does not work with a custom
+`BIFROST_STATE_PATH`. `configure claude` sets `ANTHROPIC_AUTH_TOKEN` and
+`ANTHROPIC_API_KEY` to empty in `settings.json`, so a key exported in your shell
+does not replace the helper's. It refuses a `--base-url` other than the selected
+context's URL. Rerun `configure claude` after you change that URL: until then
+Claude Code calls the old gateway with the context's current credential.
+
+Claude Code's bare mode ignores the helper in your settings. Start it with one of:
+
+```bash
+claude --bare --settings ~/.claude/settings.json
+bifrost claude -- --bare
+```
+
+A Claude Code configured by an earlier version keeps its key in `settings.json`
+until you rerun `configure claude` or `unconfigure claude`. The launcher's MCP
+attach still passes the virtual key to `claude mcp add-json`, which saves it in
+Claude Code's own files.
 
 `configure pi` stores no credential, with SSO or a virtual key. It adds the
 extension `extensions/bifrost-auth.ts`, which runs
