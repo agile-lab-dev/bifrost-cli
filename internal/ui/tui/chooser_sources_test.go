@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -43,5 +44,20 @@ func TestSummaryNamesTheSourceUntilTheValueIsEdited(t *testing.T) {
 	m.chosen.Model = "p/new"
 	if view := ansi.Strip(m.View()); strings.Contains(view, "from BIFROST_MODEL") {
 		t.Errorf("view:\n%s", view)
+	}
+}
+
+// AC-7: the first run has a virtual key screen too.
+func TestFirstRunWithoutAContextHasNoKeyScreen(t *testing.T) {
+	m := newChooserModel(ChooserConfig{
+		Saved:        Selection{BaseURL: "https://gw.example"},
+		Harnesses:    []HarnessOption{{ID: "codex", Label: "Codex"}},
+		SavesNothing: true,
+	})
+	if next, _ := m.updateHarness("esc"); next.phase == phaseVirtualKey {
+		t.Error("esc opens the virtual key screen")
+	}
+	if next, _ := m.open(phaseBaseURL).updateBaseURL(tea.KeyMsg{Type: tea.KeyEnter}); next.phase != phaseHarness {
+		t.Errorf("enter on the URL opens phase %d", next.phase)
 	}
 }

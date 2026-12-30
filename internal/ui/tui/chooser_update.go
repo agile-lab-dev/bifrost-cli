@@ -162,6 +162,9 @@ func (m chooserModel) updateBaseURL(msg tea.KeyMsg) (chooserModel, tea.Cmd) {
 		if !ok {
 			return next, nil
 		}
+		if !next.stores() {
+			return next.open(phaseHarness), nil // no context takes no key
+		}
 		return next.open(phaseVirtualKey), nil
 	}
 	return m.typeInField(fieldBaseURL, msg)
@@ -205,6 +208,9 @@ func (m chooserModel) updateHarness(s string) (chooserModel, tea.Cmd) {
 		}
 		return m.openPicker("")
 	case "esc", "q":
+		if !m.stores() {
+			return m.step(phaseBaseURL), nil
+		}
 		return m.step(phaseVirtualKey), nil
 	}
 	return m, nil
