@@ -5,10 +5,11 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"slices"
+	"reflect"
 	"strings"
 	"testing"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 )
 
@@ -140,27 +141,48 @@ func TestGatewayDotNamesTheAnswer(t *testing.T) {
 	}
 }
 
-// Every letter on the screen is bound, and the highlight reaches every row.
+// The letter beside a row does what enter does there, and the highlight reaches
+// every row.
 func TestReadyRowsShowTheirKeys(t *testing.T) {
-	m := start(fullChooser(t, Gateway{Status: GatewayAccepted, SSO: true}))
-	for _, r := range m.visibleRows() {
-		if r.section != sectionStart && !slices.ContainsFunc(readyKeys(), func(k readyKey) bool { return slices.Contains(k.keys, r.key) }) {
-			t.Errorf("%s shows %q, which is not a key", r.label, r.key)
+	c := testChooser{start(fullChooser(t, Gateway{Status: GatewayAccepted, SSO: true}))}
+	press := func(key string) (chooserState, tea.Msg) {
+		next, cmd := c.Update(keyMsg(key))
+		var answer tea.Msg
+		if cmd != nil {
+			answer = cmd()
 		}
-		if m.currentSummaryAction() != r.action {
-			t.Errorf("highlight is on %d, want %s", m.currentSummaryAction(), r.label)
+		return (&testChooser{next.(chooserModel)}).state(cmd), answer
+	}
+	for _, r := range c.visibleRows() {
+		if c.currentSummaryAction() != r.action {
+			t.Errorf("highlight is on %d, want %s", c.currentSummaryAction(), r.label)
 		}
 		label := r.label
 		if r.section >= sectionLinks {
 			label = "● " + r.key + " " + r.label // one of several on its line
 		}
-		if !strings.Contains(row(m, label), "● ") {
-			t.Errorf("%s is not marked:\n%s", r.label, m.View())
+		if !strings.Contains(row(c.chooserModel, label), "● ") {
+			t.Errorf("%s is not marked:\n%s", r.label, c.View())
 		}
-		m = pressKeys(m, "down")
+		if r.section != sectionStart {
+			byEnter, enterAnswer := press("enter")
+			byKey, keyAnswer := press(r.key)
+			if byKey != byEnter || !reflect.DeepEqual(keyAnswer, enterAnswer) {
+				t.Errorf("%s: %q gives %+v %v, enter %+v %v", r.label, r.key, byKey, keyAnswer, byEnter, enterAnswer)
+			}
+		}
+		c.chooserModel = pressKeys(c.chooserModel, "down")
 	}
-	if m.currentSummaryAction() != summaryActionLaunch {
+	if c.currentSummaryAction() != summaryActionLaunch {
 		t.Error("down does not wrap to Start")
+	}
+}
+
+func TestReadyLabelsFitTheirColumn(t *testing.T) {
+	for _, r := range summaryRows() {
+		if len(r.label) >= labelWidth {
+			t.Errorf("%q does not fit in %d columns", r.label, labelWidth)
+		}
 	}
 }
 

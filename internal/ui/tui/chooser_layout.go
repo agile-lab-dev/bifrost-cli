@@ -47,6 +47,21 @@ func dropBlankLines(block string, n int) string {
 	return strings.Join(lines, "\n")
 }
 
+// wrapItems joins items with separator, and breaks the line before one that
+// would pass width.
+func wrapItems(items []string, separator string, width int) string {
+	lines := []string{items[0]}
+	for _, item := range items[1:] {
+		last := &lines[len(lines)-1]
+		if lipgloss.Width(*last+separator+item) > width {
+			lines = append(lines, item)
+			continue
+		}
+		*last += separator + item
+	}
+	return strings.Join(lines, "\n")
+}
+
 // homeAsTilde shortens a path in the user's home directory.
 func homeAsTilde(path string) string {
 	home, err := os.UserHomeDir()
@@ -72,21 +87,7 @@ func centerBlock(block string, width int) string {
 // line, calculates padding to center that width, then applies the same padding
 // to every line so the block stays left-aligned internally.
 func centerBlockLeft(block string, width int) string {
-	lines := strings.Split(block, "\n")
-	maxW := 0
-	for _, line := range lines {
-		if vw := lipgloss.Width(line); vw > maxW {
-			maxW = vw
-		}
-	}
-	if maxW >= width {
-		return block
-	}
-	pad := strings.Repeat(" ", (width-maxW)/2)
-	for i, line := range lines {
-		lines[i] = pad + line
-	}
-	return strings.Join(lines, "\n")
+	return indent(block, max(0, (width-lipgloss.Width(block))/2))
 }
 
 // centerLine pads a single line with leading spaces to center it within width.

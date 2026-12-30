@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
 	"github.com/maximhq/bifrost/cli/internal/harness"
 )
 
@@ -90,12 +89,7 @@ func (m chooserModel) viewVirtualKey(body *strings.Builder, st chooserStyles) (t
 func (m chooserModel) viewHarness(body *strings.Builder, st chooserStyles, w int) (title, footer string) {
 	body.WriteString("\n")
 	for i, ho := range m.cfg.Harnesses {
-		cursor := "  "
-		style := st.label
-		if i == m.harnessIdx {
-			cursor = cursorMark()
-			style = lipgloss.NewStyle().Bold(true)
-		}
+		cursor, style := listCursor(st, i == m.harnessIdx)
 		status := st.brand.Render("installed")
 		if !ho.Installed {
 			status = st.hint.Render("not installed")
@@ -130,12 +124,7 @@ func (m chooserModel) viewModelPicker(body *strings.Builder, st chooserStyles, w
 // viewClaudeModels renders the Claude role models popup.
 func (m chooserModel) viewClaudeModels(body *strings.Builder, st chooserStyles, w int) (title, footer string) {
 	for i, role := range harness.ClaudeRoleValues(m.chosen.Model, m.chosen.ClaudeModels) {
-		cursor := "  "
-		style := st.label
-		if i == m.roleIdx {
-			cursor = cursorMark()
-			style = lipgloss.NewStyle().Bold(true)
-		}
+		cursor, style := listCursor(st, i == m.roleIdx)
 		value := role.Model
 		switch {
 		case value == "":

@@ -22,6 +22,14 @@ func headingStyle() lipgloss.Style {
 // cursorMark is the disc before the highlighted row of a screen or list.
 func cursorMark() string { return lipgloss.NewStyle().Foreground(logo.InkColor).Render("●") + " " }
 
+// listCursor is the marker and the text style of a list row.
+func listCursor(st chooserStyles, selected bool) (string, lipgloss.Style) {
+	if selected {
+		return cursorMark(), lipgloss.NewStyle().Bold(true)
+	}
+	return "  ", st.label
+}
+
 // newChooserStyles returns the colours of the chooser.
 func newChooserStyles() chooserStyles {
 	return chooserStyles{
@@ -33,7 +41,7 @@ func newChooserStyles() chooserStyles {
 		brand:      lipgloss.NewStyle().Foreground(logo.BrandColor),
 		blocked:    lipgloss.NewStyle().Foreground(lipgloss.Color("238")).Strikethrough(true),
 		success:    lipgloss.NewStyle().Foreground(lipgloss.Color("28")),
-		button:     lipgloss.NewStyle().Bold(true).Background(logo.BrandColor).Foreground(lipgloss.Color("#0e1f53")),
+		button:     lipgloss.NewStyle().Bold(true).Background(logo.BrandColor).Foreground(lipgloss.Color(logo.InkColor.Light)),
 
 		buttonPending: lipgloss.NewStyle().Background(lipgloss.Color("238")).Foreground(lipgloss.Color("250")),
 	}
@@ -106,12 +114,7 @@ func (m chooserModel) writeViewNotices(body *strings.Builder, st chooserStyles, 
 	if updateVersion := strings.TrimSpace(m.cfg.UpdateVersion); updateVersion != "" {
 		offer := st.accent.Render("Update available: ") + st.hint.Render("bifrost "+updateVersion)
 		if !m.typing() { // where y is a letter
-			key := st.accent.Render("press y to update now")
-			separator := "  "
-			if lipgloss.Width(offer+separator+key) > w {
-				separator = "\n"
-			}
-			offer += separator + key
+			offer = wrapItems([]string{offer, st.accent.Render("press y to update now")}, "  ", w)
 		}
 		body.WriteString(offer + "\n\n")
 	}
