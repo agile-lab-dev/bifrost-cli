@@ -45,6 +45,25 @@ func TestCollectOperationsClassifiesDestructiveOperations(t *testing.T) {
 	}
 }
 
+func TestCollectOperationsReadsDestructiveMarkers(t *testing.T) {
+	var document openAPIDocument
+	body := `{"paths":{
+		"/vault/flush-cache":{"post":{"operationId":"flushVaultCache","x-bifrost-destructive":true}},
+		"/routing/clear":{"post":{"operationId":"clearRouting","x-cli-destructive":true}}}}`
+	if err := json.Unmarshal([]byte(body), &document); err != nil {
+		t.Fatal(err)
+	}
+	operations, err := collectOperations(document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, operation := range operations {
+		if !operation.Destructive {
+			t.Errorf("%s was not classified as destructive", operation.ID)
+		}
+	}
+}
+
 func TestGeneratedCatalogIsCurrent(t *testing.T) {
 	var document openAPIDocument
 	for _, path := range []string{"../openapi.json", "../management.json"} {

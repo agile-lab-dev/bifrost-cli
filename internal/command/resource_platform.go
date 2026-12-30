@@ -61,7 +61,7 @@ var platformResources = map[string]resourceDescriptor{
 		"dropped":            {Method: http.MethodGet, Path: "/api/logs/dropped", Auth: client.AuthManagement},
 		"session":            {Method: http.MethodGet, Path: "/api/logs/sessions/{session_id}", Arguments: []string{"session-id"}, Auth: client.AuthManagement},
 		"session-summary":    {Method: http.MethodGet, Path: "/api/logs/sessions/{session_id}/summary", Arguments: []string{"session-id"}, Auth: client.AuthManagement},
-		"recalculate-cost":   {Method: http.MethodPost, Path: "/api/logs/recalculate-cost", Auth: client.AuthManagement, AcceptsBody: true},
+		"recalculate-cost":   {Method: http.MethodPost, Path: "/api/logs/recalculate-cost", Auth: client.AuthManagement, AcceptsBody: true, Destructive: true},
 		"recalculate-status": {Method: http.MethodGet, Path: "/api/logs/recalculate-cost/status", Auth: client.AuthManagement},
 		"recalculate-cancel": {Method: http.MethodPost, Path: "/api/logs/recalculate-cost/cancel", Auth: client.AuthManagement, Destructive: true},
 		"delete":             {Method: http.MethodDelete, Path: "/api/logs", Auth: client.AuthManagement, AcceptsBody: true, NeedsBody: true, Destructive: true},
@@ -76,7 +76,7 @@ var platformResources = map[string]resourceDescriptor{
 	}},
 	"mcp-clients": {Description: "manage MCP client connections", Actions: map[string]resourceAction{
 		"refresh-tools":   {Method: http.MethodPost, Path: "/api/mcp/client/{id}/refresh-tools", Auth: client.AuthManagement, Arguments: []string{"id"}},
-		"reregister":      {Method: http.MethodPost, Path: "/api/mcp/client/{id}/reregister", Auth: client.AuthManagement, Arguments: []string{"id"}},
+		"reregister":      {Method: http.MethodPost, Path: "/api/mcp/client/{id}/reregister", Auth: client.AuthManagement, Arguments: []string{"id"}, Destructive: true},
 		"openapi-spec":    {Method: http.MethodGet, Path: "/api/mcp/client/{id}/openapi-spec", Auth: client.AuthManagement, Arguments: []string{"id"}},
 		"preview-openapi": {Method: http.MethodPost, Path: "/api/mcp/openapi/preview", Auth: client.AuthManagement, AcceptsBody: true, NeedsBody: true},
 
@@ -85,7 +85,7 @@ var platformResources = map[string]resourceDescriptor{
 		"update":                {Method: http.MethodPut, Path: "/api/mcp/client/{id}", Arguments: []string{"id"}, Auth: client.AuthManagement, AcceptsBody: true, NeedsBody: true},
 		"delete":                {Method: http.MethodDelete, Path: "/api/mcp/client/{id}", Arguments: []string{"id"}, Auth: client.AuthManagement, Destructive: true},
 		"reconnect":             {Method: http.MethodPost, Path: "/api/mcp/client/{id}/reconnect", Arguments: []string{"id"}, Auth: client.AuthManagement},
-		"reauthorize":           {Method: http.MethodPost, Path: "/api/mcp/client/{id}/reauthorize", Arguments: []string{"id"}, Auth: client.AuthManagement},
+		"reauthorize":           {Method: http.MethodPost, Path: "/api/mcp/client/{id}/reauthorize", Arguments: []string{"id"}, Auth: client.AuthManagement, Destructive: true},
 		"complete-oauth":        {Method: http.MethodPost, Path: "/api/mcp/client/{id}/complete-oauth", Arguments: []string{"id"}, Auth: client.AuthManagement, AcceptsBody: true, NeedsBody: true},
 		"initiate-verification": {Method: http.MethodPost, Path: "/api/mcp/client/{id}/initiate-verification", Arguments: []string{"id"}, Auth: client.AuthManagement, AcceptsBody: true},
 		"verify-headers":        {Method: http.MethodPost, Path: "/api/mcp/client/{id}/verify-headers", Arguments: []string{"id"}, Auth: client.AuthManagement, AcceptsBody: true, NeedsBody: true},

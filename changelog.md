@@ -1,3 +1,4 @@
+[fix]: `mcp-clients reauthorize`, `mcp-clients reregister`, `access-profiles propagate`, `access-profiles deactivate`, `logs recalculate-cost` and the `api call` of every operation the gateway marks destructive, `redeliverWebhook` and `flushVaultCache` included, now require `--yes` (breaking change); add it to scripts that run them
 [fix]: `skills bump-all-version` accepts the `--body` or `--file` that the gateway requires, and no longer sends a request without it
 [fix]: `bifrost config set base-url` signs out of Enterprise SSO at the old gateway first, so the new one never receives its token; when the session cannot be cleared, the URL does not change; an invalid URL is refused
 [fix]: a directory listed in `.worktreeinclude` that git does not ignore itself has its ignored files copied into the new worktree, instead of being skipped silently
