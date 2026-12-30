@@ -142,6 +142,9 @@ fake gateway. Windows is not verified.
 - `--settings` beats `settings.json`, and an empty `env` value or `apiKeyHelper`
   switches off the saved one. A hook in both files runs once.
 - `--settings` must precede a subcommand. Given twice, the last one wins.
+- Checked December 30, 2026: an `apiKeyHelper` output is sent as `Authorization: Bearer` and `x-api-key`. A shell
+  `ANTHROPIC_AUTH_TOKEN` replaces the first and `ANTHROPIC_API_KEY` the second, unless `env` in `settings.json` sets
+  that variable to empty.
 
 ## Regression checks
 

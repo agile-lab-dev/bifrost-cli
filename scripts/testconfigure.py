@@ -104,7 +104,9 @@ class CLIProcessTests(unittest.TestCase):
         else:
             cfg = json.loads(paths[0].read_text())
             if agent == "claude":
-                self.assertEqual(cfg["env"]["ANTHROPIC_AUTH_TOKEN"], KEY)
+                self.assertEqual(cfg["env"]["ANTHROPIC_AUTH_TOKEN"], "")
+                self.assertIn("print-token", cfg["apiKeyHelper"])
+                self.assertNotIn(KEY, paths[0].read_text())
                 self.assertEqual(cfg["env"]["ANTHROPIC_BASE_URL"], "http://127.0.0.1:1/anthropic")
             elif agent == "opencode":
                 self.assertEqual(cfg["model"], "bifrost/" + model)

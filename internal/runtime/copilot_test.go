@@ -136,8 +136,7 @@ func TestCopilotLaunchStoresNoCredential(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			spec, _ := copilotSpec(t)
 			spec.Context, spec.VirtualKey, spec.AgentToken = credential.context, credential.virtualKey, credential.agentToken
-			var err error
-			if spec.TokenHelperCommand, err = PrepareLaunchAuthentication(spec.Harness, spec.AgentToken, spec.VirtualKey); err != nil {
+			if err := CheckLaunchAuthentication(spec.Harness, spec.AgentToken, spec.VirtualKey); err != nil {
 				t.Fatal(err)
 			}
 			prepared, _, body, parsed := prepareCopilot(t, spec)

@@ -30,7 +30,11 @@ func claudeLaunchSettings(spec LaunchSpec, env, managed []string) (rest []string
 	for _, name := range append([]string{"ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY"}, managed...) {
 		launch[name] = lookupEnv(env, name)
 	}
-	mergeSettings(settings, map[string]any{"apiKeyHelper": strings.TrimSpace(spec.TokenHelperCommand), "env": launch})
+	helper, err := launchHelperCommand(spec)
+	if err != nil {
+		return nil, "", nil, err
+	}
+	mergeSettings(settings, map[string]any{"apiKeyHelper": helper, "env": launch})
 
 	body, err := json.Marshal(settings)
 	if err != nil {

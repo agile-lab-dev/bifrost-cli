@@ -24,18 +24,15 @@ const claudeRoleEnv = envvar.ClaudeRoleEnv
 
 // LaunchSpec holds the parameters needed to launch a harness subprocess.
 type LaunchSpec struct {
-	Project    config.Project
-	Harness    harness.Harness
-	BaseURL    string
-	VirtualKey string
-	AgentToken string
-	Context    string
-	StatePath  string
-	// TokenHelperCommand is a secret-free command that prints a current agent
-	// access token. Claude receives it through a temporary --settings file.
-	TokenHelperCommand string
-	Model              string
-	ClaudeModels       map[string]string // per-role models; Claude only
+	Project      config.Project
+	Harness      harness.Harness
+	BaseURL      string
+	VirtualKey   string
+	AgentToken   string
+	Context      string
+	StatePath    string
+	Model        string
+	ClaudeModels map[string]string // per-role models; Claude only
 	// Dir is where the agent runs; empty means the current directory.
 	Dir  string
 	Args []string
@@ -60,7 +57,7 @@ func BuildEnv(spec LaunchSpec) ([]string, error) {
 		if env, err = setAuthCommand(spec, env); err != nil {
 			return nil, err
 		}
-	} else if strings.TrimSpace(spec.TokenHelperCommand) == "" && !spec.Harness.CredentialCommand {
+	} else if !spec.Harness.CredentialCommand {
 		agentToken := strings.TrimSpace(spec.AgentToken)
 		if agentToken != "" && spec.Harness.AgentTokenEnv != "" {
 			env = setEnv(env, spec.Harness.AgentTokenEnv, agentToken)
@@ -269,7 +266,7 @@ func applyPreLaunch(spec LaunchSpec, env []string) ([]string, func(), error) {
 		return nil, nil, fmt.Errorf("build endpoint for pre-launch: %w", err)
 	}
 	credential := strings.TrimSpace(spec.AgentToken)
-	if strings.TrimSpace(spec.TokenHelperCommand) != "" || spec.Harness.AgentTokenEnv == "" {
+	if spec.Harness.AgentTokenEnv == "" {
 		credential = ""
 	}
 	if credential == "" {
@@ -277,13 +274,8 @@ func applyPreLaunch(spec LaunchSpec, env []string) ([]string, func(), error) {
 	}
 	if spec.Harness.CredentialCommand {
 		// The agent's file gets a command that prints the credential instead.
-		command, err := launchAuthCommand(spec)
-		if err != nil {
+		if credential, err = launchHelperCommand(spec); err != nil {
 			return nil, nil, err
-		}
-		credential = ""
-		if len(command) > 0 {
-			credential = BuildCommandString(command...)
 		}
 	} else if credential == "" {
 		credential = "dummy-key"
@@ -305,27 +297,26 @@ func applyPreLaunch(spec LaunchSpec, env []string) ([]string, func(), error) {
 	return env, cleanup, nil
 }
 
-// PrepareLaunchAuthentication validates whether a harness can consume the
-// selected credential and creates Claude's refresh-aware token helper command.
-func PrepareLaunchAuthentication(agent harness.Harness, agentToken, virtualKey string) (string, error) {
-	agentToken = strings.TrimSpace(agentToken)
-	if agentToken == "" {
-		return "", nil
+// launchHelperCommand is launchAuthCommand as a shell command, or "" without a
+// credential.
+func launchHelperCommand(spec LaunchSpec) (string, error) {
+	command, err := launchAuthCommand(spec)
+	if err != nil || len(command) == 0 {
+		return "", err
 	}
-	if strings.TrimSpace(agent.AgentTokenEnv) == "" && strings.TrimSpace(virtualKey) == "" {
-		return "", fmt.Errorf("%s cannot use an Enterprise SSO agent token directly; configure a virtual key with 'bifrost auth set-virtual-key'", agent.Label)
-	}
-	if !agent.TokenHelper {
-		return "", nil
-	}
-	executable, err := os.Executable()
-	if err != nil {
-		return "", fmt.Errorf("resolve Bifrost executable for %s authentication: %w", agent.Label, err)
-	}
-	return BuildCommandString(executable, "auth", "print-token"), nil
+	return BuildCommandString(command...), nil
 }
 
-// prepareSettings hands the launch's settings and token helper to the harness.
+// CheckLaunchAuthentication reports whether a harness can consume the selected
+// credential.
+func CheckLaunchAuthentication(agent harness.Harness, agentToken, virtualKey string) error {
+	if strings.TrimSpace(agentToken) != "" && strings.TrimSpace(agent.AgentTokenEnv) == "" && strings.TrimSpace(virtualKey) == "" {
+		return fmt.Errorf("%s cannot use an Enterprise SSO agent token directly; configure a virtual key with 'bifrost auth set-virtual-key'", agent.Label)
+	}
+	return nil
+}
+
+// prepareSettings hands the launch's settings and credential helper to the harness.
 // It returns the arguments that do so and the agent arguments to pass on.
 func prepareSettings(spec LaunchSpec, env, managed []string) (settingsArgs, userArgs []string, cleanup func(), err error) {
 	switch {
@@ -338,8 +329,6 @@ func prepareSettings(spec LaunchSpec, env, managed []string) (settingsArgs, user
 	case spec.Harness.ID == "pi":
 		// -e loads the extension even with --no-extensions.
 		return []string{"-e", filepath.Join(lookupEnv(env, "PI_CODING_AGENT_DIR"), harness.PiExtensionName)}, spec.Args, nil, nil
-	case strings.TrimSpace(spec.TokenHelperCommand) != "":
-		return nil, nil, nil, fmt.Errorf("%s does not support a session token helper", spec.Harness.Label)
 	}
 	return nil, spec.Args, nil, nil
 }

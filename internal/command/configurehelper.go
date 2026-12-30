@@ -12,15 +12,13 @@ import (
 	"github.com/maximhq/bifrost/cli/internal/secrets"
 )
 
-// configureCredential returns how configure lets agent authenticate: a token
-// helper command, a credential command, or neither to store the virtual key.
-func (r *Runner) configureCredential(env *environment, agent harness.Harness) (string, []string, error) {
-	if agent.WriteCommandConfig != nil {
-		command, err := r.configureCommand(env, agent)
-		return "", command, err
+// configureCredential returns the credential command that configure stores for
+// agent, or nil when it stores the virtual key. It fails when there is neither.
+func (r *Runner) configureCredential(env *environment, agent harness.Harness) ([]string, error) {
+	if agent.UsesCredentialCommand() {
+		return r.configureCommand(env, agent)
 	}
-	helper, err := r.configureHelper(env, agent)
-	return helper, nil, err
+	return nil, requireVirtualKey(env)
 }
 
 // configureCommand returns the credential command that configure stores. It
@@ -65,29 +63,6 @@ func sameURL(a, b string) bool {
 
 // errNoInferenceCredential names both ways to get a credential.
 var errNoInferenceCredential = errors.New("a credential is required; run 'bifrost auth login' or 'bifrost auth set-virtual-key'")
-
-// configureHelper returns the token helper that configure stores for agent, or
-// "" when it stores the virtual key. It fails when there is neither.
-func (r *Runner) configureHelper(env *environment, agent harness.Harness) (string, error) {
-	if agent.WriteHelperConfig == nil {
-		return "", requireVirtualKey(env)
-	}
-	signedIn, err := r.hasContextSession(env)
-	if err != nil {
-		return "", err
-	}
-	if !signedIn {
-		if requireVirtualKey(env) != nil {
-			return "", errNoInferenceCredential
-		}
-		return "", nil
-	}
-	executable, err := os.Executable()
-	if err != nil {
-		return "", fmt.Errorf("resolve Bifrost executable for %s authentication: %w", agent.Label, err)
-	}
-	return runtime.BuildCommandString(executable, "--context", env.ProfileID, "auth", "print-token"), nil
-}
 
 // hasContextSession reports whether the context stores an SSO session for the
 // gateway being configured. A helper reads that session later, so a token from

@@ -1,7 +1,7 @@
 # ADR-0007: Configure Claude Code with a token helper
 
 **Date**: 2026-12-27
-**Status**: accepted
+**Status**: accepted, extended to virtual keys by [ADR-0014](0014-supply-claude-code-credentials-from-a-helper.md)
 **Deciders**: CLI maintainers
 
 ## Context

@@ -13,6 +13,7 @@ import (
 	"github.com/maximhq/bifrost/cli/internal/apis"
 	"github.com/maximhq/bifrost/cli/internal/config"
 	"github.com/maximhq/bifrost/cli/internal/harness"
+	"github.com/maximhq/bifrost/cli/internal/runtime"
 )
 
 // configureHarness explicitly writes reversible native configuration for an agent.
@@ -34,14 +35,14 @@ func (r *Runner) configureHarness(ctx context.Context, env *environment, args []
 		lookup = harness.Get
 	}
 	agent, ok := lookup(args[0])
-	if !ok || (agent.WriteNativeConfig == nil && agent.WriteCommandConfig == nil) {
+	if !ok || !agent.SupportsConfigure() {
 		return fmt.Errorf("agent %q does not support persistent Bifrost configuration", args[0])
 	}
 	options, err := r.parseConfigureFlags(env, agent.ID, args[1:])
 	if err != nil {
 		return err
 	}
-	helper, command, err := r.configureCredential(env, agent)
+	command, err := r.configureCredential(env, agent)
 	if err != nil {
 		return err
 	}
@@ -91,7 +92,7 @@ func (r *Runner) configureHarness(ctx context.Context, env *environment, args []
 		}
 	}
 	write := nativeWrite{
-		env: env, agent: agent, options: options, endpoint: endpoint, helper: helper, command: command,
+		env: env, agent: agent, options: options, endpoint: endpoint, command: command,
 		receiptPath: receiptPath, paths: paths, receipt: receipt, managed: managed,
 		models: r.modelLookup(ctx, env, options.project, nil),
 	}
@@ -177,7 +178,6 @@ type nativeWrite struct {
 	agent       harness.Harness
 	options     configureOptions
 	endpoint    string
-	helper      string   // token helper command, instead of the virtual key
 	command     []string // credential command, for an agent that runs one
 	receiptPath string
 	paths       []string
@@ -212,14 +212,14 @@ func (w nativeWrite) run() error {
 	return err
 }
 
-// writeNative stores the connection with the token helper or the virtual key.
+// writeNative stores the connection with the credential command or the virtual key.
 func (w nativeWrite) writeNative() error {
 	model := strings.TrimSpace(w.options.model)
 	if w.agent.WriteCommandConfig != nil {
 		return w.agent.WriteCommandConfig(w.endpoint, w.command, model, w.models)
 	}
-	if w.helper != "" {
-		return w.agent.WriteHelperConfig(w.endpoint, w.helper, model)
+	if w.agent.WriteHelperConfig != nil {
+		return w.agent.WriteHelperConfig(w.endpoint, runtime.BuildCommandString(w.command...), model)
 	}
 	return w.agent.WriteNativeConfig(w.endpoint, w.env.VirtualKey, model, w.models)
 }

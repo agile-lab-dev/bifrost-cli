@@ -15,3 +15,4 @@
 | [0011](0011-start-coding-agents-in-git-worktrees.md) | Start coding agents in git worktrees | accepted | 2026-12-29 |
 | [0012](0012-supply-pi-credentials-from-an-extension.md) | Supply Pi's credential from an extension | accepted | 2026-12-29 |
 | [0013](0013-supply-copilot-credentials-from-a-command.md) | Supply Copilot's credential from a command | accepted | 2026-12-29 |
+| [0014](0014-supply-claude-code-credentials-from-a-helper.md) | Supply Claude Code's credential from a helper | proposed | 2026-12-30 |

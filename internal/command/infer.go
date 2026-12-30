@@ -311,8 +311,7 @@ func (r *Runner) runHarness(ctx context.Context, env *environment, args []string
 	}
 	credentials := env.Client.CredentialsSnapshot()
 	agentToken := strings.TrimSpace(credentials.AgentToken)
-	tokenHelperCommand, err := runtime.PrepareLaunchAuthentication(agent, agentToken, credentials.VirtualKey)
-	if err != nil {
+	if err := runtime.CheckLaunchAuthentication(agent, agentToken, credentials.VirtualKey); err != nil {
 		return err
 	}
 	// The flow runs after the credential checks: a rejected credential creates
@@ -324,7 +323,7 @@ func (r *Runner) runHarness(ctx context.Context, env *environment, args []string
 	return runtime.RunInteractive(ctx, r.Out, r.ErrOut, runtime.LaunchSpec{
 		ClaudeModels: claudeModels(env),
 		Harness:      agent, BaseURL: env.Client.BaseURL, VirtualKey: env.VirtualKey, AgentToken: agentToken,
-		Context: launchContext(env), StatePath: env.StatePath, TokenHelperCommand: tokenHelperCommand,
+		Context: launchContext(env), StatePath: env.StatePath,
 		Project: project, Model: strings.TrimSpace(model), Dir: dir, Args: fs.Args(),
 		Models: r.modelLookup(ctx, env, project, models),
 	})

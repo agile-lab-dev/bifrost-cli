@@ -33,22 +33,11 @@ func claudePreLaunch(_, _, model string, _ ModelLookup) ([]string, func(), error
 	return env, func() {}, nil
 }
 
-// claudeWriteNativeConfig writes the bifrost endpoint, API key, and model
-// into Claude Code's settings file (~/.claude/settings.json) so the same
-// configuration is available when users launch Claude Code directly.
-func claudeWriteNativeConfig(baseURL, apiKey, model string, _ ModelLookup) error {
-	return claudeWriteSettings(baseURL, apiKey, "", model)
-}
-
-// claudeWriteHelperConfig is claudeWriteNativeConfig with a token helper in
-// place of a stored credential.
+// claudeWriteHelperConfig merges the bifrost endpoint, credential helper and
+// model into Claude Code's settings file (~/.claude/settings.json), preserving
+// any user-defined settings, so the same configuration is available when users
+// launch Claude Code directly. No credential is stored.
 func claudeWriteHelperConfig(baseURL, helperCommand, model string) error {
-	return claudeWriteSettings(baseURL, "", helperCommand, model)
-}
-
-// claudeWriteSettings merges the connection into the existing settings file,
-// preserving any user-defined settings. It stores apiKey or helperCommand.
-func claudeWriteSettings(baseURL, apiKey, helperCommand, model string) error {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return fmt.Errorf("resolve home dir: %w", err)
@@ -75,19 +64,15 @@ func claudeWriteSettings(baseURL, apiKey, helperCommand, model string) error {
 	}
 
 	envMap["ANTHROPIC_BASE_URL"] = baseURL
-	delete(envMap, "ANTHROPIC_API_KEY")
+	// Empty values keep a key exported in the shell from beating the helper.
+	envMap["ANTHROPIC_AUTH_TOKEN"] = ""
+	envMap["ANTHROPIC_API_KEY"] = ""
+	settings["apiKeyHelper"] = helperCommand
 	if _, exists := envMap["ENABLE_TOOL_SEARCH"]; !exists {
 		envMap["ENABLE_TOOL_SEARCH"] = "true"
 	}
 	if _, exists := envMap["CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY"]; !exists {
 		envMap["CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY"] = "1"
-	}
-	if helperCommand != "" {
-		delete(envMap, "ANTHROPIC_AUTH_TOKEN")
-		settings["apiKeyHelper"] = helperCommand
-	} else {
-		envMap["ANTHROPIC_AUTH_TOKEN"] = apiKey
-		delete(settings, "apiKeyHelper")
 	}
 	if model = strings.TrimSpace(model); model != "" {
 		for key, value := range claudeModelEnv(model, nil) {

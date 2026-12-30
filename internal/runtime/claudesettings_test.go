@@ -77,8 +77,8 @@ func TestClaudeLaunchWithVirtualKeyOverridesSavedGateway(t *testing.T) {
 	home := t.TempDir()
 	testenv.SetHome(t, home)
 	_, got := launchClaude(t, filepath.Join(home, ".claude"), LaunchSpec{VirtualKey: "launch-vk"})
-	checkLaunchSettings(t, got, "", map[string]string{
-		"ANTHROPIC_BASE_URL": "https://launch.example/anthropic", "ANTHROPIC_AUTH_TOKEN": "launch-vk",
+	checkLaunchSettings(t, got, claudeHelper(t, "", "https://launch.example"), map[string]string{
+		"ANTHROPIC_BASE_URL": "https://launch.example/anthropic", "ANTHROPIC_AUTH_TOKEN": "",
 		"ANTHROPIC_API_KEY": "", "ANTHROPIC_MODEL": "saved/model",
 	})
 }
@@ -87,9 +87,9 @@ func TestClaudeLaunchWithSSOOverridesSavedCredentials(t *testing.T) {
 	home := t.TempDir()
 	testenv.SetHome(t, home)
 	_, got := launchClaude(t, filepath.Join(home, ".claude"), LaunchSpec{
-		AgentToken: "ck-bf-agent-current", TokenHelperCommand: "bifrost auth print-token", Model: "launch/model",
+		AgentToken: "ck-bf-agent-current", Model: "launch/model",
 	})
-	checkLaunchSettings(t, got, "bifrost auth print-token", map[string]string{
+	checkLaunchSettings(t, got, claudeHelper(t, "", "https://launch.example"), map[string]string{
 		"ANTHROPIC_AUTH_TOKEN": "", "ANTHROPIC_API_KEY": "", "ANTHROPIC_MODEL": "launch/model",
 		"ANTHROPIC_DEFAULT_OPUS_MODEL": "launch/model",
 	})
@@ -108,7 +108,7 @@ func TestClaudeLaunchMergesUserSettingsFlag(t *testing.T) {
 			dir := t.TempDir()
 			t.Setenv("CLAUDE_CONFIG_DIR", dir)
 			args, got := launchClaude(t, dir, LaunchSpec{VirtualKey: "launch-vk", Args: append([]string{"mcp", "list"}, flag...)})
-			checkLaunchSettings(t, got, "", map[string]string{"ANTHROPIC_AUTH_TOKEN": "launch-vk", "EXTRA": "yes"})
+			checkLaunchSettings(t, got, claudeHelper(t, "", "https://launch.example"), map[string]string{"ANTHROPIC_AUTH_TOKEN": "", "EXTRA": "yes"})
 			if got.Theme != "dark" {
 				t.Errorf("theme = %q", got.Theme)
 			}
@@ -175,7 +175,7 @@ func TestClaudeLaunchHonoursSettingSources(t *testing.T) {
 			home := t.TempDir()
 			testenv.SetHome(t, home)
 			_, got := launchClaude(t, filepath.Join(home, ".claude"), LaunchSpec{VirtualKey: "launch-vk", Args: args})
-			if got.Hooks != nil || got.Env["MINE"] != "" || got.Env["ANTHROPIC_AUTH_TOKEN"] != "launch-vk" {
+			if got.Hooks != nil || got.Env["MINE"] != "" || *got.APIKeyHelper != claudeHelper(t, "", "https://launch.example") {
 				t.Errorf("settings = %#v", got)
 			}
 		})

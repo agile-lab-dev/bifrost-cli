@@ -24,8 +24,8 @@ func TestBuildEnvUsesAgentTokenWithoutLeakingCompetingClaudeKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := environmentValue(env, "ANTHROPIC_AUTH_TOKEN"); got != "ck-bf-agent-current" {
-		t.Fatalf("ANTHROPIC_AUTH_TOKEN = %q", got)
+	if got := environmentValue(env, "ANTHROPIC_AUTH_TOKEN"); got != "" {
+		t.Fatalf("ANTHROPIC_AUTH_TOKEN = %q, want empty", got)
 	}
 	if got := environmentValue(env, "ANTHROPIC_API_KEY"); got != "" {
 		t.Fatalf("ANTHROPIC_API_KEY = %q, want empty", got)
@@ -40,8 +40,7 @@ func TestPrepareCommandUsesTemporaryClaudeTokenHelper(t *testing.T) {
 	t.Setenv("ANTHROPIC_AUTH_TOKEN", "stale-token-from-shell")
 	claude, _ := harness.Get("claude")
 	prepared, err := PrepareCommand(context.Background(), LaunchSpec{
-		Harness: claude, BaseURL: "https://gateway.example", AgentToken: "ck-bf-agent-current",
-		TokenHelperCommand: "'/opt/bifrost cli' auth print-token",
+		Harness: claude, BaseURL: "https://gateway.example", Context: "work", AgentToken: "ck-bf-agent-current",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -64,7 +63,7 @@ func TestPrepareCommandUsesTemporaryClaudeTokenHelper(t *testing.T) {
 	if err := json.Unmarshal(body, &settings); err != nil {
 		t.Fatal(err)
 	}
-	if got := *settings.APIKeyHelper; got != "'/opt/bifrost cli' auth print-token" {
+	if got := *settings.APIKeyHelper; got != claudeHelper(t, "work", "https://gateway.example") {
 		t.Fatalf("apiKeyHelper = %q", got)
 	}
 	if got := environmentValue(prepared.Cmd.Env, "ANTHROPIC_AUTH_TOKEN"); got != "" {
@@ -103,6 +102,16 @@ func TestPrepareCommandDeduplicatesPreLaunchEnvironment(t *testing.T) {
 	}
 }
 
+// claudeHelper is the apiKeyHelper of a launch with a credential.
+func claudeHelper(t *testing.T, contextID, baseURL string) string {
+	t.Helper()
+	executable, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return BuildCommandString(AuthCommand(executable, contextID, baseURL)...)
+}
+
 func environmentValue(env []string, name string) string {
 	prefix := strings.ToLower(name) + "="
 	for _, entry := range env {
@@ -131,7 +140,7 @@ func TestProjectLaunchIsolation(t *testing.T) {
 	agent, _ := harness.Get("claude")
 	var paths []string
 	for _, project := range []string{"alpha", "beta"} {
-		prepared, err := PrepareCommand(context.Background(), LaunchSpec{Harness: agent, BaseURL: "https://gateway.example/prefix", Project: config.Project{Name: project}, TokenHelperCommand: "bifrost auth print-token"})
+		prepared, err := PrepareCommand(context.Background(), LaunchSpec{Harness: agent, BaseURL: "https://gateway.example/prefix", Project: config.Project{Name: project}, VirtualKey: "launch-vk"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -153,7 +162,7 @@ func TestProjectLaunchIsolation(t *testing.T) {
 		if settings.Env["ANTHROPIC_CUSTOM_HEADERS"] != want || environmentValue(prepared.Cmd.Env, "ANTHROPIC_CUSTOM_HEADERS") != want {
 			t.Fatalf("wrong headers: %s", body)
 		}
-		if settings.APIKeyHelper != "bifrost auth print-token" {
+		if settings.APIKeyHelper != claudeHelper(t, "", "https://gateway.example/prefix") {
 			t.Fatal("lost helper")
 		}
 	}

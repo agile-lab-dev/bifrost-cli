@@ -125,7 +125,7 @@ func TestDocsAgents(t *testing.T) {
 			agent.Label,
 			mark(agent.AgentTokenEnv != ""),
 			mark(agent.APIKeyEnv != ""),
-			mark(agent.WriteHelperConfig != nil || agent.UsesCredentialCommand()),
+			mark(agent.UsesCredentialCommand()),
 			mark(agent.SupportsConfigure()),
 		})
 		projects = append(projects, []string{
@@ -172,7 +172,7 @@ func TestDocsSessionRefresh(t *testing.T) {
 	for _, id := range harness.IDs() {
 		switch agent, _ := harness.Get(id); {
 		case agent.AgentTokenEnv == "":
-		case agent.TokenHelper, agent.CredentialCommand, agent.AuthCommandEnv != "":
+		case agent.CredentialCommand, agent.AuthCommandEnv != "":
 			helper = append(helper, agent.Label)
 		default:
 			fixed = append(fixed, agent.Label)
