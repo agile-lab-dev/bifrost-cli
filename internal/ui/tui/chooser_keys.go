@@ -33,7 +33,7 @@ func readyKeys() []readyKey {
 		{[]string{"s"}, "Star the repository", perform(summaryActionRepo)},
 		{[]string{"y"}, "Install an available update", nil},
 		{[]string{"x"}, "Quit & Save", perform(summaryActionQuitSave)},
-		{[]string{"q", "esc"}, "Highlight Quit & Discard", highlight(summaryActionQuitDiscard)},
+		{[]string{"q", "esc"}, "Highlight Quit & Discard; press again to quit without saving", highlightThenRun(summaryActionQuitDiscard)},
 	}
 }
 
@@ -49,6 +49,16 @@ func highlight(action summaryAction) func(chooserModel) (chooserModel, tea.Cmd) 
 	return func(m chooserModel) (chooserModel, tea.Cmd) {
 		m.summaryIdx = m.summaryIndexForAction(action)
 		return m, nil
+	}
+}
+
+// highlightThenRun moves to the row of action, or runs it when already there.
+func highlightThenRun(action summaryAction) func(chooserModel) (chooserModel, tea.Cmd) {
+	return func(m chooserModel) (chooserModel, tea.Cmd) {
+		if m.currentSummaryAction() == action {
+			return m.performSummaryAction(action)
+		}
+		return highlight(action)(m)
 	}
 }
 

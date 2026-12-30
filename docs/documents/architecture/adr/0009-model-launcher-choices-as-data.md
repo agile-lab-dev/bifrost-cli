@@ -21,7 +21,7 @@ The chooser turns the saved choices into an `Exit` and `Edits`, and stores nothi
 - **Drafts.** Inputs and cursors are drafts. Enter copies a draft to `chosen`. Esc closes the screen.
 - **Edits.** `Edits` is the difference between `saved` and `chosen`. An unchanged field is nil, so only an edit can clear a stored value.
 - **Exits.** Every exit saves the edits first, except discard. `exitRules` is the table, and the documentation is generated from it.
-  Quitting is two Ready-screen rows, Quit & Save and Quit & Discard, with no prompt. `x` saves; `q` and Esc only highlight discard. Ctrl+C discards.
+  Quitting is two Ready-screen rows, Quit & Save and Quit & Discard, with no prompt. `x` saves; `q` and Esc highlight discard, and discard when it is highlighted. Ctrl+C discards.
 - **Failures.** When an edit cannot be stored in the keyring or `state.json`, the exit does not happen.
   The chooser opens again with the edits and the error. `config.json` only mirrors `state.json`, so failing to write it is a warning.
 - **Effects.** The model holds `commands`, whose functions return a `tea.Cmd`. It keeps no plain callback.

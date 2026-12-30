@@ -33,8 +33,8 @@ const (
 	sectionStart summarySection = iota // the button on top, without a heading
 	sectionAgent
 	sectionGateway
-	sectionLinks // side by side, as sectionExits below them
-	sectionExits
+	sectionLinks // side by side
+	sectionExits // below them, one per line
 )
 
 // summaryRow is one row of the Ready screen.

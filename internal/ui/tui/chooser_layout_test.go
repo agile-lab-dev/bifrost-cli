@@ -39,14 +39,14 @@ func sized(m chooserModel, width, height int) chooserModel {
 	return m
 }
 
-// The screen agreed in the plan of the redesign.
+// The agreed screen.
 func TestReadyScreen(t *testing.T) {
 	m := sized(start(fullChooser(t, Gateway{Status: GatewayAccepted, SSO: true})), 62, 24)
 	want := `
   ◖◯  BIFROST CLI  ·  by agilelab             v1.4.0 (c2365a9)
   ────────────────────────────────────────────────────────────
 
-▌   ▶  Start Claude Code    ↵ enter
+●   ▶  Start Claude Code    ↵ enter
 
   AGENT ──────────────────────────────────────────────────────
   h  Harness         Claude Code 2.1.0
@@ -61,7 +61,8 @@ func TestReadyScreen(t *testing.T) {
 
   MORE ───────────────────────────────────────────────────────
   d Dashboard   r Docs   i Report issue   s Star
-  x Quit & Save   q Quit & Discard
+  x Quit & Save
+  q Quit & Discard
 
 
   ↑↓ move   enter select   letters jump`
@@ -151,9 +152,9 @@ func TestReadyRowsShowTheirKeys(t *testing.T) {
 		}
 		label := r.label
 		if r.section >= sectionLinks {
-			label = "▌ " + r.key + " " + r.label // one of several on its line
+			label = "● " + r.key + " " + r.label // one of several on its line
 		}
-		if !strings.Contains(row(m, label), "▌ ") {
+		if !strings.Contains(row(m, label), "● ") {
 			t.Errorf("%s is not marked:\n%s", r.label, m.View())
 		}
 		m = pressKeys(m, "down")

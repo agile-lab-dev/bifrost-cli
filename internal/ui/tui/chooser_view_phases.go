@@ -93,7 +93,7 @@ func (m chooserModel) viewHarness(body *strings.Builder, st chooserStyles, w int
 		cursor := "  "
 		style := st.label
 		if i == m.harnessIdx {
-			cursor = st.accent.Render("> ")
+			cursor = cursorMark()
 			style = lipgloss.NewStyle().Bold(true)
 		}
 		status := st.brand.Render("installed")
@@ -133,7 +133,7 @@ func (m chooserModel) viewClaudeModels(body *strings.Builder, st chooserStyles, 
 		cursor := "  "
 		style := st.label
 		if i == m.roleIdx {
-			cursor = st.accent.Render("> ")
+			cursor = cursorMark()
 			style = lipgloss.NewStyle().Bold(true)
 		}
 		value := role.Model

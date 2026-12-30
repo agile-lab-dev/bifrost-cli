@@ -24,7 +24,7 @@ func (m chooserModel) listRows(above string, w int) int {
 // listCursor is the marker and the text style of a list row.
 func listCursor(st chooserStyles, selected bool) (string, lipgloss.Style) {
 	if selected {
-		return st.accent.Render("> "), lipgloss.NewStyle().Bold(true)
+		return cursorMark(), lipgloss.NewStyle().Bold(true)
 	}
 	return "  ", st.label
 }

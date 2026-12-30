@@ -19,6 +19,9 @@ func headingStyle() lipgloss.Style {
 	return lipgloss.NewStyle().Bold(true).Foreground(logo.BrandColor)
 }
 
+// cursorMark is the disc before the highlighted row of a screen or list.
+func cursorMark() string { return lipgloss.NewStyle().Foreground(logo.InkColor).Render("●") + " " }
+
 // newChooserStyles returns the colours of the chooser.
 func newChooserStyles() chooserStyles {
 	return chooserStyles{

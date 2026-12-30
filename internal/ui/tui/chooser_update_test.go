@@ -193,7 +193,10 @@ func TestChooserUpdateEverywhere(t *testing.T) {
 		{"q types in the URL", setups(inBaseURL), keys("q"), func(s *chooserState) { s.urlDraft, s.cmd = s.urlDraft+"q", "other" }},
 		{"q searches models", setups(inModel), keys("q"), func(s *chooserState) { s.filter, s.filtered, s.cmd = "q", "[]", "other" }},
 		{"y searches models", setups(withUpdate, inModel), keys("y"), func(s *chooserState) { s.filter, s.filtered, s.cmd = "y", "[]", "other" }},
-		{"q and esc only highlight discard", setups(edited), keys("q", "esc"), func(s *chooserState) { s.summary = 10 }},
+		{"q and esc highlight discard", setups(edited), keys("q", "esc"), func(s *chooserState) { s.summary = 10 }},
+		{"q and esc on discard quit", setups(edited, func(c *testChooser) {
+			c.summaryIdx = c.summaryIndexForAction(summaryActionQuitDiscard)
+		}), keys("q", "esc"), leaves(ExitDiscard)},
 		{"x saves and quits", setups(edited), keys("x"), leaves(ExitSave)},
 		{"q goes back from the harness list", setups(edited, inHarness, fromSummary), keys("q"), func(s *chooserState) {
 			s.phase, s.returnTo = phaseSummary, phaseNone

@@ -15,15 +15,15 @@ const (
 	compact   = "BIFROST CLI"
 )
 
-// inkColor is the Agile Lab navy, or white where navy would not show.
-var inkColor = lipgloss.AdaptiveColor{Light: "#0e1f53", Dark: "#ffffff"}
+// InkColor is the Agile Lab navy, or white where navy would not show.
+var InkColor = lipgloss.AdaptiveColor{Light: "#0e1f53", Dark: "#ffffff"}
 
 // Render returns the logo over a rule, width columns wide, in the Agile Lab
 // colours. The version is at the right end, unless there is no room for it.
 func Render(width int, version string) string {
 	teal := lipgloss.NewStyle().Foreground(BrandColor)
 	ring := lipgloss.NewStyle().Foreground(ringColor)
-	ink := lipgloss.NewStyle().Foreground(inkColor)
+	ink := lipgloss.NewStyle().Foreground(InkColor)
 
 	line := teal.Render("◖") + ring.Render("◯") + "  " + ink.Bold(true).Render("BIFROST") +
 		teal.Render(" CLI  ·  by ") + ink.UnsetBold().Render("agile") + teal.Render("lab")

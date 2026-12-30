@@ -30,7 +30,7 @@ rejects you and orange when it cannot be reached.
 | `s` | Star the repository |
 | `y` | Install an available update |
 | `x` | Quit & Save |
-| `q`, `Esc` | Highlight Quit & Discard |
+| `q`, `Esc` | Highlight Quit & Discard; press again to quit without saving |
 <!-- /generated -->
 
 ## Worktrees

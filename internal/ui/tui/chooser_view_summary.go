@@ -34,7 +34,7 @@ func (m chooserModel) viewSummary(body *strings.Builder, st chooserStyles) (titl
 // writeSummaryRows writes the Ready screen's rows, section by section.
 func (m chooserModel) writeSummaryRows(body *strings.Builder, st chooserStyles) {
 	section := sectionStart
-	var inline []string // the links or exits of the current section
+	var inline []string // the links, side by side
 	flush := func() {
 		if len(inline) > 0 {
 			body.WriteString(wrapItems(inline, m.panelWidth()+gutter) + "\n")
@@ -52,7 +52,12 @@ func (m chooserModel) writeSummaryRows(body *strings.Builder, st chooserStyles) 
 			body.WriteString(m.startRow(row, st) + "\n")
 		case sectionLinks, sectionExits:
 			mark, key, text := m.rowStyles(row, st)
-			inline = append(inline, mark+key.Render(row.key)+" "+text.Render(row.label))
+			item := mark + key.Render(row.key) + " " + text.Render(row.label)
+			if section == sectionExits {
+				body.WriteString(item + "\n")
+				continue
+			}
+			inline = append(inline, item)
 		default:
 			body.WriteString(m.valueRow(row, st) + "\n")
 			if row.note != nil {
@@ -106,7 +111,7 @@ func (m chooserModel) rowStyles(row summaryRow, st chooserStyles) (mark string, 
 		return st.errorStyle.Render("✗ "), st.blocked, st.blocked
 	}
 	if row.action == m.currentSummaryAction() {
-		mark, key, text = st.brand.Render("▌")+" ", key.Bold(true), text.Bold(true)
+		mark, key, text = cursorMark(), key.Bold(true), text.Bold(true)
 	}
 	return mark, key, text
 }
