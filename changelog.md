@@ -1,3 +1,4 @@
+[fix]: the launcher updates the `bifrost` MCP server of Claude Code after a new key or gateway URL, instead of keeping the old one and warning; a `bifrost` server you set up differently is kept
 [fix]: `skills bump-all-version` accepts the `--body` or `--file` that the gateway requires, and no longer sends a request without it
 [fix]: `bifrost config set base-url` signs out of Enterprise SSO at the old gateway first, so the new one never receives its token; when the session cannot be cleared, the URL does not change; an invalid URL is refused
 [fix]: a directory listed in `.worktreeinclude` that git does not ignore itself has its ignored files copied into the new worktree, instead of being skipped silently

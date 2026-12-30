@@ -108,9 +108,16 @@ bifrost claude -- --bare
 ```
 
 When the launcher starts Claude Code, it adds an MCP server named `bifrost`, with
-your virtual key if you have one. The server stays after the session and after
-`unconfigure`. Remove it with `claude mcp remove bifrost` from the same
-directory. For other agents the launcher prints the `/mcp` URL.
+your virtual key if you have one. Each launch rewrites it, so a new key or gateway
+URL takes effect. A `bifrost` server of your own is kept: one that is not HTTP, has
+no `/mcp` path or has a header other than `Authorization`. Claude Code does not show
+`headersHelper` or OAuth settings, so these are lost on a server without those
+differences.
+
+The server is shared by the worktrees of a repository, and stays after the session
+and after `unconfigure`. Projects you do not launch again keep their old key. Remove
+it with `claude mcp remove bifrost` from the project's directory. For other agents
+the launcher prints the `/mcp` URL.
 
 A Claude Code configured by an earlier version keeps its key in `settings.json`
 until you rerun `configure claude` or `unconfigure claude`. The launcher's MCP

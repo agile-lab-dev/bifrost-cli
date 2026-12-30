@@ -138,6 +138,16 @@ token; every client below takes USD per million tokens.
   `cacheWrite1h`; versions before 2.1.334 need `cacheWrite`.
   https://code.claude.com/docs/en/settings-reference#modelpricing
 
+## Claude Code MCP commands
+
+Tested with Claude Code 2.1.358 (macOS). Checked December 30, 2026.
+
+- `mcp add` and `add-json` default to local scope and exit 1 when the name exists there.
+- The local entry belongs to the main repository root, so worktrees share it.
+- `mcp get` prints the local entry before other scopes, with `Scope`, `Type`, `URL` and header names; values are
+  redacted and `headersHelper` is not shown. It connects to the server; `MCP_TIMEOUT` limits the wait.
+- `mcp remove -s local` leaves the user and project scopes.
+
 ## Claude Code settings precedence
 
 Tested with Claude Code 2.1.358 (macOS). Checked December 27, 2026, against a local
