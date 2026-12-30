@@ -163,7 +163,7 @@ func replaceProjectHeader(headers map[string]any, name, value string) {
 func setProjectTOMLHeaders(body []byte, table, name, value string) []byte {
 	var lines []string
 	inside := false
-	for _, line := range strings.Split(string(body), "\n") {
+	for _, line := range splitTOMLStatements(string(body)) {
 		if isTOMLTableHeader(line) {
 			inside = tomlTableHeaderMatches(line, table)
 			continue

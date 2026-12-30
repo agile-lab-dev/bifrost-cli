@@ -6,10 +6,65 @@ import (
 	"strings"
 )
 
+// splitTOMLStatements splits text into lines, keeping the lines of a
+// multi-line string or array together so none of them reads as a table header
+// or an assignment.
+func splitTOMLStatements(text string) []string {
+	lines := strings.Split(text, "\n")
+	statements := make([]string, 0, len(lines))
+	start, quote, depth := 0, "", 0
+	for i, line := range lines {
+		quote, depth = scanTOMLLine(line, quote, depth)
+		// An unterminated value ends with the text.
+		if (quote == "" && depth == 0) || i == len(lines)-1 {
+			statements = append(statements, strings.Join(lines[start:i+1], "\n"))
+			start = i + 1
+		}
+	}
+	return statements
+}
+
+// scanTOMLLine returns the multi-line string delimiter and the bracket depth
+// still open after line, given those open before it.
+func scanTOMLLine(line, quote string, depth int) (string, int) {
+	for i := 0; i < len(line); i++ {
+		c := line[i]
+		switch {
+		case quote != "":
+			if c == '\\' && quote[0] == '"' {
+				i++
+			} else if strings.HasPrefix(line[i:], quote) {
+				// A multi-line string may end in up to two quotes of its own.
+				end := i + len(quote)
+				for len(quote) == 3 && end < len(line) && line[end] == c {
+					end++
+				}
+				i, quote = end-1, ""
+			}
+		case c == '#':
+			return "", depth
+		case c == '"' || c == '\'':
+			quote = string(c)
+			if triple := strings.Repeat(quote, 3); strings.HasPrefix(line[i:], triple) {
+				quote = triple
+				i += 2
+			}
+		case c == '[' || c == '{':
+			depth++
+		case c == ']' || c == '}':
+			depth = max(depth-1, 0)
+		}
+	}
+	if len(quote) == 1 {
+		quote = ""
+	}
+	return quote, depth
+}
+
 // removeTopLevelTOMLKeys drops obsolete assignments before the first table.
 func removeTopLevelTOMLKeys(data []byte, keys map[string]struct{}) []byte {
 	hasTrailingNewline := strings.HasSuffix(string(data), "\n")
-	lines := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
+	lines := splitTOMLStatements(strings.TrimSuffix(string(data), "\n"))
 	result := make([]string, 0, len(lines))
 	inTopLevel := true
 	for _, line := range lines {
@@ -36,7 +91,7 @@ func removeTopLevelTOMLKeys(data []byte, keys map[string]struct{}) []byte {
 // replaceTOMLTable replaces one exact table while preserving all unrelated content.
 func replaceTOMLTable(data []byte, name string, body []string) []byte {
 	header := "[" + name + "]"
-	lines := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
+	lines := splitTOMLStatements(strings.TrimSuffix(string(data), "\n"))
 	result := make([]string, 0, len(lines)+len(body)+2)
 	skipping := false
 	for _, line := range lines {
@@ -68,7 +123,7 @@ func replaceTOMLTable(data []byte, name string, body []string) []byte {
 // preserving everything else.
 func removeTOMLTableTree(data []byte, name string) []byte {
 	hasTrailingNewline := strings.HasSuffix(string(data), "\n")
-	lines := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
+	lines := splitTOMLStatements(strings.TrimSuffix(string(data), "\n"))
 	result := make([]string, 0, len(lines))
 	skipping := false
 	for _, line := range lines {
@@ -113,7 +168,7 @@ func setTopLevelTOMLKeys(data []byte, targets map[string]string) []byte {
 	}
 
 	hasTrailingNewline := strings.HasSuffix(string(data), "\n")
-	lines := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
+	lines := splitTOMLStatements(strings.TrimSuffix(string(data), "\n"))
 
 	seen := make(map[string]bool, len(targets))
 	out := make([]string, 0, len(lines)+len(targets))
