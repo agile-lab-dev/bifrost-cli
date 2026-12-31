@@ -230,6 +230,65 @@ func TestAdHocAuthChangesNoStoredCredential(t *testing.T) {
 	}
 }
 
+// TestAdHocWhoAmIPrintsNoStoredIdentity verifies that without a context, whoami
+// does not attribute the default context's identity to an environment token.
+func TestAdHocWhoAmIPrintsNoStoredIdentity(t *testing.T) {
+	const gateway = "https://adhoc.example"
+	for name, c := range map[string]struct {
+		flags []string
+		url   string
+	}{
+		"flag":            {flags: []string{"--base-url", gateway}},
+		"environment URL": {url: gateway},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv(envvar.BaseURL, c.url)
+			t.Setenv(envvar.AgentToken, "ck-bf-agent-env")
+			runner, out, store := newTestRunner(t, testRoundTripFunc(func(request *http.Request) (*http.Response, error) {
+				t.Errorf("unexpected request to %s", request.URL)
+				return jsonResponse(request, `{}`), nil
+			}))
+			store["default:"+string(secrets.AgentUser)] = `{"email":"stored@example.com"}`
+			err := runner.Run(context.Background(), append(c.flags, "auth", "whoami"))
+			if err == nil || !strings.Contains(err.Error(), "named context") {
+				t.Fatalf("error = %v, want named-context guidance", err)
+			}
+			if out.Len() != 0 {
+				t.Fatalf("output = %q, want none", out)
+			}
+		})
+	}
+}
+
+// TestWhoAmIPrintsNoStoredIdentityForEnvironmentToken verifies that the identity
+// saved at sign-in is not attributed to a token from the environment.
+func TestWhoAmIPrintsNoStoredIdentityForEnvironmentToken(t *testing.T) {
+	for name, flags := range map[string][]string{
+		"context gateway":  nil,
+		"gateway override": {"--context", "default", "--base-url", "https://other.example"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv(envvar.AgentToken, "ck-bf-agent-env")
+			runner, out, store := newTestRunner(t, testRoundTripFunc(func(request *http.Request) (*http.Response, error) {
+				t.Errorf("unexpected request to %s", request.URL)
+				return jsonResponse(request, `{}`), nil
+			}))
+			state := &config.State{Profiles: []config.Profile{{ID: "default", Name: "default", BaseURL: "https://gateway.example"}}}
+			if err := config.SaveState(runner.StatePath, state); err != nil {
+				t.Fatal(err)
+			}
+			store["default:"+string(secrets.AgentUser)] = `{"email":"stored@example.com"}`
+			err := runner.Run(context.Background(), append(flags, "auth", "whoami"))
+			if err == nil || !strings.Contains(err.Error(), envvar.AgentToken) {
+				t.Fatalf("error = %v, want one naming %s", err, envvar.AgentToken)
+			}
+			if out.Len() != 0 {
+				t.Fatalf("output = %q, want none", out)
+			}
+		})
+	}
+}
+
 func TestAdHocContextDoesNotInstallKeyringBackedRefresh(t *testing.T) {
 	statePath := filepath.Join(t.TempDir(), "state.json")
 	store := &recordingSecretStore{values: map[string]string{}}

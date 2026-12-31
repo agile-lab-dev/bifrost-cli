@@ -255,6 +255,14 @@ func (r *Runner) authWhoAmI(ctx context.Context, env *environment) error {
 	if strings.TrimSpace(credentials.AgentToken) == "" {
 		return fmt.Errorf("not signed in; use 'bifrost auth login' or configure a management API key")
 	}
+	// The SSO identity is stored per context; an ad hoc run has none.
+	if err := requireNamedAuthContext(env); err != nil {
+		return err
+	}
+	// The stored identity belongs to the stored token, not to an exported one.
+	if resolve.Override(nil, "", envvar.AgentToken).Value != "" {
+		return fmt.Errorf("the SSO identity of %s is unknown; unset it to see the signed-in user", envvar.AgentToken)
+	}
 	if _, err := env.Client.Do(ctx, client.Request{Path: "/api/agent/virtual-keys", Auth: client.AuthAgent}); err != nil {
 		return err
 	}
