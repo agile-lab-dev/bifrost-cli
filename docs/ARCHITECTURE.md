@@ -17,8 +17,8 @@ Bifrost CLI (`github.com/maximhq/bifrost/cli`, binary `bifrost`): an interactive
 | `sessionauth` | SSO token persistence, cross-process refresh lock |
 | `agentapi` | Typed `/api/agent/*` calls (usage summary, assigned virtual keys) |
 | `secrets` | OS keyring access |
-| `resolve` | Which context, gateway URL, model and credentials apply, and the move of the legacy virtual key, for `command` and `app` |
-| `config` | `config.json`, `state.json`, `WriteAtomic`, project selector |
+| `resolve` | Which context, gateway URL, model, credentials and project apply, and the move of the legacy virtual key, for `command` and `app` |
+| `config` | `config.json`, `state.json`, `WriteAtomic`, project selector and `.bifrost.yaml` |
 | `operations` (+ `gen`) | Generated operation catalog and its generator |
 | `output` | table / json / yaml / raw rendering |
 | `apis` | Base URL joining and printing, `/v1/models` parsing |
@@ -39,7 +39,7 @@ command     -> app, runtime, harness, client, browserauth, sessionauth, secrets,
 app         -> runtime, harness, client, browserauth, sessionauth, secrets, config,
                apis, ui/tui, installer, mcp, update, envvar, worktree, resolve
 runtime     -> harness, config, apis, envvar, mcp
-ui/tui      -> harness, apis, ui/logo, worktree
+ui/tui      -> config, harness, apis, ui/logo, worktree
 mcp         -> harness, apis
 resolve     -> client, config, secrets, envvar
 installer   -> harness
@@ -92,6 +92,9 @@ update      -> config, envvar
 - Deleting from the list is the one git change made before launch, through the `WorktreeFlow.Remove` callback.
 
 **Harness launch** (`bifrost run X` / `bifrost X`, and the launcher)
+
+The project is that of the flags, else of `.bifrost.yaml` at the root of the checkout; the launcher's choice replaces it
+([ADR-0021](documents/architecture/adr/0021-read-a-repositorys-project-from-a-committed-file.md)).
 1. Direct only: without `--context`, `BIFROST_CONTEXT` or a URL override, save the `default` context when there is
    none, `config.json` has a `base_url` and the keyring can be read, and move a `virtual_key` found in the default `config.json` into the keyring (`command/legacykey.go`).
    Then, unless `--skip-verify`, check the binary and `GET /v1/models`. The launcher checks the binary on Start.
@@ -175,6 +178,7 @@ update      -> config, envvar
   `state.json` (contexts, selections, Claude role models, update check), `receipts/`, `locks/`.
   `receipts/` and `locks/` sit beside the state file, so `BIFROST_STATE_PATH` moves them.
   Directories Bifrost creates for these files are 0700.
+- **Project file** `.bifrost.yaml`, at a repository root: `project-id` or `project-name`, never a URL, credential or command.
 - **Native files written by `configure`**: see `NativeConfigPaths`.
 <!-- generated:keyring -->
 - **Keyring**: service `bifrost-cli`, account `profile:<context-id>:<kind>`; kinds `virtual-key`, `management-key`, `session-token`, `agent-token`, `agent-refresh-token`, `agent-token-expiry`, `agent-user`, `agent-virtual-key-id`.

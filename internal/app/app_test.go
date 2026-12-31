@@ -116,7 +116,7 @@ func TestListModelsUsesEnterpriseAgentSession(t *testing.T) {
 		}, nil
 	})}
 
-	models, err := testLauncher(application, "https://gateway.example").listModels(context.Background(), "https://gateway.example", "")
+	models, err := testLauncher(application, "https://gateway.example").listModels(context.Background(), "https://gateway.example", "", config.Project{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +150,7 @@ func TestListModelsDoesNotSendAgentTokenToUntrustedBaseURL(t *testing.T) {
 		}, nil
 	})}
 
-	if _, err := testLauncher(application, "https://gateway.example").listModels(context.Background(), "https://typo-gateway.example", "sk-bf-vk"); err != nil {
+	if _, err := testLauncher(application, "https://gateway.example").listModels(context.Background(), "https://typo-gateway.example", "sk-bf-vk", config.Project{}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -228,7 +228,7 @@ func TestUpdateProfileBaseURLRevokesAndClearsEnterpriseSession(t *testing.T) {
 	if reloadedProfile == nil || reloadedProfile.BaseURL != "https://new-gateway.example" {
 		t.Fatalf("reloaded profile = %#v", reloadedProfile)
 	}
-	if _, err := testLauncher(application, reloadedProfile.BaseURL).listModels(context.Background(), reloadedProfile.BaseURL, ""); err != nil {
+	if _, err := testLauncher(application, reloadedProfile.BaseURL).listModels(context.Background(), reloadedProfile.BaseURL, "", config.Project{}); err != nil {
 		t.Fatal(err)
 	}
 }

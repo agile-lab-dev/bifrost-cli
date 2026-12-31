@@ -15,6 +15,7 @@ import (
 	textInput "github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/maximhq/bifrost/cli/internal/config"
 	"github.com/muesli/termenv"
 
 	"github.com/maximhq/bifrost/cli/internal/harness"
@@ -199,7 +200,7 @@ func siteKeys(t *testing.T, m chooserModel) []string {
 	case m.phase == phaseClaudeModels, m.phase == phaseWorktreeList:
 		return []string{"up", "down", "esc"}
 	case m.phase == phaseBaseURL, m.phase == phaseVirtualKey, m.phase == phaseHarness, m.phase == phaseModel,
-		m.phase == phaseWorktreeName, m.phase == phaseWorktreeBase:
+		m.phase == phaseWorktreeName, m.phase == phaseWorktreeBase, m.phase == phaseProject:
 		return []string{"up", "down", "enter", "esc"}
 	default:
 		t.Fatalf("say which keys the replay plays in phase %d", m.phase)
@@ -222,11 +223,13 @@ func siteConfig(status GatewayStatus) ChooserConfig {
 			Model: "anthropic/claude-sonnet-4-5",
 		},
 		Harnesses: options,
-		FetchModels: func(context.Context, string, string) ([]string, error) {
+		FetchModels: func(context.Context, string, string, config.Project) ([]string, error) {
 			return []string{"anthropic/claude-sonnet-4-5", "openai/gpt-5"}, nil
 		},
-		OpenBrowser:  func(string) error { return nil },
-		CheckGateway: func(context.Context, string, string) Gateway { return Gateway{Status: status, SSO: true} },
+		OpenBrowser: func(string) error { return nil },
+		CheckGateway: func(context.Context, string, string, config.Project) Gateway {
+			return Gateway{Status: status, SSO: true}
+		},
 		DetectVersions: func() map[string]string {
 			versions := map[string]string{}
 			for _, id := range harness.IDs() {
@@ -248,7 +251,7 @@ func siteConfig(status GatewayStatus) ChooserConfig {
 
 // siteOmitted are the settings of a real launch that the sample leaves unset.
 var siteOmitted = []string{
-	"Message", "Failure", "UpdateVersion", "AwaitUpdate", "EnterpriseSSOAvailable", "AgentSignedIn", "AgentIdentity",
+	"Message", "ProjectConfigured", "Failure", "UpdateVersion", "AwaitUpdate", "EnterpriseSSOAvailable", "AgentSignedIn", "AgentIdentity",
 	"AfterSession", "Edits", "WorktreeScreen", "WorktreeFallback", "Known", "Bases", "Remove",
 	"Sources",
 }

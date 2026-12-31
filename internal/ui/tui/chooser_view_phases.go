@@ -30,6 +30,8 @@ func (m chooserModel) viewPhase(body *strings.Builder, st chooserStyles, w int) 
 		return m.viewWorktreeName(body, st, w)
 	case phaseWorktreeBase:
 		return m.viewWorktreeBase(body, st, w)
+	case phaseProject:
+		return m.viewProjectPicker(body, st, w)
 	case phaseSummary:
 		return m.viewSummary(body, st)
 	}

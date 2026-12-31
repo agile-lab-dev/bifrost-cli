@@ -152,7 +152,7 @@ func TestRunSendsTheSessionToTheContextURLOnly(t *testing.T) {
 	f.contexts()
 	f.store["home:"+string(secrets.AgentToken)] = "ck-bf-agent-home"
 	f.choosers = []chooserStep{func(cfg tui.ChooserConfig) (tui.ChooserResult, error) {
-		cfg.CheckGateway(context.Background(), "https://typed.example", "")
+		cfg.CheckGateway(context.Background(), "https://typed.example", "", cfg.Saved.Project)
 		return tui.ChooserResult{Exit: tui.ExitDiscard}, nil
 	}}
 

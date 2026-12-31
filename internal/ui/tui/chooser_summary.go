@@ -18,6 +18,7 @@ const (
 	summaryActionModel
 	summaryActionClaudeModels
 	summaryActionWorktree
+	summaryActionProject
 	summaryActionDashboard
 	summaryActionDocs
 	summaryActionIssues
@@ -64,6 +65,15 @@ func summaryRows() []summaryRow {
 	return []summaryRow{
 		{action: summaryActionLaunch, section: sectionStart, label: "Start", requires: gateway, waits: true, run: chooserModel.launch},
 		{
+			action: summaryActionWorktree, section: sectionAgent, key: "w", label: "Worktree", requires: gateway,
+			shown: chooserModel.showsWorktreeRow, value: chooserModel.worktreeSummary, run: chooserModel.openWorktreeList,
+		},
+		{
+			// It requires no gateway: a refused project is changed here.
+			action: summaryActionProject, section: sectionAgent, key: "p", label: "Project",
+			shown: chooserModel.showsProjectRow, value: chooserModel.projectSummary, run: chooserModel.openProjectPicker,
+		},
+		{
 			action: summaryActionHarness, section: sectionAgent, key: "h", label: "Harness", requires: gateway,
 			value: chooserModel.harnessSummary, run: chooserModel.changeHarness,
 		},
@@ -74,10 +84,6 @@ func summaryRows() []summaryRow {
 		{
 			action: summaryActionClaudeModels, section: sectionAgent, key: "c", label: "Claude models", requires: gateway,
 			shown: chooserModel.isClaude, value: chooserModel.claudeRolesSummary, run: chooserModel.showClaudeModels,
-		},
-		{
-			action: summaryActionWorktree, section: sectionAgent, key: "w", label: "Worktree", requires: gateway,
-			shown: chooserModel.showsWorktreeRow, value: chooserModel.worktreeSummary, run: chooserModel.openWorktreeList,
 		},
 		{
 			action: summaryActionBaseURL, section: sectionGateway, key: "u", label: "Base URL",

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/maximhq/bifrost/cli/internal/config"
 )
 
 // commands are the only effects of the chooser. Each returns a tea.Cmd, so
@@ -14,11 +15,11 @@ import (
 // visibly calls what it asks; a test fails on one built anywhere else.
 type commands struct {
 	// fetchModels answers with a modelsMsg that carries seq.
-	fetchModels func(seq int, baseURL, virtualKey string) tea.Cmd
+	fetchModels func(seq int, baseURL, virtualKey string, project config.Project) tea.Cmd
 	// openURL answers with an openedMsg; name is what the user reads.
 	openURL func(url, name string) tea.Cmd
 	// checkGateway answers with a gatewayMsg that carries seq; nil when there is no check.
-	checkGateway func(seq int, baseURL, virtualKey string) tea.Cmd
+	checkGateway func(seq int, baseURL, virtualKey string, project config.Project) tea.Cmd
 	// worktrees asks the worktree flow to do request and answers with a
 	// worktreesMsg. It returns a nil command without a flow.
 	worktrees func(request WorktreeRequest) tea.Cmd
@@ -29,9 +30,10 @@ type commands struct {
 }
 
 type modelsMsg struct {
-	seq    int // fetch this answers; only the latest one counts
-	models []string
-	err    error
+	seq     int            // fetch this answers; only the latest one counts
+	project config.Project // the models were listed for it
+	models  []string
+	err     error
 }
 
 type openedMsg struct{ notice string }
@@ -42,11 +44,11 @@ type warmupDoneMsg struct{}
 func newCommands(cfg ChooserConfig) commands {
 	fetch, open := cfg.FetchModels, cfg.OpenBrowser // not the whole config
 	flow := cfg.Worktree
-	var check func(int, string, string) tea.Cmd
+	var check func(int, string, string, config.Project) tea.Cmd
 	if ask := cfg.CheckGateway; ask != nil {
-		check = func(seq int, baseURL, virtualKey string) tea.Cmd {
+		check = func(seq int, baseURL, virtualKey string, project config.Project) tea.Cmd {
 			return func() tea.Msg {
-				return gatewayMsg{seq: seq, gateway: ask(context.Background(), baseURL, virtualKey)}
+				return gatewayMsg{seq: seq, gateway: ask(context.Background(), baseURL, virtualKey, project)}
 			}
 		}
 	}
@@ -94,15 +96,15 @@ func newCommands(cfg ChooserConfig) commands {
 				return msg
 			}
 		},
-		fetchModels: func(seq int, baseURL, virtualKey string) tea.Cmd {
+		fetchModels: func(seq int, baseURL, virtualKey string, project config.Project) tea.Cmd {
 			return func() tea.Msg {
 				if fetch == nil {
 					return modelsMsg{seq: seq, err: errors.New("model fetcher is not configured")}
 				}
 				ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 				defer cancel()
-				models, err := fetch(ctx, baseURL, virtualKey)
-				return modelsMsg{seq: seq, models: models, err: err}
+				models, err := fetch(ctx, baseURL, virtualKey, project)
+				return modelsMsg{seq: seq, project: project, models: models, err: err}
 			}
 		},
 		openURL: func(url, name string) tea.Cmd {

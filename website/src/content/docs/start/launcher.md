@@ -35,6 +35,7 @@ The launcher refuses `--base-url` and ignores `BIFROST_BASE_URL`. Press `u` to c
 | `m` | Change the model |
 | `c` | Claude Code models per role |
 | `w` | Choose a worktree |
+| `p` | Choose a project |
 | `d` | Open the gateway dashboard |
 | `r` | Open these docs |
 | `i` | Report an issue |
@@ -54,6 +55,18 @@ after you confirm. The worktree is created when
 you start the agent, which starts there.
 Outside a repository the row and the key are absent. See
 [Worktrees](/bifrost-cli/guides/worktrees/) for the flow.
+
+## Projects
+
+The Ready screen has a **Project** row and a `p` key when the gateway offers Enterprise SSO, or when a flag or
+[`.bifrost.yaml`](/bifrost-cli/guides/projects/#project-file) sets a project. The row says where the project comes from.
+
+Type an ID or a name, then pick `Use ID` or `Use name`, or pick `none`. Projects cannot be listed yet. The gateway checks
+the project first: when it refuses, the picker stays open with its message. A choice lasts until the launcher closes and
+is never saved.
+
+When the gateway refuses a project from a flag or the file, the launcher cannot tell that from a rejected credential: it
+shows `rejected`. Press `p` to change the project.
 
 ## Gateway check
 

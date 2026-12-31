@@ -7,6 +7,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/maximhq/bifrost/cli/internal/config"
 )
 
 func TestPrefersPlainChooserLayoutAppleTerminal(t *testing.T) {
@@ -107,7 +108,7 @@ func TestChooserSummaryArrowEnterOpensSelectedOption(t *testing.T) {
 			Installed:             true,
 			SupportsModelOverride: true,
 		}},
-		FetchModels: func(_ context.Context, _, _ string) ([]string, error) {
+		FetchModels: func(context.Context, string, string, config.Project) ([]string, error) {
 			return []string{"gpt-4o-mini"}, nil
 		},
 	})

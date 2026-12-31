@@ -67,12 +67,19 @@ func (m chooserModel) startCheck() (chooserModel, tea.Cmd) {
 	return m, m.checkCmd()
 }
 
+// recheck starts a check, with the spinner that shows it.
+func (m chooserModel) recheck() (chooserModel, tea.Cmd) {
+	m, check := m.startCheck()
+	m, tick := m.spin()
+	return m, tea.Batch(check, tick)
+}
+
 // checkCmd is the pending check, or nil.
 func (m chooserModel) checkCmd() tea.Cmd {
 	if m.gateway.Status != GatewayChecking {
 		return nil
 	}
-	return m.commands.checkGateway(m.checkSeq, m.chosen.BaseURL, m.chosen.VirtualKey)
+	return m.commands.checkGateway(m.checkSeq, m.chosen.BaseURL, m.chosen.VirtualKey, m.chosen.Project)
 }
 
 // applyGateway records the answer of the latest check. A first run that a

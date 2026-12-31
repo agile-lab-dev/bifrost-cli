@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/maximhq/bifrost/cli/internal/config"
 )
 
 // gatewayChooser is a chooser at a gateway that accepts the virtual key "good",
@@ -18,7 +19,7 @@ func gatewayChooser(saved Selection, reply Gateway) ChooserConfig {
 		Harnesses: []HarnessOption{{
 			ID: "codex", Label: "Codex CLI", Installed: true, SupportsModelOverride: true,
 		}},
-		CheckGateway: func(_ context.Context, _, virtualKey string) Gateway {
+		CheckGateway: func(_ context.Context, _, virtualKey string, _ config.Project) Gateway {
 			if virtualKey == "good" {
 				return Gateway{Status: GatewayAccepted, SSO: reply.SSO}
 			}
@@ -44,7 +45,8 @@ func settle(m chooserModel, cmd tea.Cmd) chooserModel {
 		return m
 	}
 	next, more := m.Update(msg)
-	if _, ok := msg.(gatewayMsg); ok {
+	switch msg.(type) {
+	case gatewayMsg, modelsMsg: // their follow-up is a gateway check
 		return settle(next.(chooserModel), more)
 	}
 	return next.(chooserModel)

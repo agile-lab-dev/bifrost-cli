@@ -134,7 +134,7 @@ func (l *launcher) credentials() client.Credentials {
 
 // sources names what overrides each value on the Ready screen.
 func (l *launcher) sources() tui.Sources {
-	sources := tui.Sources{Model: l.overrides.model.Source}
+	sources := tui.Sources{Model: l.overrides.model.Source, Project: l.projectSource}
 	if l.exportedValue(envvar.VirtualKey) != "" {
 		sources.VirtualKey = envvar.VirtualKey
 	}

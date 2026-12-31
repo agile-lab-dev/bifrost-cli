@@ -56,7 +56,7 @@ func TestCheckGateway(t *testing.T) {
 
 			l := &launcher{app: f.app, profile: &config.Profile{ID: "default", BaseURL: testGateway}}
 
-			got := l.checkGateway(context.Background(), url, "")
+			got := l.checkGateway(context.Background(), url, "", config.Project{})
 
 			if got.Status != test.want || (got.Err != nil) != (test.want == tui.GatewayUnreachable) || !got.SSO {
 				t.Fatalf("checkGateway() = %+v, want status %d, SSO", got, test.want)

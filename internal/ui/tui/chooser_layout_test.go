@@ -11,6 +11,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/maximhq/bifrost/cli/internal/config"
 )
 
 // fullChooser is a Ready screen with every row.
@@ -25,13 +26,15 @@ func fullChooser(t *testing.T, gateway Gateway) ChooserConfig {
 		Saved: Selection{
 			BaseURL: "https://gw.example.com", VirtualKey: "sk-abcdefa1f", Harness: "claude", Model: "claude-opus-5-6",
 			ClaudeModels: map[string]string{"opus": "p/o", "sonnet": "p/s"},
+			Project:      config.Project{Name: "customer-alpha"},
 		},
+		Sources: Sources{Project: config.ProjectFileName}, ProjectConfigured: true,
 		AgentSignedIn: true, AgentIdentity: "antonio",
 		Harnesses: []HarnessOption{{
 			ID: "claude", Label: "Claude Code", Version: "2.1.0 (Claude Code)", Installed: true, SupportsModelOverride: true,
 		}},
 		Worktree:     &WorktreeFlow{},
-		CheckGateway: func(context.Context, string, string) Gateway { return gateway },
+		CheckGateway: func(context.Context, string, string, config.Project) Gateway { return gateway },
 	}
 }
 
@@ -50,10 +53,11 @@ func TestReadyScreen(t *testing.T) {
 ●   ▶  Start Claude Code    ↵ enter
 
   AGENT ──────────────────────────────────────────────────────
+  w  Worktree        none
+  p  Project         customer-alpha  from .bifrost.yaml
   h  Harness         Claude Code 2.1.0
   m  Model           claude-opus-5-6
   c  Claude models   2 set
-  w  Worktree        none
 
   GATEWAY ───────────────────────────── ~/.bifrost/config.json
   u  Base URL        https://gw.example.com  ● connected
@@ -64,7 +68,6 @@ func TestReadyScreen(t *testing.T) {
   d Dashboard   r Docs   i Report issue   s Star
   x Quit & Save
   q Quit & Discard
-
 
   ↑↓ move   enter select   letters jump`
 	want = strings.ReplaceAll(want, "~/.bifrost/", "~"+string(filepath.Separator)+".bifrost"+string(filepath.Separator))

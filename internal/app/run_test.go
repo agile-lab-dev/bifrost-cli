@@ -290,7 +290,7 @@ func TestRunKeepsSessionFromEditedGatewayURL(t *testing.T) {
 	signedIn(t, f)
 	f.choosers = []chooserStep{func(cfg tui.ChooserConfig) (tui.ChooserResult, error) {
 		for _, baseURL := range []string{testGateway, "https://other.example"} {
-			if _, err := cfg.FetchModels(context.Background(), baseURL, ""); err != nil {
+			if _, err := cfg.FetchModels(context.Background(), baseURL, "", cfg.Saved.Project); err != nil {
 				t.Errorf("FetchModels(%q) = %v", baseURL, err)
 			}
 		}

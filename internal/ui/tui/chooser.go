@@ -12,6 +12,7 @@ import (
 	"github.com/charmbracelet/bubbles/spinner"
 	textInput "github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/maximhq/bifrost/cli/internal/config"
 )
 
 const (
@@ -52,15 +53,18 @@ type ChooserConfig struct {
 	AgentIdentity          string
 	Harnesses              []HarnessOption // Version is the last known one, or empty
 	AfterSession           bool            // true when returning from a harness session; blocks input until ready
-	FetchModels            func(ctx context.Context, baseURL, virtualKey string) ([]string, error)
+	FetchModels            func(ctx context.Context, baseURL, virtualKey string, project config.Project) ([]string, error)
 	OpenBrowser            func(url string) error
 	// CheckGateway asks whether the gateway accepts the credentials; nil skips it.
-	CheckGateway func(ctx context.Context, baseURL, virtualKey string) Gateway
+	CheckGateway func(ctx context.Context, baseURL, virtualKey string, project config.Project) Gateway
 	// DetectVersions returns the agent versions by harness ID; nil skips it.
 	DetectVersions func() map[string]string
 	// AwaitUpdate waits for the update check and returns the newer version, or
 	// "" when there is none; nil skips it.
 	AwaitUpdate func() string
+	// ProjectConfigured is true when a flag or the project file sets a project:
+	// the Project row is then shown without Enterprise SSO.
+	ProjectConfigured bool
 	// Edits were made in an earlier chooser and could not be saved. Saved does
 	// not hold them.
 	Edits Edits
@@ -94,6 +98,7 @@ const (
 	phaseWorktreeList
 	phaseWorktreeName
 	phaseWorktreeBase
+	phaseProject
 )
 
 type chooserModel struct {
@@ -138,6 +143,9 @@ type chooserModel struct {
 	worktreeBaseFilter textInput.Model // filters the Base screen
 	checking           bool            // git is checking a name or removing: keys wait for the answer
 	removing           WorktreeOption  // the worktree the delete prompt asks about
+
+	projectInput textInput.Model
+	projectIdx   int // the highlighted projectOption; loading is set while it is checked
 
 	filterInput textInput.Model
 	filtered    []int // indices into models
@@ -225,6 +233,11 @@ func newChooserModel(cfg ChooserConfig) chooserModel {
 	wtFilter.Focus()
 	wtBaseFilter.Focus()
 
+	project := textInput.New()
+	project.Prompt = "filter: "
+	project.CharLimit = 256
+	project.Focus() // the only input of its screen
+
 	filter := textInput.New()
 	filter.Placeholder = "type to search models..."
 	filter.Prompt = "> "
@@ -247,6 +260,7 @@ func newChooserModel(cfg ChooserConfig) chooserModel {
 		worktreeBaseFilter: wtBaseFilter,
 		worktreeBaseIdx:    -1,
 		filterInput:        filter,
+		projectInput:       project,
 		message:            strings.TrimSpace(cfg.Message),
 		failure:            strings.TrimSpace(cfg.Failure),
 		plainLayout:        prefersPlainChooserLayout(),

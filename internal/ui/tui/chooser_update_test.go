@@ -11,6 +11,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/maximhq/bifrost/cli/internal/config"
 
 	"github.com/maximhq/bifrost/cli/internal/harness"
 )
@@ -51,7 +52,7 @@ func newTestChooserWith(change func(*ChooserConfig)) *testChooser {
 			{ID: "codex", Label: "Codex CLI", Installed: true, SupportsModelOverride: true},
 			{ID: "opencode", Label: "Opencode"},
 		},
-		FetchModels: func(context.Context, string, string) ([]string, error) { return []string{"p/a"}, nil },
+		FetchModels: func(context.Context, string, string, config.Project) ([]string, error) { return []string{"p/a"}, nil },
 	}
 	change(&cfg)
 	return &testChooser{newChooserModel(cfg)}
@@ -473,7 +474,7 @@ func TestChooserUpdateMessages(t *testing.T) {
 func TestChooserPickerFetchUsesCurrentCredentials(t *testing.T) {
 	var asked []string
 	c := newTestChooserWith(func(cfg *ChooserConfig) {
-		cfg.FetchModels = func(_ context.Context, baseURL, virtualKey string) ([]string, error) {
+		cfg.FetchModels = func(_ context.Context, baseURL, virtualKey string, _ config.Project) ([]string, error) {
 			asked = append(asked, baseURL, virtualKey)
 			return []string{"p/a"}, nil
 		}

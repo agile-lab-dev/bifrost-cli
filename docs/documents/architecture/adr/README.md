@@ -22,3 +22,4 @@
 | [0018](0018-resolve-launches-by-one-precedence.md) | Resolve launcher and direct launches by one precedence | accepted | 2026-12-30 |
 | [0019](0019-supply-codex-credentials-from-a-command.md) | Supply Codex's credential from a command | accepted | 2026-12-31 |
 | [0020](0020-supply-opencode-credentials-from-a-command.md) | Supply OpenCode's credential from a command | accepted | 2026-12-31 |
+| [0021](0021-read-a-repositorys-project-from-a-committed-file.md) | Read a repository's project from a committed file | accepted | 2026-12-31 |

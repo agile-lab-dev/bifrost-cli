@@ -287,6 +287,10 @@ func (r *Runner) runHarness(ctx context.Context, env *environment, args []string
 	if err := project.ValidateFlags(fs); err != nil {
 		return err
 	}
+	project, err := r.launchProject(env, project)
+	if err != nil {
+		return err
+	}
 	if err := harness.ValidateProject(agent.ID, project); err != nil {
 		return err
 	}

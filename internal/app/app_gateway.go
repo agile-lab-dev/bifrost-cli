@@ -6,12 +6,13 @@ import (
 	"time"
 
 	"github.com/maximhq/bifrost/cli/internal/client"
+	"github.com/maximhq/bifrost/cli/internal/config"
 	"github.com/maximhq/bifrost/cli/internal/ui/tui"
 )
 
 // checkGateway asks whether baseURL accepts the credentials, by listing its
 // models, and whether it offers Enterprise SSO.
-func (l *launcher) checkGateway(ctx context.Context, baseURL, virtualKey string) tui.Gateway {
+func (l *launcher) checkGateway(ctx context.Context, baseURL, virtualKey string, project config.Project) tui.Gateway {
 	if strings.TrimSpace(baseURL) == "" {
 		return tui.Gateway{}
 	}
@@ -20,7 +21,7 @@ func (l *launcher) checkGateway(ctx context.Context, baseURL, virtualKey string)
 
 	checkCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	_, err := l.fetchModels(checkCtx, baseURL, virtualKey)
+	_, err := l.fetchModels(checkCtx, baseURL, virtualKey, project)
 	gateway := tui.Gateway{Status: tui.GatewayAccepted, SSO: <-sso}
 	switch {
 	case client.IsAuthRejection(err):
