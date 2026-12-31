@@ -763,3 +763,28 @@ func TestConfigureVSCodeSuggestsStoringAKey(t *testing.T) {
 		t.Fatalf("output = %q", output)
 	}
 }
+
+// The key page is printed without user info and opened with it.
+func TestConfigureVSCodePrintsKeyPageWithoutUserInfo(t *testing.T) {
+	f := newVSCodeFixture(t)
+	state, err := config.LoadState(f.runner.StatePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state.Profiles[0].BaseURL = "https://canary:canary@gateway.example"
+	if err := config.SaveState(f.runner.StatePath, state); err != nil {
+		t.Fatal(err)
+	}
+	delete(f.secrets, "test:virtual-key")
+	f.secrets["test:agent-token"] = "ck-bf-agent-vscode"
+
+	output := f.mustRun("configure", "vscode")
+
+	const page = "gateway.example/workspace/governance/virtual-keys"
+	if strings.Contains(output, "canary") || !strings.Contains(output, "https://"+page) {
+		t.Errorf("output = %q", output)
+	}
+	if !slices.Equal(f.opened, []string{"https://canary:canary@" + page}) {
+		t.Errorf("opened = %q, want the URL as configured", f.opened)
+	}
+}

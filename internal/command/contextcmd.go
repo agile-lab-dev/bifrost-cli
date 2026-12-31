@@ -96,7 +96,7 @@ func (r *Runner) listContexts(state *config.State, format output.Format) error {
 	for _, profile := range state.Profiles {
 		rows = append(rows, map[string]any{
 			"current": profile.ID == state.LastProfileID,
-			"id":      profile.ID, "name": profile.Name, "base_url": profile.BaseURL, "default_model": profile.DefaultModel,
+			"id":      profile.ID, "name": profile.Name, "base_url": apis.StripUserInfo(profile.BaseURL), "default_model": profile.DefaultModel,
 		})
 	}
 	body, err := json.Marshal(map[string]any{"data": rows})
@@ -116,7 +116,7 @@ func (r *Runner) showContext(state *config.State, name string, format output.For
 		return resolve.MissingContext(name)
 	}
 	body, err := json.Marshal(map[string]any{
-		"id": profile.ID, "name": profile.Name, "base_url": profile.BaseURL,
+		"id": profile.ID, "name": profile.Name, "base_url": apis.StripUserInfo(profile.BaseURL),
 		"default_model": profile.DefaultModel, "current": profile.ID == state.LastProfileID,
 	})
 	if err != nil {

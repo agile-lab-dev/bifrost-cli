@@ -12,6 +12,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/maximhq/bifrost/cli/internal/apis"
 	"github.com/maximhq/bifrost/cli/internal/client"
 	"github.com/maximhq/bifrost/cli/internal/config"
 	"github.com/maximhq/bifrost/cli/internal/output"
@@ -240,7 +241,7 @@ func (r *Runner) runStatus(ctx context.Context, env *environment) error {
 		return err
 	}
 	result := map[string]any{
-		"base_url": env.Client.BaseURL,
+		"base_url": apis.StripUserInfo(env.Client.BaseURL),
 		"context":  env.ProfileID,
 	}
 	checks := []struct {

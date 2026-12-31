@@ -367,3 +367,13 @@ func TestBuildEnvDropsCredentialsTheLaunchDidNotSelect(t *testing.T) {
 		})
 	}
 }
+
+func TestBannerDropsUserInfo(t *testing.T) {
+	codex, _ := harness.Get("codex")
+	for _, baseURL := range []string{"https://canary:canary@gateway.example", "canary:canary@gateway.example"} {
+		banner := renderBanner(LaunchSpec{Harness: codex, BaseURL: baseURL})
+		if strings.Contains(banner, "canary") || !strings.Contains(banner, "gateway.example") {
+			t.Errorf("banner for %q = %q", baseURL, banner)
+		}
+	}
+}

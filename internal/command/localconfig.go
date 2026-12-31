@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/maximhq/bifrost/cli/internal/apis"
 	"github.com/maximhq/bifrost/cli/internal/client"
 	"github.com/maximhq/bifrost/cli/internal/config"
 	"github.com/maximhq/bifrost/cli/internal/output"
@@ -41,7 +42,7 @@ func (r *Runner) runLocalConfig(ctx context.Context, env *environment, args []st
 // getLocalConfig prints either one value or all selected-context metadata.
 func (r *Runner) getLocalConfig(env *environment, args []string) error {
 	values := map[string]any{
-		"context": env.Profile.ID, "base-url": env.Profile.BaseURL, "default-model": env.Profile.DefaultModel,
+		"context": env.Profile.ID, "base-url": apis.StripUserInfo(env.Profile.BaseURL), "default-model": env.Profile.DefaultModel,
 	}
 	if len(args) > 1 {
 		return fmt.Errorf("usage: bifrost config get [key]")

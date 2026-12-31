@@ -76,12 +76,12 @@ func attach(ctx context.Context, stdout, stderr io.Writer, h harness.Harness, ba
 	}
 
 	if !h.SupportsMCP {
-		fmt.Fprintf(stdout, "MCP: %s has no native auto-attach yet. Use server URL: %s\n", h.Label, server.URL)
+		fmt.Fprintf(stdout, "MCP: %s has no native auto-attach yet. Use server URL: %s\n", h.Label, apis.StripUserInfo(server.URL))
 		return false
 	}
 
 	if h.ID != "claude" {
-		fmt.Fprintf(stdout, "MCP: manual setup for %s with URL %s\n", h.Label, server.URL)
+		fmt.Fprintf(stdout, "MCP: manual setup for %s with URL %s\n", h.Label, apis.StripUserInfo(server.URL))
 		if strings.TrimSpace(vk) != "" {
 			fmt.Fprintf(stdout, "MCP: include header \"Authorization: Bearer <your-virtual-key>\" when connecting\n")
 		}

@@ -21,7 +21,7 @@ Bifrost CLI (`github.com/maximhq/bifrost/cli`, binary `bifrost`): an interactive
 | `config` | `config.json`, `state.json`, `WriteAtomic`, project selector |
 | `operations` (+ `gen`) | Generated operation catalog and its generator |
 | `output` | table / json / yaml / raw rendering |
-| `apis` | Base URL joining, `/v1/models` parsing |
+| `apis` | Base URL joining and printing, `/v1/models` parsing |
 | `ui/tui`, `ui/logo` | Bubble Tea chooser and confirm dialogs; logo |
 | `installer` | npm install of harnesses |
 | `mcp` | The gateway MCP server in Claude Code: per-launch config, the user-scope entry and removal of saved keys |
@@ -39,13 +39,13 @@ command     -> app, runtime, harness, client, browserauth, sessionauth, secrets,
 app         -> runtime, harness, client, browserauth, sessionauth, secrets, config,
                apis, ui/tui, installer, mcp, update, envvar, worktree, resolve
 runtime     -> harness, config, apis, envvar, mcp
-ui/tui      -> harness, ui/logo, worktree
+ui/tui      -> harness, apis, ui/logo, worktree
 mcp         -> harness, apis
 resolve     -> client, config, secrets, envvar
 installer   -> harness
 harness     -> config, envvar
 agentapi    -> client
-client      -> secrets
+client      -> secrets, apis
 browserauth -> client
 sessionauth -> browserauth, config, secrets
 update      -> config, envvar
@@ -205,6 +205,8 @@ update      -> config, envvar
   redirects may not change host or effective port, and stop after 10 requests.
 - Gateway errors redact the credential headers and base-URL credentials sent, and the secrets the CLI put in the body;
   a user's `--body`/`--file` is not inspected. URLs in request and invalid-URL errors, `--debug` and `--dry-run` carry no user info.
+  Neither does any gateway URL that a command, the launcher or an agent launch prints; only the launcher's URL edit field
+  shows it. The browser, the agents and the saved files get the URL as configured.
 - The launcher sends the SSO token only to the URL in effect: the saved one; never to a typed
   one that is not saved. It takes no `--base-url` or `BIFROST_BASE_URL`.
 - `client.Credentials.Inference` alone picks the inference credential. A request sent with the virtual key never

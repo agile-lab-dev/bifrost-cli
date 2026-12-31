@@ -402,7 +402,7 @@ func renderBanner(spec LaunchSpec) string {
 	b.WriteString("\n")
 	b.WriteString(dim + "───────────────────────────────────────────────────" + reset + "\n")
 	b.WriteString(cyan + "bifrost>" + reset + " " + bold + spec.Harness.Label + reset + "  " + dim + spec.Model + reset + "\n")
-	b.WriteString(dim + "  endpoint : " + reset + endpoint + "\n")
+	b.WriteString(dim + "  endpoint : " + reset + apis.StripUserInfo(endpoint) + "\n")
 	b.WriteString(dim + "  auth     : " + reset + authStatus + "\n")
 	if name, value := spec.Project.Header(); name != "" {
 		b.WriteString(dim + "  project  : " + reset + value + " (" + name + ")\n")

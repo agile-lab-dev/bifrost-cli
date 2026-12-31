@@ -258,3 +258,14 @@ func TestAttachIgnoresGitRepositoryVariables(t *testing.T) {
 	c.attach("claude", key)
 	c.want(session, "")
 }
+
+func TestAttachPrintsServerURLWithoutUserInfo(t *testing.T) {
+	for _, supportsMCP := range []bool{true, false} {
+		c := &claude{t: t}
+		attach(context.Background(), &c.stdout, &c.stderr, harness.Harness{ID: "other", Label: "Other", SupportsMCP: supportsMCP},
+			"https://canary:canary@gw.example", "", c.dir, host{run: c.run})
+		if got := c.stdout.String(); strings.Contains(got, "canary") || !strings.Contains(got, "https://gw.example/mcp") {
+			t.Errorf("supports MCP %t: output = %q", supportsMCP, got)
+		}
+	}
+}
