@@ -11,8 +11,10 @@ import (
 	"sync/atomic"
 
 	"github.com/maximhq/bifrost/cli/internal/config"
+	"github.com/maximhq/bifrost/cli/internal/envvar"
 	"github.com/maximhq/bifrost/cli/internal/harness"
 	"github.com/maximhq/bifrost/cli/internal/installer"
+	"github.com/maximhq/bifrost/cli/internal/resolve"
 	"github.com/maximhq/bifrost/cli/internal/runtime"
 	"github.com/maximhq/bifrost/cli/internal/secrets"
 	"github.com/maximhq/bifrost/cli/internal/sessionauth"
@@ -25,8 +27,10 @@ import (
 type launcher struct {
 	app        *App
 	profile    *config.Profile
-	virtualKey string
-	selection  config.Selection
+	use        contextUse
+	overrides  overrides
+	virtualKey string           // the stored key
+	selection  config.Selection // the agent
 	// updateResult waits for the update check; update is its answer, once there.
 	updateResult func() *update.CheckResult
 	update       atomic.Pointer[update.CheckResult]
@@ -55,7 +59,7 @@ func (l *launcher) loop(ctx context.Context) error {
 	a := l.app
 	// Main loop — each iteration opens the chooser, gives the selected harness
 	// direct access to the terminal, then returns to the chooser after exit.
-	var request chooserRequest
+	request := chooserRequest{message: l.ignoredGateway()}
 	for {
 		spec, err := l.chooseAndPrepare(ctx, request)
 		if errors.Is(err, errUpdateRequested) {
@@ -128,11 +132,17 @@ func (l *launcher) chooseAndPrepare(ctx context.Context, request chooserRequest)
 			}
 			continue
 		}
+		if err := harness.ValidateProject(h.ID, a.opts.Project); err != nil {
+			request = chooserRequest{message: err.Error()}
+			continue
+		}
 		// The Start half of the worktree flow runs after the gateway check,
 		// so a rejected credential creates nothing, nor does one the agent
 		// cannot use.
 		if l.worktree != "" {
-			if err := runtime.CheckLaunchAuthentication(h, a.agentToken(l.profile.ID), l.virtualKey); err != nil {
+			credentials := l.credentials()
+			virtualKey, agentToken := credentials.Launch()
+			if err := runtime.CheckLaunchAuthentication(h, agentToken, virtualKey); err != nil {
 				request = chooserRequest{message: err.Error()}
 				continue
 			}
@@ -252,9 +262,9 @@ func createError(err error) *worktreeError {
 // save applies and stores edits. On an error the profile and the selection stay
 // as they were, so the edits still differ from them.
 func (l *launcher) save(ctx context.Context, edits tui.Edits) error {
-	profile, selection := *l.profile, l.selection
+	profile, selection, over := *l.profile, l.selection, l.overrides
 	if err := l.apply(ctx, edits); err != nil {
-		*l.profile, l.selection = profile, selection
+		*l.profile, l.selection, l.overrides = profile, selection, over
 		return err
 	}
 	return nil
@@ -271,12 +281,13 @@ func (l *launcher) apply(ctx context.Context, edits tui.Edits) error {
 			return err
 		}
 		l.virtualKey = *edits.VirtualKey
+		l.overrides.exported = false
 	}
 	if edits.Harness != nil {
 		l.selection.Harness = *edits.Harness
 	}
 	if edits.Model != nil {
-		l.selection.Model = *edits.Model
+		l.overrides.model = resolve.Value{}
 	}
 	if edits.Worktree != nil {
 		l.worktree = *edits.Worktree
@@ -287,16 +298,22 @@ func (l *launcher) apply(ctx context.Context, edits tui.Edits) error {
 	if l.worktree == "" {
 		l.worktreeBase = ""
 	}
-	return l.app.persistChooserPreferences(l.profile, l.selection, edits.ClaudeModels)
+	// Without edits, only a new context is stored: the agent's nested commands
+	// look it up by name.
+	if edits.BaseURL == nil && edits.VirtualKey == nil && edits.Harness == nil && edits.Model == nil && len(edits.ClaudeModels) == 0 &&
+		!l.app.unsavedProfile(l.profile.ID) {
+		return nil
+	}
+	return l.app.persistChooserPreferences(l.use, l.profile, l.selection, edits)
 }
 
-// chooserConfig describes the next chooser: the choices made so far.
+// chooserConfig describes the next chooser: the values in effect.
 func (l *launcher) chooserConfig(request chooserRequest) tui.ChooserConfig {
 	a := l.app
-	agentToken, agentIdentity := a.storedSession(l.profile.ID)
-
-	a.reloadClaudeModels()
-	l.virtualKey = a.loadVirtualKey(l.profile.ID, l.virtualKey) // it may have changed outside
+	a.reloadProfiles()
+	l.virtualKey = a.loadVirtualKey(l.use, l.profile.ID, l.virtualKey) // it may have changed outside
+	agentToken, agentIdentity := l.session()
+	baseURL := l.gatewayURL()
 	return tui.ChooserConfig{
 		Version:       a.opts.Version,
 		Commit:        a.opts.Commit,
@@ -306,11 +323,12 @@ func (l *launcher) chooserConfig(request chooserRequest) tui.ChooserConfig {
 		UpdateVersion: l.availableUpdate(),
 		AwaitUpdate:   l.awaitUpdate,
 		Saved: tui.Selection{
-			BaseURL: l.profile.BaseURL, VirtualKey: l.virtualKey, Harness: l.selection.Harness,
-			Model: l.selection.Model, ClaudeModels: l.profile.ClaudeModels, Worktree: l.worktree,
+			BaseURL: baseURL, VirtualKey: l.virtualKeyInEffect(), Harness: l.selection.Harness,
+			Model: l.model(), ClaudeModels: l.profile.ClaudeModels, Worktree: l.worktree,
 			WorktreeBase: l.worktreeBase,
 		},
-		EnterpriseSSOAvailable: l.knownSSO(l.profile.BaseURL),
+		Sources:                l.sources(),
+		EnterpriseSSOAvailable: l.knownSSO(baseURL),
 		AgentSignedIn:          strings.TrimSpace(agentToken) != "",
 		AgentIdentity:          agentIdentity,
 		AfterSession:           request.afterSession,
@@ -320,11 +338,9 @@ func (l *launcher) chooserConfig(request chooserRequest) tui.ChooserConfig {
 		Worktree:               l.worktreeFlow(),
 		WorktreeFallback:       request.worktreeFallback,
 		WorktreeScreen:         request.worktreeScreen,
-		OpenBrowser:            a.browserAuthClient(l.profile.BaseURL).Open,
-		FetchModels: func(fetchCtx context.Context, requestedBaseURL, requestedVirtualKey string) ([]string, error) {
-			return a.listModels(fetchCtx, l.profile.ID, l.profile.BaseURL, requestedBaseURL, requestedVirtualKey)
-		},
-		CheckGateway: l.checkGateway,
+		OpenBrowser:            a.browserAuthClient(baseURL).Open,
+		FetchModels:            l.listModels,
+		CheckGateway:           l.checkGateway,
 	}
 }
 
@@ -339,30 +355,23 @@ func (l *launcher) discoverSSO(ctx context.Context, baseURL string) bool {
 	return available
 }
 
-// storedSession returns the profile's Enterprise SSO token and user label,
+// session returns the Enterprise SSO token in effect and the stored user label,
 // warning about what cannot be read.
-func (a *App) storedSession(profileID string) (agentToken, agentIdentity string) {
-	agentToken = a.agentToken(profileID)
-	if strings.TrimSpace(agentToken) != "" {
-		identity, identityErr := sessionauth.StoredUserLabel(a.agentSessionStore(), profileID)
-		if identityErr != nil {
-			_, _ = fmt.Fprintf(a.errOut, "warning: load Enterprise SSO identity: %v\n", identityErr)
-		} else {
-			agentIdentity = identity
-		}
-	}
-	return agentToken, agentIdentity
-}
-
-// agentToken returns the profile's Enterprise SSO token, or none with a warning
-// when it cannot be read.
-func (a *App) agentToken(profileID string) string {
-	token, err := a.agentSessionStore().Get(profileID, secrets.AgentToken)
+func (l *launcher) session() (agentToken, agentIdentity string) {
+	agentToken, err := l.sessionSecret(l.overrides.exported, secrets.AgentToken, envvar.AgentToken)
 	if err != nil {
-		_, _ = fmt.Fprintf(a.errOut, "warning: load Enterprise SSO session: %v\n", err)
-		return ""
+		_, _ = fmt.Fprintf(l.app.errOut, "warning: %v\n", err)
+		return "", ""
 	}
-	return token
+	if strings.TrimSpace(agentToken) == "" || l.exportedValue(envvar.AgentToken) != "" {
+		return agentToken, ""
+	}
+	identity, err := sessionauth.StoredUserLabel(l.app.agentSessionStore(), l.profile.ID)
+	if err != nil {
+		_, _ = fmt.Fprintf(l.app.errOut, "warning: load Enterprise SSO identity: %v\n", err)
+		return agentToken, ""
+	}
+	return agentToken, identity
 }
 
 // changeGateway makes baseURL the profile's gateway. An error means the URL
@@ -382,22 +391,25 @@ func (l *launcher) changeGateway(ctx context.Context, baseURL string) error {
 }
 
 // signInOrOut runs the Enterprise SSO action the chooser asked for and returns
-// the message for the next chooser.
+// the message for the next chooser. Afterwards the exported credentials no
+// longer apply.
 func (l *launcher) signInOrOut(ctx context.Context, signIn bool) string {
 	a := l.app
 	if signIn {
-		identity, loginErr := a.loginEnterpriseSSO(ctx, l.profile.ID, l.profile.BaseURL)
+		identity, loginErr := a.loginEnterpriseSSO(ctx, l.profile.ID, l.gatewayURL())
 		if loginErr != nil {
 			return "Enterprise SSO sign-in failed: " + loginErr.Error()
 		}
+		l.overrides.exported = false
 		if identity != "" {
 			return "Signed in with Enterprise SSO as " + identity
 		}
 		return "Signed in with Enterprise SSO"
 	}
-	if logoutErr := a.enterpriseAuthenticator(l.profile.ID, l.profile.BaseURL).Logout(ctx); logoutErr != nil {
+	if logoutErr := a.enterpriseAuthenticator(l.profile.ID, l.gatewayURL()).Logout(ctx); logoutErr != nil {
 		return logoutErr.Error()
 	}
+	l.overrides.exported = false
 	return "Signed out of Enterprise SSO"
 }
 
@@ -436,21 +448,23 @@ func (a *App) installHarness(ctx context.Context, h harness.Harness) (string, er
 // in, and builds the spec for h.
 func (l *launcher) prepareLaunch(ctx context.Context, h harness.Harness, dir string) (*runtime.LaunchSpec, error) {
 	a := l.app
-	passMCP := a.attachMCP(ctx, a.out, a.errOut, h, l.profile.BaseURL, l.virtualKey, dir)
-	agentToken := a.agentToken(l.profile.ID)
-	if err := runtime.CheckLaunchAuthentication(h, agentToken, l.virtualKey); err != nil {
+	baseURL := l.gatewayURL()
+	credentials := l.credentials()
+	virtualKey, agentToken := credentials.Launch()
+	passMCP := a.attachMCP(ctx, a.out, a.errOut, h, baseURL, virtualKey, dir)
+	if err := runtime.CheckLaunchAuthentication(h, agentToken, virtualKey); err != nil {
 		return nil, err
 	}
 
 	models := ModelLookup(func() ([]byte, error) {
-		return a.fetchModels(ctx, l.profile.ID, l.profile.BaseURL, l.profile.BaseURL, l.virtualKey)
+		return l.fetchModels(ctx, baseURL, l.virtualKeyInEffect())
 	}, a.errOut)
 
 	return &runtime.LaunchSpec{
 		MCP:     passMCP,
-		Harness: h, BaseURL: l.profile.BaseURL, VirtualKey: l.virtualKey, AgentToken: agentToken,
+		Harness: h, BaseURL: baseURL, VirtualKey: virtualKey, AgentToken: agentToken,
 		Context: l.profile.ID, StatePath: a.statePath,
-		Model: l.selection.Model, ClaudeModels: l.profile.ClaudeModels,
+		Model: l.model(), ClaudeModels: l.profile.ClaudeModels, Project: a.opts.Project,
 		Dir: dir, Models: models,
 	}, nil
 }

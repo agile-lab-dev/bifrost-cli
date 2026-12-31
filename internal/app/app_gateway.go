@@ -20,7 +20,7 @@ func (l *launcher) checkGateway(ctx context.Context, baseURL, virtualKey string)
 
 	checkCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	_, err := l.app.fetchModels(checkCtx, l.profile.ID, l.profile.BaseURL, baseURL, virtualKey)
+	_, err := l.fetchModels(checkCtx, baseURL, virtualKey)
 	gateway := tui.Gateway{Status: tui.GatewayAccepted, SSO: <-sso}
 	switch {
 	case client.IsAuthRejection(err):

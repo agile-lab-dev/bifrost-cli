@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/maximhq/bifrost/cli/internal/config"
+	"github.com/maximhq/bifrost/cli/internal/envvar"
 	"github.com/maximhq/bifrost/cli/internal/secrets"
 )
 
@@ -34,6 +35,24 @@ type failingDeleteSessionStore struct {
 
 func (store failingDeleteSessionStore) Delete(string, secrets.Kind) error {
 	return errors.New("keyring delete failed")
+}
+
+// testLauncher is the launcher of context "test" at baseURL.
+func testLauncher(a *App, baseURL string) *launcher {
+	return &launcher{app: a, profile: &config.Profile{ID: "test", BaseURL: baseURL}}
+}
+
+// Without a keyring, an exported virtual key is enough.
+func TestCredentialsIgnoreAnUnreadableSessionWithAnExportedKey(t *testing.T) {
+	t.Setenv(envvar.VirtualKey, "sk-bf-env")
+	application := New(io.Discard, io.Discard, Options{})
+	application.sessionStore = failingGetSessionStore{kind: secrets.AgentToken}
+	l := testLauncher(application, "https://gateway.example")
+	l.overrides.exported = true
+
+	if _, err := l.credentialsFor("https://gateway.example", "sk-bf-env"); err != nil {
+		t.Fatal(err)
+	}
 }
 
 type testRoundTripper func(*http.Request) (*http.Response, error)
@@ -97,7 +116,7 @@ func TestListModelsUsesEnterpriseAgentSession(t *testing.T) {
 		}, nil
 	})}
 
-	models, err := application.listModels(context.Background(), "test", "https://gateway.example", "https://gateway.example", "")
+	models, err := testLauncher(application, "https://gateway.example").listModels(context.Background(), "https://gateway.example", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +150,7 @@ func TestListModelsDoesNotSendAgentTokenToUntrustedBaseURL(t *testing.T) {
 		}, nil
 	})}
 
-	if _, err := application.listModels(context.Background(), "test", "https://gateway.example", "https://typo-gateway.example", "sk-bf-vk"); err != nil {
+	if _, err := testLauncher(application, "https://gateway.example").listModels(context.Background(), "https://typo-gateway.example", "sk-bf-vk"); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -209,9 +228,7 @@ func TestUpdateProfileBaseURLRevokesAndClearsEnterpriseSession(t *testing.T) {
 	if reloadedProfile == nil || reloadedProfile.BaseURL != "https://new-gateway.example" {
 		t.Fatalf("reloaded profile = %#v", reloadedProfile)
 	}
-	if _, err := application.listModels(
-		context.Background(), reloadedProfile.ID, reloadedProfile.BaseURL, reloadedProfile.BaseURL, "",
-	); err != nil {
+	if _, err := testLauncher(application, reloadedProfile.BaseURL).listModels(context.Background(), reloadedProfile.BaseURL, ""); err != nil {
 		t.Fatal(err)
 	}
 }

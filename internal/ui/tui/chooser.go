@@ -42,6 +42,8 @@ type ChooserConfig struct {
 	UpdateVersion string
 	// Saved holds the stored choices.
 	Saved Selection
+	// Sources names the flag or variable behind a value of Saved.
+	Sources Sources
 	// EnterpriseSSOAvailable is true when the saved gateway has confirmed that
 	// its browser-based agent authentication flow is enabled. CheckGateway
 	// brings the current answer.

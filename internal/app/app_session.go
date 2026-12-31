@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"strings"
 	"time"
@@ -13,12 +12,9 @@ import (
 	"github.com/maximhq/bifrost/cli/internal/browserauth"
 	"github.com/maximhq/bifrost/cli/internal/client"
 	"github.com/maximhq/bifrost/cli/internal/envvar"
-	"github.com/maximhq/bifrost/cli/internal/runtime"
 	"github.com/maximhq/bifrost/cli/internal/secrets"
 	"github.com/maximhq/bifrost/cli/internal/sessionauth"
 )
-
-type interactiveSessionRunner func(context.Context, io.Writer, io.Writer, runtime.LaunchSpec) error
 
 var errUpdateRequested = errors.New("update requested")
 
@@ -91,34 +87,22 @@ func (a *App) loginEnterpriseSSO(ctx context.Context, profileID, baseURL string)
 	return sessionauth.UserLabel(response.User), nil
 }
 
-// listModels gives the chooser the same SSO-first authentication and refresh
-// semantics as non-interactive CLI inference commands.
-func (a *App) listModels(ctx context.Context, profileID, trustedBaseURL, baseURL, virtualKey string) ([]string, error) {
-	body, err := a.fetchModels(ctx, profileID, trustedBaseURL, baseURL, virtualKey)
+// listModels gives the chooser the same authentication and refresh semantics as
+// non-interactive CLI inference commands.
+func (l *launcher) listModels(ctx context.Context, baseURL, virtualKey string) ([]string, error) {
+	body, err := l.fetchModels(ctx, baseURL, virtualKey)
 	if err != nil {
 		return nil, err
 	}
 	return apis.ParseModels(body)
 }
 
-// fetchModels returns the /v1/models response of baseURL. The Enterprise SSO agent
-// bearer is only attached when baseURL matches the profile's configured
-// (trusted) base URL — never to an edited or typo'd URL the user has not
-// confirmed, since that would leak a live credential to an arbitrary host.
-func (a *App) fetchModels(ctx context.Context, profileID, trustedBaseURL, baseURL, virtualKey string) ([]byte, error) {
-	store := a.agentSessionStore()
-	credentials := client.Credentials{VirtualKey: virtualKey}
-	if strings.TrimSpace(baseURL) == strings.TrimSpace(trustedBaseURL) {
-		agentToken, err := store.Get(profileID, secrets.AgentToken)
-		if err != nil {
-			return nil, err
-		}
-		selectedID, err := store.Get(profileID, secrets.AgentVirtualKeyID)
-		if err != nil {
-			return nil, err
-		}
-		credentials.AgentToken = agentToken
-		credentials.AgentVirtualKeyID = selectedID
+// fetchModels returns the /v1/models response of baseURL.
+func (l *launcher) fetchModels(ctx context.Context, baseURL, virtualKey string) ([]byte, error) {
+	a := l.app
+	credentials, err := l.credentialsFor(baseURL, virtualKey)
+	if err != nil {
+		return nil, err
 	}
 	api := client.New(baseURL, credentials, 20*time.Second)
 	if a.httpClient != nil {
@@ -129,10 +113,10 @@ func (a *App) fetchModels(ctx context.Context, profileID, trustedBaseURL, baseUR
 		BaseURL: baseURL, HTTPClient: api.HTTPClient, UserAgent: api.UserAgent, Version: a.opts.Version,
 	}
 	refresher := sessionauth.Refresher{
-		Store: store, ProfileID: profileID, StatePath: a.statePath, Client: browserClient,
+		Store: a.agentSessionStore(), ProfileID: l.profile.ID, StatePath: a.statePath, Client: browserClient,
 	}
 	api.RefreshAgentToken = refresher.Refresh
-	response, err := api.Do(ctx, client.Request{Path: "/v1/models", Auth: client.AuthInference})
+	response, err := api.Do(ctx, client.Request{Path: "/v1/models", Headers: a.opts.Project.Apply(nil), Auth: client.AuthInference})
 	if err != nil {
 		return nil, err
 	}

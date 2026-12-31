@@ -14,6 +14,11 @@ type Selection struct {
 	WorktreeBase                        string            // the base for a new worktree; never saved
 }
 
+// Sources names the flag or variable that overrides a value, or is empty.
+type Sources struct {
+	BaseURL, VirtualKey, SSO, Model string
+}
+
 // Edits is what the user changed. A nil field is unchanged, which is not the
 // same as an empty one: only an edit may clear a stored value.
 type Edits struct {

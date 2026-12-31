@@ -239,7 +239,7 @@ func TestAdHocContextDoesNotInstallKeyringBackedRefresh(t *testing.T) {
 	}
 	t.Setenv("BIFROST_AGENT_TOKEN", "ck-bf-agent-test")
 
-	env, err := runner.resolveEnvironment(globalOptions{BaseURL: "https://gateway.example", Output: "json"}, credentialAgentToken)
+	env, err := runner.resolveEnvironment(globalOptions{BaseURL: new("https://gateway.example"), Output: "json"}, credentialAgentToken)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -952,7 +952,7 @@ func TestTabsFlagIsUnknown(t *testing.T) {
 func TestLauncherHelpOmitsTabs(t *testing.T) {
 	errOut := &bytes.Buffer{}
 	runner := &Runner{Out: &bytes.Buffer{}, ErrOut: errOut}
-	if err := runner.runLauncher(context.Background(), []string{"--help"}); err != nil {
+	if err := runner.runLauncher(context.Background(), globalOptions{}, []string{"--help"}); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(errOut.String(), "-tabs") {
@@ -1789,8 +1789,8 @@ func TestHarnessAliasPreservesGlobalLookingNativeFlags(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if globals.BaseURL != "https://gateway.example" {
-		t.Fatalf("base URL = %q", globals.BaseURL)
+	if globals.BaseURL == nil || *globals.BaseURL != "https://gateway.example" {
+		t.Fatalf("base URL = %v", globals.BaseURL)
 	}
 	want := []string{"codex", "exec", "--output", "json"}
 	if strings.Join(remaining, "\x00") != strings.Join(want, "\x00") {

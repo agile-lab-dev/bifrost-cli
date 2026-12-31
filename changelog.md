@@ -1,3 +1,6 @@
+[feat]: the launcher resolves the gateway, model, credential and project as `bifrost <agent>` does: it honours `BIFROST_*` variables, `--context`, `--project-id` and `--project-name`, and saves only what you edit; it refuses `--base-url` and ignores `BIFROST_BASE_URL` (breaking change)
+[fix]: each context stores one model, set by the launcher or `config set default-model`; the model last picked in the launcher and `default_model` in `config.json` are no longer read (breaking change); pick the model again once
+[fix]: an exported `BIFROST_VIRTUAL_KEY` now beats a stored Enterprise SSO session in `chat`, `infer`, `request`, model lists, launches and the credential command of a configured Claude Code, Copilot or Pi (breaking change); unset it to use the session
 [fix]: `bifrost run <agent>` is the same as `bifrost <agent>`: global flags such as `--debug`, `--context` or `--output` after the agent name go to the agent, and the agent's own flags need no `--` (breaking change); put Bifrost's global flags before `run`
 [fix]: `bifrost --worktree NAME <agent>` starts the agent instead of failing with `unknown coding agent "--worktree"`; `--config` and `--no-resume` with an agent name are refused
 [fix]: the launcher offers to install an agent that is gone when you press Start, instead of creating the worktree and failing

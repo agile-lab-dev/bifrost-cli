@@ -140,8 +140,9 @@ CLI and Pi it is not verified on Windows. Claude Code's temporary settings hold 
 are removed when it exits. Pi keeps the token only in memory.
 
 `bifrost auth print-token --allow-virtual-key` prints the context's virtual key
-when there is no SSO session. A session that can no longer be refreshed is an
-error, not a fallback to the key.
+when there is no SSO session, and an exported `BIFROST_VIRTUAL_KEY` even with a
+stored one. Without the flag it prints only the SSO token. A session that can no
+longer be refreshed is an error, not a fallback to the key.
 
 Antigravity CLI's Gemini API-key mode sends credentials as `x-goog-api-key`,
 while Enterprise agent sessions authenticate through `Authorization: Bearer`. Do

@@ -17,7 +17,7 @@ import (
 type collaborators struct {
 	runChooser     func(tui.ChooserConfig) (tui.ChooserResult, error)
 	confirmInstall func(harnessLabel, command string) (bool, error)
-	runInteractive interactiveSessionRunner
+	runInteractive Session
 	attachMCP      func(ctx context.Context, stdout, stderr io.Writer, h harness.Harness, baseURL, vk, dir string) bool
 	ensureNPM      func() error
 	runInstall     func(ctx context.Context, stdout, stderr io.Writer, h harness.Harness) error

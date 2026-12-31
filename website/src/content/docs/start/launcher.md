@@ -11,6 +11,17 @@ Run `bifrost` without a command. The launcher asks for the gateway URL, a creden
 Each row shows the key that runs it. The dot beside the gateway URL is green when the gateway accepts you, red when it
 rejects you and orange when it cannot be reached.
 
+## Flags, variables and contexts
+
+The launcher starts from the same values as `bifrost <agent>`, except the gateway URL: see
+[Precedence](/bifrost-cli/guides/contexts/#precedence). The Ready screen says when a value comes from a flag or a variable.
+Editing it replaces the flag or variable until the launcher closes, and only the edit is saved. After `v` or `a`, exported
+credentials are ignored: a stored SSO session still beats a stored key.
+
+With `--context` or `BIFROST_CONTEXT`, changes go to that context, and the current context stays as it was.
+
+The launcher refuses `--base-url` and ignores `BIFROST_BASE_URL`. Press `u` to change the URL; the change is saved.
+
 ## Ready screen keys
 
 <!-- generated:launcher-keys -->
@@ -94,5 +105,7 @@ your changes and the error.
 |---|---|
 | `--config PATH` | Path to config.json |
 | `--no-resume` | Skip resume flow and open setup |
+| `--project-id` | Bifrost Enterprise project ID (exclusive with --project-name) |
+| `--project-name` | Bifrost Enterprise project name (exclusive with --project-id) |
 | `--worktree NAME` | Start the agent in a worktree named NAME |
 <!-- /generated -->

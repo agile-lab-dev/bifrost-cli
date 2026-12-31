@@ -68,9 +68,7 @@ func BuildEnv(spec LaunchSpec) ([]string, error) {
 			env = setEnv(env, spec.Harness.APIKeyEnv, vk)
 		}
 	}
-	if spec.Harness.CredentialCommand || spec.Harness.AuthCommandEnv != "" {
-		env = dropUnselectedCredentials(spec, env)
-	}
+	env = dropUnselectedCredentials(spec, env)
 	model := strings.TrimSpace(spec.Model)
 	if model != "" {
 		env = setEnv(env, envvar.Model, model)
@@ -91,14 +89,17 @@ func BuildEnv(spec LaunchSpec) ([]string, error) {
 	return env, nil
 }
 
-// dropUnselectedCredentials removes the exported credentials that differ from
-// the launch's. The credential command reads them before the keyring, and the
-// launcher selects from the keyring only.
+// dropUnselectedCredentials removes the exported credentials that are not the
+// launch's, so a nested bifrost uses the one chosen for it. An exported key
+// would also beat the stored session of a launch that uses it.
 func dropUnselectedCredentials(spec LaunchSpec, env []string) []string {
-	for name, selected := range map[string]string{envvar.VirtualKey: spec.VirtualKey, envvar.AgentToken: spec.AgentToken} {
-		if strings.TrimSpace(lookupEnv(env, name)) != strings.TrimSpace(selected) {
-			env = unsetEnv(env, name)
-		}
+	token := strings.TrimSpace(spec.AgentToken)
+	if strings.TrimSpace(lookupEnv(env, envvar.AgentToken)) != token {
+		env = unsetEnv(env, envvar.AgentToken)
+	}
+	storedSession := token != "" && spec.Harness.AgentTokenEnv != "" && lookupEnv(env, envvar.AgentToken) == ""
+	if storedSession || strings.TrimSpace(lookupEnv(env, envvar.VirtualKey)) != strings.TrimSpace(spec.VirtualKey) {
+		env = unsetEnv(env, envvar.VirtualKey)
 	}
 	return env
 }

@@ -14,9 +14,9 @@ import (
 	"github.com/maximhq/bifrost/cli/internal/app"
 	"github.com/maximhq/bifrost/cli/internal/client"
 	"github.com/maximhq/bifrost/cli/internal/config"
-	"github.com/maximhq/bifrost/cli/internal/envvar"
 	"github.com/maximhq/bifrost/cli/internal/harness"
 	"github.com/maximhq/bifrost/cli/internal/mcp"
+	"github.com/maximhq/bifrost/cli/internal/resolve"
 	"github.com/maximhq/bifrost/cli/internal/runtime"
 )
 
@@ -308,7 +308,7 @@ func (r *Runner) runHarness(ctx context.Context, env *environment, args []string
 		}
 	}
 	credentials := env.Client.CredentialsSnapshot()
-	agentToken := strings.TrimSpace(credentials.AgentToken)
+	_, agentToken := credentials.Launch()
 	if err := runtime.CheckLaunchAuthentication(agent, agentToken, credentials.VirtualKey); err != nil {
 		return err
 	}
@@ -318,7 +318,11 @@ func (r *Runner) runHarness(ctx context.Context, env *environment, args []string
 	if err != nil {
 		return err
 	}
-	return runtime.RunInteractive(ctx, r.Out, r.ErrOut, runtime.LaunchSpec{
+	run := r.runSession
+	if run == nil {
+		run = runtime.RunInteractive
+	}
+	return run(ctx, r.Out, r.ErrOut, runtime.LaunchSpec{
 		MCP:          r.attachMCP(ctx, env, agent, dir),
 		ClaudeModels: claudeModels(env),
 		Harness:      agent, BaseURL: env.Client.BaseURL, VirtualKey: env.VirtualKey, AgentToken: agentToken,
@@ -393,18 +397,7 @@ func claudeModels(env *environment) map[string]string {
 	return env.Profile.ClaudeModels
 }
 
-// defaultModel resolves environment, profile, and launcher selection model defaults.
+// defaultModel is the model of a command without --model.
 func defaultModel(env *environment) string {
-	if model := strings.TrimSpace(environmentDefault(envvar.Model, "")); model != "" {
-		return model
-	}
-	if env.Profile != nil {
-		if model := strings.TrimSpace(env.Profile.DefaultModel); model != "" {
-			return model
-		}
-		if selection, ok := env.State.Selections[env.Profile.ID]; ok {
-			return strings.TrimSpace(selection.Model)
-		}
-	}
-	return ""
+	return resolve.Model(env.Profile).Value
 }

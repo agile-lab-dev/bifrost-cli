@@ -105,6 +105,10 @@ Usage of bifrost launch:
     	path to config.json
   -no-resume
     	skip resume flow and open setup
+  -project-id string
+    	Bifrost Enterprise project ID (exclusive with --project-name)
+  -project-name string
+    	Bifrost Enterprise project name (exclusive with --project-id)
   -worktree string
     	start the agent in a worktree named NAME
 $ bifrost claude --help

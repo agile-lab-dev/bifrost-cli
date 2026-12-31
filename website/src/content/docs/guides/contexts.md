@@ -39,7 +39,7 @@ The following environment variables provide temporary or CI configuration:
 | `BIFROST_BASE_URL` | Gateway URL |
 | `BIFROST_CONTEXT` | Named gateway context |
 | `BIFROST_OUTPUT` | Default of `--output` |
-| `BIFROST_MODEL` | Default model of `chat`, `run` and `configure` |
+| `BIFROST_MODEL` | Default model of `chat`, coding agents and `configure` |
 | `BIFROST_VIRTUAL_KEY` | Inference virtual key |
 | `BIFROST_MANAGEMENT_KEY` | Management API key |
 | `BIFROST_SESSION_TOKEN` | OSS dashboard session token |
@@ -50,19 +50,29 @@ The following environment variables provide temporary or CI configuration:
 | `BIFROST_NO_UPDATE_CHECK` | `1` or `true` skips the launcher's update check |
 <!-- /generated -->
 
-The interactive launcher (`bifrost` with no command) does not read the gateway,
-context, model or credential variables. Use `bifrost <agent>` for
-environment-only setups.
+The [launcher](/bifrost-cli/start/launcher/), `bifrost <agent>` and
+`bifrost run <agent>` resolve the context, gateway, model, credential and project
+the same way.
 
 ## Precedence
 
-- The gateway URL comes from `--base-url` or `BIFROST_BASE_URL`, then the context.
-- Credential variables override keyring values when the command consumes that
-  credential.
-- Inference uses the [Enterprise SSO](/bifrost-cli/guides/enterprise-sso/) session
-  where the agent or command accepts it, otherwise the virtual key. Explicit
-  `x-bf-vk` or `Authorization` headers on `bifrost request` override this for
-  that request.
+A choice made in the launcher comes first, then a flag, the environment and the
+context. Flags and variables are never saved.
+
+| Value | Order |
+|---|---|
+| Context | `--context`, `BIFROST_CONTEXT`, the current context |
+| Gateway | `--base-url`, `BIFROST_BASE_URL`, the context, `base_url` in `config.json`. The launcher uses only the last two and `u`. |
+| Model | the launcher's `m` or `--model`, `BIFROST_MODEL`, the context's default model |
+| Credential | the launcher's `v` or `a`, the environment, the keyring |
+| Project | `--project-id` or `--project-name` |
+
+- Inference uses one credential. Within one source, the
+  [Enterprise SSO](/bifrost-cli/guides/enterprise-sso/) session beats the virtual
+  key where the agent or command accepts it. So an exported
+  `BIFROST_VIRTUAL_KEY` beats a stored session, and `BIFROST_AGENT_TOKEN` beats
+  both. `auth status` names the one in use. Explicit `x-bf-vk` or `Authorization`
+  headers on `bifrost request` override this for that request.
 - Management uses the management key, otherwise the OSS dashboard session.
 - Persistent credentials require a named context. With `--base-url` or
   `BIFROST_BASE_URL`, and no `--context` or `BIFROST_CONTEXT`, only environment

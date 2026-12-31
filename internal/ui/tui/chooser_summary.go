@@ -99,7 +99,7 @@ func summaryRows() []summaryRow {
 		linkRow(summaryActionDocs, "r", "Docs", docsURL, "docs"),
 		linkRow(summaryActionIssues, "i", "Report issue", issuesURL, "GitHub issues"),
 		linkRow(summaryActionRepo, "s", "Star", repoURL, "GitHub repo"),
-		exitRow(summaryActionQuitSave, "x", "Quit & Save", ExitSave),
+		quitSaveRow(),
 		exitRow(summaryActionQuitDiscard, "q", "Quit & Discard", ExitDiscard),
 	}
 }
@@ -118,6 +118,12 @@ func exitRow(action summaryAction, key, label string, exit Exit) summaryRow {
 		action: action, section: sectionExits, key: key, label: label,
 		run: func(m chooserModel) (chooserModel, tea.Cmd) { return m.leave(exit) },
 	}
+}
+
+// quitSaveRow is the Quit & Save row.
+func quitSaveRow() summaryRow {
+	row := exitRow(summaryActionQuitSave, "x", "Quit & Save", ExitSave)
+	return row
 }
 
 // editRow edits field on its row.
@@ -162,7 +168,7 @@ func (m chooserModel) canWait(row summaryRow) bool { return row.waits && m.readi
 func (m chooserModel) performSummaryAction(action summaryAction) (chooserModel, tea.Cmd) {
 	for _, row := range summaryRows() {
 		switch {
-		case row.action != action:
+		case row.action != action || (row.shown != nil && !row.shown(m)):
 		case !m.disabled(row):
 			return row.run(m)
 		case m.canWait(row):

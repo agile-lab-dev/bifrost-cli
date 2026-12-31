@@ -53,6 +53,7 @@ type runFixture struct {
 	userJSON      string
 	requestsMu    sync.Mutex // the gateway check asks two things at once
 	requests      []string
+	projects      []string // the URL and project of each models request
 }
 
 func newRunFixture(t *testing.T, opts Options) *runFixture {
@@ -165,6 +166,9 @@ func (f *runFixture) roundTrip(request *http.Request) (*http.Response, error) {
 		status = f.logoutStatus
 	case "/v1/models":
 		body = `{"data":[{"id":"p/m"}]}`
+		f.requestsMu.Lock()
+		f.projects = append(f.projects, request.URL.Host+" "+request.Header.Get(config.ProjectIDHeader))
+		f.requestsMu.Unlock()
 	default:
 		f.t.Errorf("unexpected request to %s", request.URL)
 	}

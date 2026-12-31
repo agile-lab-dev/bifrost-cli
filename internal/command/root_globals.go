@@ -19,11 +19,12 @@ const defaultTimeout = 30 * time.Second
 // globalOptions contains flags shared by all non-interactive commands.
 type globalOptions struct {
 	ContextName string
-	BaseURL     string
-	Output      string
-	Timeout     time.Duration
-	Debug       bool
-	Quiet       bool
+	// BaseURL is --base-url as given, nil without the flag.
+	BaseURL *string
+	Output  string
+	Timeout time.Duration
+	Debug   bool
+	Quiet   bool
 }
 
 // normalizeHarnessAliasArgs separates Bifrost wrapper flags from agent-native
@@ -88,7 +89,7 @@ func (r *Runner) parseGlobals(args []string) (globalOptions, []string, error) {
 	fs := flag.NewFlagSet("bifrost", flag.ContinueOnError)
 	fs.SetOutput(r.ErrOut)
 	fs.StringVar(&options.ContextName, "context", strings.TrimSpace(os.Getenv(envvar.Context)), "named gateway context")
-	fs.StringVar(&options.BaseURL, "base-url", strings.TrimSpace(os.Getenv(envvar.BaseURL)), "gateway base URL")
+	baseURL := fs.String("base-url", "", "gateway base URL")
 	fs.StringVar(&options.Output, "output", environmentDefault(envvar.Output, "table"), "output format: table, json, yaml, raw")
 	fs.DurationVar(&options.Timeout, "timeout", defaultTimeout, "request timeout")
 	fs.BoolVar(&options.Debug, "debug", false, "print request diagnostics to stderr")
@@ -96,6 +97,11 @@ func (r *Runner) parseGlobals(args []string) (globalOptions, []string, error) {
 	if err := fs.Parse(globalArgs); err != nil {
 		return options, nil, err
 	}
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "base-url" {
+			options.BaseURL = baseURL
+		}
+	})
 	return options, remaining, nil
 }
 
