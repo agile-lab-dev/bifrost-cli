@@ -156,8 +156,8 @@ rest of your `settings.json` and of your own `--settings`. Keys that the project
 your `settings.json`, so the project's value applies.
 
 `configure codex` and `configure opencode` save the virtual key in plain text, in
-`config.toml` and `opencode.json`. Codex keeps `auth.json`. `configure` never saves Enterprise SSO
-tokens.
+`config.toml` and `opencode.json`. Codex keeps `auth.json`. `configure` never
+saves Enterprise SSO tokens.
 
 A Codex launch uses a temporary `CODEX_HOME` started from your `config.toml`, so
 MCP servers, project trust entries and preferences remain available, while

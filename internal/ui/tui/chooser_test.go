@@ -572,4 +572,8 @@ func TestChooserStartReplacesASavedAgentThatIsGone(t *testing.T) {
 	if got.exit != ExitLaunch || got.chosen.Harness != "claude" {
 		t.Fatalf("exit = %v, harness = %q", got.exit, got.chosen.Harness)
 	}
+	// app launches the edited agent, not the one the chooser shows.
+	if edit := got.edits().Harness; edit == nil || *edit != "claude" {
+		t.Fatalf("harness edit = %v", edit)
+	}
 }

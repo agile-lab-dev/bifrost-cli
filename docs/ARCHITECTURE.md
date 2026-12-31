@@ -136,9 +136,9 @@ update      -> config, envvar
 - `AuthCommand` and `WriteCommandConfig` give the agent a command instead of a credential.
 - `PreLaunch` returns extra env plus cleanup; `WriteNativeConfig` needs a matching case in `NativeConfigPaths`.
 - Project support: `ValidateProject`, `WriteProjectConfig`, `runtime/project.go`.
-- Every agent needs an npm `InstallPkg` and an `AgentTokenEnv` that takes an SSO token. `CredentialCommand` stores a credential command in the agent's
-  settings, at `configure` and launch, through `WriteHelperConfig` or a per-entry writer; `PerEntryConfigure` marks a
-  `configure` with its own writer.
+- Every agent needs an npm `InstallPkg` and an `AgentTokenEnv` that takes an SSO token.
+- `CredentialCommand` stores a credential command in the agent's settings, at `configure` and launch, through
+  `WriteHelperConfig` or a per-entry writer; `PerEntryConfigure` marks a `configure` with its own writer.
 - Also update `helpCommands`, `AGENTS` and `config_paths()` in `scripts/testconfigure.py`, and `HARNESS_SOURCES.md`.
 
 **Management resource**
