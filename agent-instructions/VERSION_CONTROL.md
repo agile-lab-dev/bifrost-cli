@@ -12,6 +12,18 @@ the monorepo this CLI comes from; never push or open pull requests there unless 
   `-R agile-lab-dev/bifrost-cli`.
 - An uncommitted plan in `backlog/` is moved to `backlog/done/` with `mv`, not `git mv`.
 
+## Stacked pull requests
+
+For dependent changes, use GitHub stacks (`gh extension install github/gh-stack`).
+The bottom pull request targets `main`, each other one the branch below.
+
+- Create: `gh stack init <branch>`, commit, `gh stack add <branch>`, commit, `gh stack submit --auto --open`.
+- Fix a lower layer: `gh stack sync`, `gh stack down`, commit, `gh stack rebase`, `gh stack push`.
+- Never merge `main` or another layer into a branch. Use `gh stack sync` or `gh stack rebase`.
+- Set each title and body per the rules above: squash turns them into the commit message.
+- Merge bottom up. Merging a pull request also merges every one below it. GitHub then
+  rebases the rest; run `gh stack sync` before further work.
+
 ## Releases
 
 The tag is the only version source. Bump from the commits since the last tag:
