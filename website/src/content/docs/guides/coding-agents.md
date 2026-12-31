@@ -8,7 +8,6 @@ description: Launch and configure coding agents through your Bifrost gateway.
 <!-- generated:agents -->
 | Agent | Commands |
 |---|---|
-| Antigravity CLI | `antigravity`, `agui`, `agy`, `anti-gravity` |
 | Claude Code | `claude` |
 | Codex CLI | `codex` |
 | GitHub Copilot CLI | `copilot` |
@@ -28,7 +27,6 @@ SSO is a signed-in [Enterprise session](/bifrost-cli/guides/enterprise-sso/).
 <!-- generated:agent-compatibility -->
 | Agent | One-off + SSO | One-off + virtual key | `configure` + SSO | `configure` + virtual key |
 |---|---|---|---|---|
-| Antigravity CLI | No | Yes | No | Yes |
 | Claude Code | Yes | Yes | Yes | Yes |
 | Codex CLI | Yes | Yes | No | Yes |
 | GitHub Copilot CLI | Yes | Yes | Yes | Yes |
@@ -82,7 +80,6 @@ or a default.
 <!-- generated:agent-files -->
 | Agent | Files written by `configure` | Moved by |
 |---|---|---|
-| Antigravity CLI | `~/.gemini/antigravity-cli/settings.json`, shell startup file | `ZDOTDIR` |
 | Claude Code | `~/.claude/settings.json`, `~/.claude.json` (MCP server) | `CLAUDE_CONFIG_DIR` (`.claude.json` only) |
 | Codex CLI | `~/.codex/config.toml` | `CODEX_HOME` |
 | GitHub Copilot CLI | `~/.copilot/providers.json`, `~/.copilot/settings.json` | `COPILOT_HOME`, `COPILOT_PROVIDERS_CONFIG` |
@@ -158,10 +155,9 @@ rest of your `settings.json` and of your own `--settings`. Keys that the project
 `.claude/settings.json` or `settings.local.json` set are left out of the copy of
 your `settings.json`, so the project's value applies.
 
-`configure codex`, `configure opencode` and `configure antigravity` save the
-virtual key in plain text: in `config.toml`, `opencode.json` and your shell
-startup file. Codex keeps `auth.json`. `configure` never saves Enterprise SSO
-tokens.
+`configure codex` and `configure opencode` save the virtual key in plain text, in
+`config.toml` and `opencode.json`. Codex keeps `auth.json`. `configure` never
+saves Enterprise SSO tokens.
 
 A Codex launch uses a temporary `CODEX_HOME` started from your `config.toml`, so
 MCP servers, project trust entries and preferences remain available, while
@@ -214,20 +210,6 @@ Copilot cannot fall back to a GitHub model.
   until you rerun `configure copilot` or `unconfigure copilot`.
 - `unconfigure` restores only the `bifrost` provider, its models and `model`; a
   `model` you moved to another provider is kept.
-
-## Antigravity
-
-Antigravity CLI uses the `agy` executable. Install it using Google's official
-instructions before launching. Its settings select the Gemini API provider
-and custom model. Persistent configuration also adds a managed `agy` function to
-the Bash or Zsh startup file because the native CLI reads
-the key and endpoint from `GEMINI_API_KEY` and `GOOGLE_GEMINI_BASE_URL`. Start a new
-shell to use that function. These variables are scoped to `agy`. Other shells can
-launch through Bifrost, which injects them directly. Temporary launches lock and
-restore the native startup settings, retaining unrelated changes saved by agy.
-A forced kill can leave a `.bifrost-lock` file; inspect the settings and remove the
-lock before retrying. Antigravity may make background helper requests using its
-own default model, so the virtual key must permit those models as needed.
 
 Upstream configuration contracts and tested versions are recorded in
 [HARNESS_SOURCES.md](https://github.com/agile-lab-dev/bifrost-cli/blob/main/HARNESS_SOURCES.md).

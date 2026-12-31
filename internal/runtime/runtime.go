@@ -62,7 +62,7 @@ func BuildEnv(spec LaunchSpec) ([]string, error) {
 		}
 	} else if !spec.Harness.CredentialCommand {
 		agentToken := strings.TrimSpace(spec.AgentToken)
-		if agentToken != "" && spec.Harness.AgentTokenEnv != "" {
+		if agentToken != "" {
 			env = setEnv(env, spec.Harness.AgentTokenEnv, agentToken)
 		} else if vk := strings.TrimSpace(spec.VirtualKey); vk != "" {
 			env = setEnv(env, spec.Harness.APIKeyEnv, vk)
@@ -97,7 +97,7 @@ func dropUnselectedCredentials(spec LaunchSpec, env []string) []string {
 	if strings.TrimSpace(lookupEnv(env, envvar.AgentToken)) != token {
 		env = unsetEnv(env, envvar.AgentToken)
 	}
-	storedSession := token != "" && spec.Harness.AgentTokenEnv != "" && lookupEnv(env, envvar.AgentToken) == ""
+	storedSession := token != "" && lookupEnv(env, envvar.AgentToken) == ""
 	if storedSession || strings.TrimSpace(lookupEnv(env, envvar.VirtualKey)) != strings.TrimSpace(spec.VirtualKey) {
 		env = unsetEnv(env, envvar.VirtualKey)
 	}
@@ -287,10 +287,7 @@ func applyPreLaunch(spec LaunchSpec, env []string) ([]string, func(), error) {
 			return nil, nil, err
 		}
 	} else {
-		if spec.Harness.AgentTokenEnv != "" {
-			credential = strings.TrimSpace(spec.AgentToken)
-		}
-		credential = cmp.Or(credential, strings.TrimSpace(spec.VirtualKey), "dummy-key")
+		credential = cmp.Or(strings.TrimSpace(spec.AgentToken), strings.TrimSpace(spec.VirtualKey), "dummy-key")
 	}
 	extraEnv, cleanup, err := spec.Harness.PreLaunch(endpoint, credential, spec.Model, spec.Models)
 	if err != nil {
@@ -317,15 +314,6 @@ func launchHelperCommand(spec LaunchSpec) (string, error) {
 		return "", err
 	}
 	return BuildCommandString(command...), nil
-}
-
-// CheckLaunchAuthentication reports whether a harness can consume the selected
-// credential.
-func CheckLaunchAuthentication(agent harness.Harness, agentToken, virtualKey string) error {
-	if strings.TrimSpace(agentToken) != "" && strings.TrimSpace(agent.AgentTokenEnv) == "" && strings.TrimSpace(virtualKey) == "" {
-		return fmt.Errorf("%s cannot use an Enterprise SSO agent token directly; configure a virtual key with 'bifrost auth set-virtual-key'", agent.Label)
-	}
-	return nil
 }
 
 // prepareSettings hands the launch's settings and credential helper to the harness.

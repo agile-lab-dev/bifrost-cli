@@ -44,6 +44,6 @@ So that each agent reports the gateway's prices (`pricing` in `/v1/models`):
 
   Check the result with `/cost`. An MDM
   policy can override the file. Run the command again when gateway prices change.
-- **Codex, Antigravity, Copilot CLI and VS Code:** no price setting was found.
+- **Codex, Copilot CLI and VS Code:** no price setting was found.
 
 Cache writes use the gateway's `input_cache_write` price, or the input price without one.

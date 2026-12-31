@@ -137,27 +137,13 @@ func (l *launcher) chooseAndPrepare(ctx context.Context, request chooserRequest)
 			continue
 		}
 		// The Start half of the worktree flow runs after the gateway check,
-		// so a rejected credential creates nothing, nor does one the agent
-		// cannot use.
-		if l.worktree != "" {
-			credentials := l.credentials()
-			virtualKey, agentToken := credentials.Launch()
-			if err := runtime.CheckLaunchAuthentication(h, agentToken, virtualKey); err != nil {
-				request = chooserRequest{message: err.Error()}
-				continue
-			}
-		}
+		// so a rejected credential creates nothing.
 		dir, flowErr := l.resolveWorktree()
 		if flowErr != nil {
 			request = chooserRequest{failure: flowErr.Error(), worktreeScreen: flowErr.screen, worktreeFallback: flowErr.fallback}
 			continue
 		}
-		spec, authErr := l.prepareLaunch(ctx, h, dir)
-		if authErr != nil {
-			request = chooserRequest{message: authErr.Error()}
-			continue
-		}
-		return spec, nil
+		return l.prepareLaunch(ctx, h, dir), nil
 	}
 }
 
@@ -416,13 +402,6 @@ func (l *launcher) signInOrOut(ctx context.Context, signIn bool) string {
 // installHarness offers to install h and returns the message for the next
 // chooser. Only a failed prompt is an error.
 func (a *App) installHarness(ctx context.Context, h harness.Harness) (string, error) {
-	if h.InstallPkg == "" {
-		msg := h.Label + " requires manual installation"
-		if h.InstallURL != "" {
-			msg += "; see " + h.InstallURL
-		}
-		return msg, nil
-	}
 	cmd, args := installer.InstallCommand(h)
 	shouldInstall, err := a.confirmInstall(h.Label, cmd+" "+strings.Join(args, " "))
 	if err != nil {
@@ -446,15 +425,12 @@ func (a *App) installHarness(ctx context.Context, h harness.Harness) (string, er
 
 // prepareLaunch prepares the MCP server for dir, the worktree the agent runs
 // in, and builds the spec for h.
-func (l *launcher) prepareLaunch(ctx context.Context, h harness.Harness, dir string) (*runtime.LaunchSpec, error) {
+func (l *launcher) prepareLaunch(ctx context.Context, h harness.Harness, dir string) *runtime.LaunchSpec {
 	a := l.app
 	baseURL := l.gatewayURL()
 	credentials := l.credentials()
 	virtualKey, agentToken := credentials.Launch()
 	passMCP := a.attachMCP(ctx, a.out, a.errOut, h, baseURL, virtualKey, dir)
-	if err := runtime.CheckLaunchAuthentication(h, agentToken, virtualKey); err != nil {
-		return nil, err
-	}
 
 	models := ModelLookup(func() ([]byte, error) {
 		return l.fetchModels(ctx, baseURL, l.virtualKeyInEffect())
@@ -466,5 +442,5 @@ func (l *launcher) prepareLaunch(ctx context.Context, h harness.Harness, dir str
 		Context: l.profile.ID, StatePath: a.statePath,
 		Model: l.model(), ClaudeModels: l.profile.ClaudeModels, Project: a.opts.Project,
 		Dir: dir, Models: models,
-	}, nil
+	}
 }

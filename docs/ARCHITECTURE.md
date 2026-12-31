@@ -94,7 +94,7 @@ update      -> config, envvar
 **Harness launch** (`bifrost run X` / `bifrost X`, and the launcher)
 1. Direct only: unless `--skip-verify`, check the binary and `GET /v1/models`. The launcher checks the binary on Start.
    Both then call `mcp.AttachBestEffort`, with its messages on stderr for a direct launch.
-2. `CheckLaunchAuthentication`. Claude gets `AuthCommand` as `apiKeyHelper` in its temporary `--settings` file, for an
+2. Claude gets `AuthCommand` as `apiKeyHelper` in its temporary `--settings` file, for an
    SSO token or a virtual key
    ([ADR-0014](documents/architecture/adr/0014-supply-claude-code-credentials-from-a-helper.md)).
    Copilot gets `AuthCommand` as `apiKeyCommand` in its temporary `providers.json`, for an SSO token or a virtual key
@@ -132,13 +132,13 @@ update      -> config, envvar
 ## Extension points
 
 **Harness**
-- Add an entry to `all` in `harness/harness.go` (and aliases in `aliases`).
+- Add an entry to `all` in `harness/harness.go`.
 - `AuthCommand` and `WriteCommandConfig` give the agent a command instead of a credential.
 - `PreLaunch` returns extra env plus cleanup; `WriteNativeConfig` needs a matching case in `NativeConfigPaths`.
 - Project support: `ValidateProject`, `WriteProjectConfig`, `runtime/project.go`.
-- Empty `AgentTokenEnv` means a virtual key is required. `CredentialCommand` stores a credential command in the agent's
-  settings, at `configure` and launch, through `WriteHelperConfig` or a per-entry writer; `PerEntryConfigure` marks a
-  `configure` with its own writer.
+- Every agent needs an npm `InstallPkg` and an `AgentTokenEnv` that takes an SSO token.
+- `CredentialCommand` stores a credential command in the agent's settings, at `configure` and launch, through
+  `WriteHelperConfig` or a per-entry writer; `PerEntryConfigure` marks a `configure` with its own writer.
 - Also update `helpCommands`, `AGENTS` and `config_paths()` in `scripts/testconfigure.py`, and `HARNESS_SOURCES.md`.
 
 **Management resource**
@@ -164,7 +164,7 @@ update      -> config, envvar
   `state.json` (contexts, selections, Claude role models, update check), `receipts/`, `locks/`.
   `receipts/` and `locks/` sit beside the state file, so `BIFROST_STATE_PATH` moves them.
   Directories Bifrost creates for these files are 0700.
-- **Native files written by `configure`**: see `NativeConfigPaths`; Antigravity also gets a marked block in `.bashrc`/`.zshrc`.
+- **Native files written by `configure`**: see `NativeConfigPaths`.
 <!-- generated:keyring -->
 - **Keyring**: service `bifrost-cli`, account `profile:<context-id>:<kind>`; kinds `virtual-key`, `management-key`, `session-token`, `agent-token`, `agent-refresh-token`, `agent-token-expiry`, `agent-user`, `agent-virtual-key-id`.
 <!-- /generated -->
@@ -221,7 +221,6 @@ For that version only, after the install check, the workflow deploys `website/` 
 - `apis.BuildEndpoint` (harness launch, `configure`, MCP URL) does not enforce HTTPS.
 - The launcher ignores `--debug`, `--timeout`, `--output` and `--quiet`.
 - `auto_install_harness` and `auto_attach_mcp` are unused.
-- The launch banner says "Enterprise SSO" whenever a token exists, even if the harness uses the virtual key.
 - Catalog tests and generation need the downloaded spec, pinned to an upstream commit in `scripts/fetch-openapi.sh`.
 
 ## Checks

@@ -71,14 +71,11 @@ func allCompletionCommands() []string {
 		commands = append(commands, command)
 	}
 	for _, id := range harness.IDs() {
-		// The aliases are launchable names too: the runner normalizes them.
-		for _, name := range append([]string{id}, harness.Aliases(id)...) {
-			if _, ok := seen[name]; ok {
-				continue
-			}
-			seen[name] = struct{}{}
-			commands = append(commands, name)
+		if _, ok := seen[id]; ok {
+			continue
 		}
+		seen[id] = struct{}{}
+		commands = append(commands, id)
 	}
 	sort.Strings(commands)
 	return commands

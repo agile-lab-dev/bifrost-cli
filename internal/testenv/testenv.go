@@ -35,7 +35,7 @@ func isolate(home string) error {
 		switch {
 		case strings.HasPrefix(name, "BIFROST_"), strings.HasPrefix(name, "OPENCODE_CONFIG"),
 			name == "CODEX_HOME", name == "XDG_CONFIG_HOME", name == "CLAUDE_CONFIG_DIR",
-			name == "PI_CODING_AGENT_DIR", name == "ZDOTDIR":
+			name == "PI_CODING_AGENT_DIR":
 			errs = append(errs, os.Unsetenv(name))
 		}
 	}

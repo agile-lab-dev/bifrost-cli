@@ -202,16 +202,3 @@ func TestRunSendsTheProject(t *testing.T) {
 		t.Errorf("projects = %v", f.projects)
 	}
 }
-
-// AC-12: Antigravity takes no project, and nothing starts.
-func TestRunRefusesAProjectForAntigravity(t *testing.T) {
-	f := newRunFixture(t, Options{Project: config.Project{ID: "p1"}})
-	f.contexts()
-	f.choosers = []chooserStep{pick(choice{harness: "antigravity"})}
-
-	f.run()
-
-	if len(f.specs) != 0 || !strings.Contains(f.configs[1].Message, "project") {
-		t.Errorf("specs = %+v, message = %q", f.specs, f.configs[1].Message)
-	}
-}

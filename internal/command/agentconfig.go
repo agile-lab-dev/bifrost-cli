@@ -280,9 +280,6 @@ func (r *Runner) unconfigureHarness(ctx context.Context, env *environment, args 
 		return err
 	}
 	agentID := args[0]
-	if agent, ok := harness.Get(agentID); ok {
-		agentID = agent.ID
-	}
 	if agent, ok := harness.Get(agentID); agentID != vscodeAgent && (!ok || !agent.SupportsConfigure()) {
 		return fmt.Errorf("agent %q does not support persistent Bifrost configuration", agentID)
 	}
@@ -308,14 +305,6 @@ func (r *Runner) unconfigureHarness(ctx context.Context, env *environment, args 
 		return fmt.Errorf("configuration receipt for %q in context %q does not match", agentID, env.ProfileID)
 	}
 	paths, err := nativeConfigPaths(agentID)
-	// The Antigravity profile depends on SHELL and ZDOTDIR, which may differ
-	// from configure time; only unconfigure trusts the validated recorded paths
-	// (and verifyConfiguredFiles still checks their configured hashes).
-	if agentID == "antigravity" && (err != nil || !receiptMatchesManifest(receipt, env.ProfileID, agentID, paths)) {
-		if recorded, ok := recordedAntigravityPaths(receipt); ok {
-			paths, err = recorded, nil
-		}
-	}
 	if err != nil {
 		return err
 	}

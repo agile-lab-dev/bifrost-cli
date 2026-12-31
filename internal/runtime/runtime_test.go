@@ -202,7 +202,7 @@ func TestProjectLaunchNativeFiles(t *testing.T) {
 
 // TestProjectLaunchRejectsConflictingOverrides leaves native files untouched on unsupported overrides.
 func TestProjectLaunchRejectsConflictingOverrides(t *testing.T) {
-	for _, id := range []string{"claude", "opencode", "antigravity"} {
+	for _, id := range []string{"claude", "opencode"} {
 		t.Run(id, func(t *testing.T) {
 			home := t.TempDir()
 			testenv.SetHome(t, home)

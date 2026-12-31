@@ -18,7 +18,7 @@ Commands:
   run                  Run a coding agent directly
   claude, codex        Direct coding-agent aliases
   opencode             Direct coding-agent alias
-  pi, antigravity      Direct coding-agent aliases (also anti-gravity, agy, AGUI)
+  pi                   Direct coding-agent alias
   copilot              Direct coding-agent alias
   configure            Persist reversible coding-agent or VS Code configuration
   unconfigure          Restore coding-agent or VS Code configuration from a receipt

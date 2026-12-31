@@ -119,8 +119,7 @@ func TestDocsAgents(t *testing.T) {
 	var commands, compatibility, projects [][]string
 	for _, id := range harness.IDs() {
 		agent, _ := harness.Get(id)
-		names := strings.Join(append([]string{id}, harness.Aliases(id)...), ", ")
-		commands = append(commands, []string{agent.Label, code(names)})
+		commands = append(commands, []string{agent.Label, code(id)})
 		compatibility = append(compatibility, []string{
 			agent.Label,
 			mark(agent.AgentTokenEnv != ""),
@@ -171,7 +170,6 @@ func TestDocsSessionRefresh(t *testing.T) {
 	var helper, fixed []string
 	for _, id := range harness.IDs() {
 		switch agent, _ := harness.Get(id); {
-		case agent.AgentTokenEnv == "":
 		case agent.CredentialCommand, agent.AuthCommandEnv != "":
 			helper = append(helper, agent.Label)
 		default:
@@ -186,7 +184,7 @@ func TestDocsSessionRefresh(t *testing.T) {
 // overrideVariables are the variables that may move a file configure writes.
 var overrideVariables = []string{
 	"CODEX_HOME", "COPILOT_HOME", "COPILOT_PROVIDERS_CONFIG", "OPENCODE_CONFIG",
-	"PI_CODING_AGENT_DIR", "XDG_CONFIG_HOME", "ZDOTDIR",
+	"PI_CODING_AGENT_DIR", "XDG_CONFIG_HOME",
 }
 
 // TestDocsAgentFiles lists the files configure writes, and the variables that
@@ -221,13 +219,8 @@ func TestDocsAgentFiles(t *testing.T) {
 // configFiles names the files of an agent relative to home.
 func configFiles(t *testing.T, home, id string) string {
 	t.Helper()
-	t.Setenv("SHELL", "/bin/bash")
 	var files []string
 	for _, path := range configPaths(t, id) {
-		if filepath.Base(path) == ".bashrc" {
-			files = append(files, "shell startup file")
-			continue
-		}
 		relative, err := filepath.Rel(home, path)
 		if err != nil {
 			t.Fatal(err)
@@ -240,7 +233,6 @@ func configFiles(t *testing.T, home, id string) string {
 // movedBy names the override variables that change the files of an agent.
 func movedBy(t *testing.T, id string) string {
 	t.Helper()
-	t.Setenv("SHELL", "/bin/zsh") // ZDOTDIR moves the Zsh startup file only
 	unset := configPaths(t, id)
 	var names []string
 	for _, name := range overrideVariables {

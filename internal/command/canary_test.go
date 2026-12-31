@@ -206,7 +206,6 @@ func stubAgents(t *testing.T) {
 // runCanaryScenario runs every row with table output, then as JSON with --debug.
 func runCanaryScenario(t *testing.T, scenario canaryScenario, rows []canaryRow) {
 	stubAgents(t)
-	t.Setenv("SHELL", "/bin/bash")
 
 	credentials := map[secrets.Kind]string{secrets.VirtualKey: canaryVirtualKey, secrets.SessionToken: canarySessionToken}
 	if scenario.sso {

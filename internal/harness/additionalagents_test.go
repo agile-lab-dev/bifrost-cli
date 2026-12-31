@@ -3,9 +3,7 @@ package harness
 import (
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -116,118 +114,11 @@ func TestPiReconfigureKeepsSavedProjectSelector(t *testing.T) {
 	}
 }
 
-func TestAntigravityAliasesAndScopedShellCredentials(t *testing.T) {
-	home := t.TempDir()
-	testenv.SetHome(t, home)
-	t.Setenv("SHELL", "/bin/bash")
-	for _, alias := range []string{"antigravity", "anti-gravity", "agy", "AGUI"} {
-		h, ok := Get(alias)
-		if !ok || h.ID != "antigravity" || h.Binary != "agy" {
-			t.Fatalf("bad alias %s", alias)
-		}
-	}
-	key := "key'$(touch SHOULD_NOT_EXIST)"
-	if err := antigravityWriteNativeConfig("https://gateway/genai", key, "provider/model", nil); err != nil {
-		t.Fatal(err)
-	}
-	if err := antigravityWriteNativeConfig("https://gateway/genai", key, "provider/next", nil); err != nil {
-		t.Fatal(err)
-	}
-	args := antigravityRunArgs("")
-	if len(args) != 2 || args[0] != "--model" || args[1] != "provider/next" {
-		t.Fatalf("saved model not forwarded: %v", args)
-	}
-	profile := filepath.Join(home, ".bashrc")
-	body, err := os.ReadFile(profile)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Count(string(body), agyBlockStart) != 1 {
-		t.Fatal("duplicate managed block")
-	}
-	bin := filepath.Join(home, "bin")
-	_ = os.MkdirAll(bin, 0o700)
-	script := "#!/bin/sh\nprintf '%s\\n' \"$GEMINI_API_KEY\" \"$GOOGLE_GEMINI_BASE_URL\" \"$3\"\n"
-	if err := os.WriteFile(filepath.Join(bin, "agy"), []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.Command("bash", "--noprofile", "--norc", "-c", `source "$HOME/.bashrc"; agy 'argument with spaces'; printf '%s' "${GEMINI_API_KEY-unset}"`)
-	cmd.Dir = home
-	cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"), "GEMINI_API_KEY=parent-key")
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("shell: %v: %s", err, out)
-	}
-	if string(out) != key+"\nhttps://gateway/genai\nargument with spaces\nparent-key" {
-		t.Fatalf("wrong shell routing: %s", out)
-	}
-	if _, err := os.Stat(filepath.Join(home, "SHOULD_NOT_EXIST")); !os.IsNotExist(err) {
-		t.Fatal("shell injection")
-	}
-}
-
-func TestAntigravityLaunchRestoresSettingsAndKeepsNativeEdits(t *testing.T) {
-	for _, edited := range []bool{false, true} {
-		t.Run(map[bool]string{false: "unchanged", true: "native edits"}[edited], func(t *testing.T) {
-			testenv.SetHome(t, t.TempDir())
-			path, err := antigravitySettingsPath()
-			if err != nil {
-				t.Fatal(err)
-			}
-			_ = os.MkdirAll(filepath.Dir(path), 0o700)
-			original := []byte("{\"model\":\"old\",\"theme\":\"keep\",\"customModelsConfig\":{\"customModels\":{\"other\":{\"modelName\":\"other\"}}}}\n")
-			if err := os.WriteFile(path, original, 0o640); err != nil {
-				t.Fatal(err)
-			}
-			_, cleanup, err := antigravityPreLaunch("https://gateway/genai", "key", "provider/model", nil)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, _, err := antigravityPreLaunch("url", "key", "other", nil); err == nil {
-				t.Fatal("concurrent launch accepted")
-			}
-			cfg := readAgentObject(t, path)
-			if cfg["modelProvider"] != "gemini" {
-				t.Fatal("provider not selected")
-			}
-			if edited {
-				cfg["theme"] = "native-change"
-				if err := writeNativeJSON(path, cfg); err != nil {
-					t.Fatal(err)
-				}
-			}
-			cleanup()
-			restored := readAgentObject(t, path)
-			if restored["model"] != "old" || restored["modelProvider"] != nil {
-				t.Fatal("startup fields not restored")
-			}
-			if edited && restored["theme"] != "native-change" {
-				t.Fatal("lost native edits")
-			}
-			if _, ok := restored["customModelsConfig"].(map[string]any)["customModels"].(map[string]any)["provider/model"]; ok {
-				t.Fatal("temporary model retained")
-			}
-			if !edited {
-				body, _ := os.ReadFile(path)
-				info, _ := os.Stat(path)
-				// Windows reports only the read-only bit of a file's mode.
-				if string(body) != string(original) || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o640) {
-					t.Fatal("original bytes/mode not restored")
-				}
-			}
-		})
-	}
-}
-
-func TestManualInstallHarnessesNameInstallInstructions(t *testing.T) {
+func TestEveryAgentInstallsWithNPMAndAcceptsSSO(t *testing.T) {
 	for _, id := range IDs() {
-		h, _ := Get(id)
-		if h.InstallPkg == "" && h.InstallURL == "" {
-			t.Errorf("%s has no npm package and no manual install URL", id)
+		if h, _ := Get(id); h.InstallPkg == "" || h.AgentTokenEnv == "" {
+			t.Errorf("%s: InstallPkg = %q, AgentTokenEnv = %q", id, h.InstallPkg, h.AgentTokenEnv)
 		}
-	}
-	if h, _ := Get("agy"); h.InstallURL == "" {
-		t.Fatal("antigravity must point at its manual install instructions")
 	}
 }
 

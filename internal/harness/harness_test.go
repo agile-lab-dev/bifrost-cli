@@ -822,3 +822,11 @@ func TestProjectRejectsNativeExpressions(t *testing.T) {
 		}
 	}
 }
+
+func TestProjectRefusesUnknownAgents(t *testing.T) {
+	err := ValidateProject("unlisted", config.Project{ID: "p"})
+	const want = "project selection is not supported for unlisted; use a supported harness instead"
+	if err == nil || err.Error() != want {
+		t.Fatalf("error = %v", err)
+	}
+}

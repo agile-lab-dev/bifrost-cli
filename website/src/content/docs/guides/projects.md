@@ -15,7 +15,6 @@ bifrost auth print-token --format claude-desktop --project-id PROJECT_ID
 <!-- generated:agent-projects -->
 | Agent | Project selection |
 |---|---|
-| Antigravity CLI | No |
 | Claude Code | Yes |
 | Codex CLI | Yes |
 | GitHub Copilot CLI | Yes |

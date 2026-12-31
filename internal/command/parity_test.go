@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/maximhq/bifrost/cli/internal/config"
@@ -113,10 +112,8 @@ func TestEveryPathResolvesTheSame(t *testing.T) {
 				if !reflect.DeepEqual(launcher, alias) || !reflect.DeepEqual(alias, run) {
 					t.Errorf("launcher = %+v\nalias = %+v\nrun = %+v", launcher, alias, run)
 				}
-				// Only a project on Antigravity is refused here.
-				refused := id == "antigravity" && strings.HasPrefix(test.name, "project")
-				if (alias == nil) != refused {
-					t.Errorf("started = %t", alias != nil)
+				if alias == nil {
+					t.Error("nothing started")
 				}
 			})
 		}
