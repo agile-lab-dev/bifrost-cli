@@ -161,6 +161,8 @@ command of the `bifrost` provider, keeps the token for 5 minutes, and runs the
 command again when the gateway rejects it.
 
 - It needs Codex 0.118.0 or later. An earlier version sends no credential.
+- `bifrost codex` removes `OPENAI_API_KEY` from Codex's environment, even one you
+  exported, so scripts run in the session do not get it.
 - It needs that `bifrost` binary, and an unlocked keyring or
   `BIFROST_VIRTUAL_KEY`. Rerun `configure codex` after moving the binary. It does
   not work with a custom `BIFROST_STATE_PATH`.
