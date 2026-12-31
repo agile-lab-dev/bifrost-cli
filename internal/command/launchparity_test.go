@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -190,10 +191,12 @@ func TestLauncherFlagsThatCannotApplyToAnAgent(t *testing.T) {
 	for _, flag := range [][]string{{"--no-resume"}, {"--config", "x.json"}} {
 		t.Run(flag[0], func(t *testing.T) {
 			f := newLaunchFixture(t)
-			err := f.runner.Run(context.Background(), append(flag, "claude"))
 			want := flag[0] + " applies to the launcher only; remove it or the agent name"
-			if err == nil || err.Error() != want {
-				t.Errorf("err = %v, want %q", err, want)
+			for _, args := range [][]string{{"claude"}, {"run", "claude"}} {
+				err := f.runner.Run(context.Background(), append(slices.Clone(flag), args...))
+				if err == nil || err.Error() != want {
+					t.Errorf("%v: err = %v, want %q", args, err, want)
+				}
 			}
 			if _, statErr := os.Stat(f.log); statErr == nil {
 				t.Error("the agent ran")

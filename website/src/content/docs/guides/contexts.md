@@ -31,6 +31,13 @@ printf '%s\n' "$BIFROST_TEST_ADMIN_PASSWORD" |
 bifrost auth logout
 ```
 
+Earlier versions kept the virtual key in `~/.bifrost/config.json` as
+`virtual_key`. The launcher, `bifrost <agent>` and `bifrost run <agent>` move it
+to the keyring for the current context, unless a key is already stored there.
+Without any context, they first save the `default` one with the file's
+`base_url`. A launch with `--context`, `BIFROST_CONTEXT` or only a gateway URL
+moves nothing.
+
 The following environment variables provide temporary or CI configuration:
 
 <!-- generated:environment -->

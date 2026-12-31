@@ -153,12 +153,12 @@ func (a *App) getOrCreateProfile() *config.Profile {
 		return &a.state.Profiles[0]
 	}
 
-	p := config.Profile{ID: "default", Name: "Default"}
+	p := resolve.DefaultContext("")
 	if a.cfgFile != nil {
-		p.BaseURL = strings.TrimSpace(a.cfgFile.BaseURL)
+		p = resolve.DefaultContext(a.cfgFile.BaseURL)
 	}
 
-	if existing := a.state.ProfileByID("default"); existing != nil {
+	if existing := a.state.ProfileByID(p.ID); existing != nil {
 		if strings.TrimSpace(existing.BaseURL) == "" {
 			existing.BaseURL = p.BaseURL
 		}

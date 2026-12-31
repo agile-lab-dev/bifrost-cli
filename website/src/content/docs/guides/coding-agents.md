@@ -21,7 +21,8 @@ A one-off launch is `bifrost <agent>`, `bifrost run <agent>` or the launcher. Th
 two commands are the same: Bifrost reads `--model`, `--project-id`,
 `--project-name`, `--worktree`, `--worktree-base` and `--skip-verify` right after
 the agent name, and passes it everything from the first other argument. Put global
-flags such as `--context` before the agent name.
+flags such as `--context` before the agent name. The launcher's `--config` and
+`--no-resume` flags are refused with an agent name.
 SSO is a signed-in [Enterprise session](/bifrost-cli/guides/enterprise-sso/).
 
 <!-- generated:agent-compatibility -->

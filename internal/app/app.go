@@ -124,23 +124,14 @@ func (a *App) Run(ctx context.Context) error {
 // moving one found in the config file there. When the keyring cannot be read it
 // returns known, and writes nothing: a key may be stored.
 func (a *App) loadVirtualKey(use contextUse, profileID, known string) string {
-	vk, err := secrets.GetVirtualKey(profileID)
+	var file *config.FileConfig
+	if use == currentContext {
+		file = a.cfgFile
+	}
+	vk, err := resolve.VirtualKey(secrets.Keyring{}, profileID, file, a.configPath, a.errOut)
 	if err != nil {
 		fmt.Fprintf(a.errOut, "warning: %v\n", err)
 		return known
-	}
-	if vk == "" && use == currentContext && a.cfgFile != nil && strings.TrimSpace(a.cfgFile.VirtualKey) != "" {
-		if err := secrets.SetVirtualKey(profileID, strings.TrimSpace(a.cfgFile.VirtualKey)); err == nil {
-			vk = strings.TrimSpace(a.cfgFile.VirtualKey)
-			a.cfgFile.VirtualKey = ""
-			if a.configPath != "" {
-				if err := config.SaveConfig(a.configPath, a.cfgFile); err != nil {
-					fmt.Fprintf(a.errOut, "warning: save config after key migration: %v\n", err)
-				}
-			}
-		} else {
-			fmt.Fprintf(a.errOut, "warning: %v\n", err)
-		}
 	}
 	return vk
 }
