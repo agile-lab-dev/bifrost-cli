@@ -43,7 +43,7 @@ type LaunchSpec struct {
 }
 
 // BuildEnv constructs the environment variables for the harness process,
-// including the provider endpoint, API key, and model overrides.
+// including the provider endpoint, credential command, and model overrides.
 func BuildEnv(spec LaunchSpec) ([]string, error) {
 	endpoint, err := apis.BuildEndpoint(spec.BaseURL, spec.Harness.BasePath)
 	if err != nil {

@@ -3,8 +3,8 @@
 Issue [#69](https://github.com/agile-lab-dev/bifrost-cli/issues/69). Part of #40. Second pull request of a stack, on top
 of [#67](2026-12-31-codex-credentials.md) (PR #121, branch `feat/67-codex-credentials`).
 
-Status: **approved** (December 31, 2026) with the answers in [Questions](#questions). N1 to N3 are **open**; the text
-assumes their recommendations.
+Status: **approved** (December 31, 2026) with the answers in [Questions](#questions). N1 to N3 are approved as
+recommended.
 
 ## Goal
 

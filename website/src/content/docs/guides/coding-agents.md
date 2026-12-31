@@ -227,8 +227,9 @@ identity, and sends the token in the provider's `Authorization` header.
   `BIFROST_VIRTUAL_KEY`. Rerun `configure opencode` after moving the binary. It
   does not work with a custom `BIFROST_STATE_PATH`.
 - OpenCode keeps a token for 5 minutes, or until 30 s before its expiry. It does
-  not run the command again when the gateway rejects the token:
-  `opencode service stop` clears it.
+  not run the command again when the gateway rejects the token. Restart the
+  `bifrost opencode` session, or run `opencode service stop` if you started
+  `opencode` directly.
 - The background service of a directly started `opencode` does not see a
   `BIFROST_VIRTUAL_KEY` that you export after it started. Use the keyring.
 - When the command fails, the request fails and OpenCode shows only the exit
