@@ -118,15 +118,24 @@ func (r *Runner) resolveEnvironment(options globalOptions, requirements credenti
 
 // configuredBaseURL is the base_url of config.json, or "" when it cannot be read.
 func configuredBaseURL() string {
+	if file, _ := defaultConfigFile(); file != nil {
+		return file.BaseURL
+	}
+	return ""
+}
+
+// defaultConfigFile reads config.json and returns it with its path, or nil when
+// it cannot be read.
+func defaultConfigFile() (*config.FileConfig, string) {
 	path, err := config.DefaultConfigPath()
 	if err != nil {
-		return ""
+		return nil, ""
 	}
 	file, _, err := config.LoadFile(path)
-	if err != nil || file == nil {
-		return ""
+	if err != nil {
+		return nil, ""
 	}
-	return file.BaseURL
+	return file, path
 }
 
 // resolveStatePath returns an explicit test path or the normal user state path.

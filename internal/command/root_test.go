@@ -62,6 +62,7 @@ type recordingSecretStore struct {
 	gets   []secrets.Kind
 	sets   []secrets.Kind
 	getErr error
+	setErr error
 }
 
 func (store *recordingSecretStore) Get(profileID string, kind secrets.Kind) (string, error) {
@@ -74,6 +75,9 @@ func (store *recordingSecretStore) Get(profileID string, kind secrets.Kind) (str
 
 func (store *recordingSecretStore) Set(profileID string, kind secrets.Kind, value string) error {
 	store.sets = append(store.sets, kind)
+	if store.setErr != nil {
+		return store.setErr
+	}
 	if store.values == nil {
 		store.values = map[string]string{}
 	}

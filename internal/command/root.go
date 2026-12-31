@@ -277,6 +277,9 @@ func (r *Runner) dispatchHarness(ctx context.Context, globals globalOptions, nam
 	if err := r.checkWorktreeFlagsEarly(normalized); err != nil {
 		return err
 	}
+	if err := r.adoptConfigFile(globals); err != nil {
+		return err
+	}
 	env, envErr := r.resolveEnvironment(globals, credentialsInference)
 	if envErr != nil {
 		return envErr

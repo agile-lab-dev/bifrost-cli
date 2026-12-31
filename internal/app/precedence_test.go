@@ -85,7 +85,7 @@ func TestRunSavesNoOverride(t *testing.T) {
 		if f.read(f.statePath()) != state || f.read(f.configPath()) != cfg {
 			t.Errorf("exit %v: files changed: %s %s", exit, f.read(f.statePath()), f.read(f.configPath()))
 		}
-		if key, err := secrets.GetVirtualKey("home"); err != nil || key != "" {
+		if key, err := secrets.Get("home", secrets.VirtualKey); err != nil || key != "" {
 			t.Errorf("keyring = %q, %v", key, err)
 		}
 		if got := f.configs[0].Saved; got.BaseURL != "https://home.example" || got.VirtualKey != "sk-bf-env" || got.Model != "p/env" {

@@ -104,9 +104,3 @@ func Delete(profileID string, kind Kind) error {
 func SetVirtualKey(profileID, value string) error {
 	return Set(profileID, VirtualKey, value)
 }
-
-// GetVirtualKey retrieves the virtual key for the given profile from the system keyring.
-// Returns an empty string if no key is stored.
-func GetVirtualKey(profileID string) (string, error) {
-	return Get(profileID, VirtualKey)
-}

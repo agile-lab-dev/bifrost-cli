@@ -17,7 +17,7 @@ Bifrost CLI (`github.com/maximhq/bifrost/cli`, binary `bifrost`): an interactive
 | `sessionauth` | SSO token persistence, cross-process refresh lock |
 | `agentapi` | Typed `/api/agent/*` calls (usage summary, assigned virtual keys) |
 | `secrets` | OS keyring access |
-| `resolve` | Which context, gateway URL, model and credentials apply, for `command` and `app` |
+| `resolve` | Which context, gateway URL, model and credentials apply, and the move of the legacy virtual key, for `command` and `app` |
 | `config` | `config.json`, `state.json`, `WriteAtomic`, project selector |
 | `operations` (+ `gen`) | Generated operation catalog and its generator |
 | `output` | table / json / yaml / raw rendering |
@@ -92,7 +92,9 @@ update      -> config, envvar
 - Deleting from the list is the one git change made before launch, through the `WorktreeFlow.Remove` callback.
 
 **Harness launch** (`bifrost run X` / `bifrost X`, and the launcher)
-1. Direct only: unless `--skip-verify`, check the binary and `GET /v1/models`. The launcher checks the binary on Start.
+1. Direct only: without `--context`, `BIFROST_CONTEXT` or a URL override, save the `default` context when there is
+   none, `config.json` has a `base_url` and the keyring can be read, and move a `virtual_key` found in the default `config.json` into the keyring (`command/legacykey.go`).
+   Then, unless `--skip-verify`, check the binary and `GET /v1/models`. The launcher checks the binary on Start.
    Both refuse an agent older than its `MinVersion`, before a worktree is created; so does `configure`.
    Both then call `mcp.AttachBestEffort`, with its messages on stderr for a direct launch.
 2. Claude gets `AuthCommand` as `apiKeyHelper` in its temporary `--settings` file, for an
