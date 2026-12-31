@@ -21,3 +21,4 @@
 | [0017](0017-supply-claude-codes-mcp-server-per-launch.md) | Supply Claude Code's MCP server with a headers helper, per launch | accepted | 2026-12-30 |
 | [0018](0018-resolve-launches-by-one-precedence.md) | Resolve launcher and direct launches by one precedence | accepted | 2026-12-30 |
 | [0019](0019-supply-codex-credentials-from-a-command.md) | Supply Codex's credential from a command | accepted | 2026-12-31 |
+| [0020](0020-supply-opencode-credentials-from-a-command.md) | Supply OpenCode's credential from a command | accepted | 2026-12-31 |

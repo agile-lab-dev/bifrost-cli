@@ -117,7 +117,7 @@ func receiptMatchesManifest(receipt *configReceipt, profileID, agentID string, p
 }
 
 // rollbackFailedConfigure restores original files after a failed
-// WriteNativeConfig call. The receipt is the only backup of the user's
+// WriteCommandConfig call. The receipt is the only backup of the user's
 // pre-configuration state, so it is preserved for manual recovery whenever
 // rollback itself fails, and removed only once rollback has succeeded.
 func rollbackFailedConfigure(receipt *configReceipt, receiptPath string, writeErr error) error {

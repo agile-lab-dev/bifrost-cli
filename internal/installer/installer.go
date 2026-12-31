@@ -18,7 +18,7 @@ func IsInstalled(h harness.Harness) bool {
 
 // InstallCommand returns the command and arguments needed to install the harness globally via npm.
 func InstallCommand(h harness.Harness) (string, []string) {
-	return "npm", []string{"install", "-g", h.InstallPkg}
+	return "npm", h.NPMInstallArgs()
 }
 
 // EnsureNPM checks that npm is available in the system PATH.

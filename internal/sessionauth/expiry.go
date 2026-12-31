@@ -49,6 +49,12 @@ func CheckToken(store Store, profileID, token string) TokenState {
 	}
 }
 
+// Expiry returns the recorded expiry of token, if any.
+func Expiry(store Store, profileID, token string) (time.Time, bool) {
+	entry, ok := readExpiry(store, profileID, token)
+	return entry.ExpiresAt, ok
+}
+
 // RecordExpiry stores the lifetime of a token the gateway has just issued.
 func RecordExpiry(store Store, profileID, token string, expiresIn int) {
 	if expiresIn <= 0 {

@@ -1,40 +1,26 @@
 package harness
 
 import (
-	"bytes"
-	"errors"
 	"fmt"
 	"maps"
 	"os"
-	"path/filepath"
-	"regexp"
 	"slices"
-	"strconv"
 	"strings"
-	"sync"
 
 	"github.com/bytedance/sonic"
 )
 
-// opencodePreLaunch writes temporary OpenCode config files when Bifrost needs
-// to override runtime model/provider settings and/or supply an adaptive TUI
-// theme. The returned cleanup removes any generated temp files after exit.
-func opencodePreLaunch(baseURL, apiKey, model string, models ModelLookup) ([]string, func(), error) {
-	var env []string
-	var cleanupFns []func()
-
-	tuiEnv, tuiCleanup, err := opencodeTUIPreLaunch()
-	if err != nil {
-		return nil, nil, err
-	}
-	env = append(env, tuiEnv...)
-	if tuiCleanup != nil {
-		cleanupFns = append(cleanupFns, tuiCleanup)
-	}
-
+// opencodePreLaunch writes a temporary OpenCode config when a model is set, to
+// override the saved provider. encodedCommand is the credential command as a
+// JSON array. The returned cleanup removes the file.
+func opencodePreLaunch(baseURL, encodedCommand, model string, models ModelLookup) ([]string, func(), error) {
 	model = strings.TrimSpace(model)
 	if model == "" {
-		return env, combineCleanup(cleanupFns), nil
+		return nil, nil, nil
+	}
+	var command []string
+	if err := sonic.UnmarshalString(encodedCommand, &command); err != nil {
+		return nil, nil, fmt.Errorf("parse the OpenCode credential command: %w", err)
 	}
 
 	listed, _ := models.Find(model)
@@ -42,16 +28,21 @@ func opencodePreLaunch(baseURL, apiKey, model string, models ModelLookup) ([]str
 	if err := setOpencodeModels(entries, listed); err != nil {
 		return nil, nil, err
 	}
-	runtimeCfg, err := sonic.MarshalIndent(map[string]any{
+	options := map[string]any{}
+	settings := map[string]any{
 		"$schema": "https://opencode.ai/config.json",
 		"model":   bifrostModelRef(model),
 		"provider": map[string]any{"bifrost": map[string]any{
 			"npm":     "@ai-sdk/openai-compatible",
 			"name":    "Bifrost",
-			"options": map[string]any{"baseURL": openAIBaseURL(baseURL), "apiKey": strings.TrimSpace(apiKey)},
+			"options": options,
 			"models":  entries,
 		}},
-	}, "", "  ")
+	}
+	if err := setOpencodeConnection(settings, options, baseURL, command); err != nil {
+		return nil, nil, err
+	}
+	runtimeCfg, err := sonic.MarshalIndent(settings, "", "  ")
 	if err != nil {
 		return nil, nil, fmt.Errorf("marshal opencode config: %w", err)
 	}
@@ -70,9 +61,35 @@ func opencodePreLaunch(baseURL, apiKey, model string, models ModelLookup) ([]str
 		return nil, nil, fmt.Errorf("close opencode config: %w", err)
 	}
 
-	env = append(env, "OPENCODE_CONFIG="+f.Name())
-	cleanupFns = append(cleanupFns, func() { _ = os.Remove(f.Name()) })
-	return env, combineCleanup(cleanupFns), nil
+	return []string{"OPENCODE_CONFIG=" + f.Name()}, func() { _ = os.Remove(f.Name()) }, nil
+}
+
+// setOpencodeConnection points the provider options at baseURL. OpenCode runs
+// command for its token. Without one, a placeholder keeps a saved command from
+// sending its token there.
+func setOpencodeConnection(settings, options map[string]any, baseURL string, command []string) error {
+	headers, err := nativeObject(options, "headers")
+	if err != nil {
+		return err
+	}
+	maps.DeleteFunc(headers, func(name string, _ any) bool { return isAuthHeader(name) })
+	delete(options, "apiKey")
+	options["baseURL"] = openAIBaseURL(baseURL)
+	if len(command) == 0 {
+		options["apiKey"], headers["Authorization"] = "dummy-key", "Bearer dummy-key"
+		return nil
+	}
+	identities, err := nativeObject(settings, "identities")
+	if err != nil {
+		return err
+	}
+	identities["bifrost"] = map[string]any{
+		"type": "command", "name": "Bifrost",
+		// JSON carries the expiry, until which OpenCode caches the token.
+		"command": append(slices.Clone(command), "--format=json"),
+	}
+	headers["Authorization"] = "Bearer {identity:bifrost}"
+	return nil
 }
 
 // setOpencodeModels adds models to a provider's entries and updates the price
@@ -105,38 +122,10 @@ func setOpencodeModels(entries map[string]any, models []Model) error {
 	return nil
 }
 
-// opencodeMajorVersion detects the installed OpenCode major version once.
-var opencodeMajorVersion = sync.OnceValue(func() int {
-	return parseMajorVersion(DetectVersion(Harness{Binary: "opencode"}))
-})
-
-var majorVersionPattern = regexp.MustCompile(`(\d+)\.\d+`)
-
-// parseMajorVersion returns 0 when the output has no version.
-func parseMajorVersion(out string) int {
-	m := majorVersionPattern.FindStringSubmatch(out)
-	if m == nil {
-		return 0
-	}
-	n, _ := strconv.Atoi(m[1])
-	return n
-}
-
-// opencodeRunArgs returns the launch flags for the installed OpenCode version.
-func opencodeRunArgs(model string) []string {
-	return opencodeArgs(opencodeMajorVersion(), model)
-}
-
-// opencodeArgs returns the launch flags for one OpenCode major version.
-func opencodeArgs(major int, model string) []string {
-	// OpenCode 2.x rejects --model on the TUI and its shared server ignores OPENCODE_CONFIG.
-	if major >= 2 {
-		return []string{"--standalone"}
-	}
-	if strings.TrimSpace(model) == "" {
-		return nil
-	}
-	return []string{"--model", bifrostModelRef(model)}
+// opencodeRunArgs returns the launch flags. OpenCode rejects --model on the TUI,
+// and its shared server ignores OPENCODE_CONFIG.
+func opencodeRunArgs(string) []string {
+	return []string{"--standalone"}
 }
 
 // bifrostModelRef returns the Opencode model reference.
@@ -144,95 +133,9 @@ func bifrostModelRef(model string) string {
 	return "bifrost/" + strings.TrimSpace(model)
 }
 
-// opencodeTUIPreLaunch loads the Opencode TUI config from the user's home directory.
-func opencodeTUIPreLaunch() ([]string, func(), error) {
-	path, err := opencodeTUIConfigPath()
-	if err != nil {
-		return nil, nil, fmt.Errorf("resolve opencode tui config: %w", err)
-	}
-
-	cfg, hasTheme, err := loadOpencodeTUIConfig(path)
-	if err != nil {
-		return nil, nil, err
-	}
-	if hasTheme {
-		return nil, nil, nil
-	}
-	if cfg == nil {
-		cfg = map[string]any{}
-	}
-	cfg["theme"] = "system"
-
-	b, err := sonic.MarshalIndent(cfg, "", "  ")
-	if err != nil {
-		return nil, nil, fmt.Errorf("marshal opencode tui config: %w", err)
-	}
-
-	f, err := os.CreateTemp("", "bifrost-opencode-tui-*.json")
-	if err != nil {
-		return nil, nil, fmt.Errorf("create opencode tui config: %w", err)
-	}
-	if _, err := f.Write(b); err != nil {
-		_ = f.Close()
-		_ = os.Remove(f.Name())
-		return nil, nil, fmt.Errorf("write opencode tui config: %w", err)
-	}
-	if err := f.Close(); err != nil {
-		_ = os.Remove(f.Name())
-		return nil, nil, fmt.Errorf("close opencode tui config: %w", err)
-	}
-
-	return []string{"OPENCODE_TUI_CONFIG=" + f.Name()}, func() { _ = os.Remove(f.Name()) }, nil
-}
-
-// opencodeTUIConfigPath returns the path to the Opencode TUI config.
-func opencodeTUIConfigPath() (string, error) {
-	if xdg := strings.TrimSpace(os.Getenv("XDG_CONFIG_HOME")); xdg != "" {
-		return filepath.Join(xdg, "opencode", "tui.json"), nil
-	}
-
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(home, ".config", "opencode", "tui.json"), nil
-}
-
-// loadOpencodeTUIConfig loads the Opencode TUI config from the given path.
-func loadOpencodeTUIConfig(path string) (map[string]any, bool, error) {
-	b, err := os.ReadFile(path)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil, false, nil
-		}
-		return nil, false, fmt.Errorf("read opencode tui config: %w", err)
-	}
-
-	normalized := normalizeJSONC(b)
-	if len(bytes.TrimSpace(normalized)) == 0 {
-		return map[string]any{}, false, nil
-	}
-
-	var cfg map[string]any
-	if err := sonic.Unmarshal(normalized, &cfg); err != nil {
-		return nil, false, fmt.Errorf("parse opencode tui config: %w", err)
-	}
-	theme, ok := cfg["theme"]
-	return cfg, ok && strings.TrimSpace(fmt.Sprint(theme)) != "", nil
-}
-
-// combineCleanup combines multiple cleanup functions into a single function.
-func combineCleanup(cleanups []func()) func() {
-	return func() {
-		for i := len(cleanups) - 1; i >= 0; i-- {
-			if cleanups[i] != nil {
-				cleanups[i]()
-			}
-		}
-	}
-}
-
-func opencodeWriteNativeConfig(baseURL, apiKey, model string, models ModelLookup) error {
+// opencodeWriteCommandConfig writes the Bifrost provider, its credential command
+// and models into OpenCode's config file. No credential is stored.
+func opencodeWriteCommandConfig(baseURL string, command []string, model string, models ModelLookup) error {
 	paths, err := NativeConfigPaths("opencode")
 	if err != nil {
 		return err
@@ -261,18 +164,13 @@ func opencodeWriteNativeConfig(baseURL, apiKey, model string, models ModelLookup
 	if err != nil {
 		return err
 	}
-	if _, exists := options["headers"]; exists {
-		headers, err := nativeObject(options, "headers")
-		if err != nil {
-			return err
-		}
-		for name := range headers {
-			if isAuthHeader(name) {
-				delete(headers, name)
-			}
-		}
+	if err := setOpencodeConnection(settings, options, baseURL, command); err != nil {
+		return err
 	}
-	options["baseURL"], options["apiKey"] = openAIBaseURL(baseURL), apiKey
+	// A providers.bifrost entry would replace the whole provider.bifrost entry.
+	if native, ok := settings["providers"].(map[string]any); ok {
+		delete(native, "bifrost")
+	}
 	if model = strings.TrimSpace(model); model != "" {
 		entries, err := nativeObject(provider, "models")
 		if err != nil {

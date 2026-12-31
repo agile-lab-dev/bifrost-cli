@@ -543,7 +543,7 @@ func TestChooserSummaryVirtualKeyVisibleWhileEditing(t *testing.T) {
 
 func TestInstallConfirmIsACenteredPopupWithItsCommand(t *testing.T) {
 	m := newConfirm(promptInstall, "Opencode is not installed. Install now?")
-	m.command = "npm install -g opencode-ai"
+	m.command = "npm install -g --allow-scripts=@opencode/cli @opencode/cli"
 	m.width, m.height = 100, 30
 
 	view := m.View()

@@ -95,7 +95,7 @@ func TestPiWritesNoCostWithoutPrice(t *testing.T) {
 // opencodeLaunchConfig launches OpenCode for model and returns its config path.
 func opencodeLaunchConfig(t *testing.T, model string, prices ModelLookup) string {
 	t.Helper()
-	env, cleanup, err := opencodePreLaunch("https://gateway/openai", "key", model, prices)
+	env, cleanup, err := opencodePreLaunch("https://gateway/openai", `["/bin/bifrost"]`, model, prices)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func opencodeHome(t *testing.T) string {
 // TestOpencodeWritesModelPrices covers configure and launch (AC-2).
 func TestOpencodeWritesModelPrices(t *testing.T) {
 	path := opencodeHome(t)
-	if err := opencodeWriteNativeConfig("https://gateway/openai", "key", "p/m", testPrices); err != nil {
+	if err := opencodeWriteCommandConfig("https://gateway/openai", testCommand, "p/m", testPrices); err != nil {
 		t.Fatal(err)
 	}
 	for name, path := range map[string]string{"configure": path, "launch": opencodeLaunchConfig(t, "p/m", testPrices)} {
@@ -130,7 +130,7 @@ func TestOpencodeWritesModelPrices(t *testing.T) {
 // TestOpencodeWritesNoCostWithoutPrice covers configure and launch with no lookup (AC-4).
 func TestOpencodeWritesNoCostWithoutPrice(t *testing.T) {
 	path := opencodeHome(t)
-	if err := opencodeWriteNativeConfig("https://gateway/openai", "key", "p/m", nil); err != nil {
+	if err := opencodeWriteCommandConfig("https://gateway/openai", testCommand, "p/m", nil); err != nil {
 		t.Fatal(err)
 	}
 	for name, path := range map[string]string{"configure": path, "launch": opencodeLaunchConfig(t, "p/m", nil)} {
@@ -151,7 +151,7 @@ func TestOpencodeConfigureUpdatesCostOfExistingModel(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The empty model is the saved one.
-	if err := opencodeWriteNativeConfig("https://gateway/openai", "key", "", testPrices); err != nil {
+	if err := opencodeWriteCommandConfig("https://gateway/openai", testCommand, "", testPrices); err != nil {
 		t.Fatal(err)
 	}
 	want := map[string]any{"name": "Mine", "limit": map[string]any{"context": 9.0}, "cost": wantOpencodeCost}
@@ -212,7 +212,7 @@ func TestPiWritesEveryGatewayModel(t *testing.T) {
 // TestOpencodeWritesEveryGatewayModel covers configure and launch.
 func TestOpencodeWritesEveryGatewayModel(t *testing.T) {
 	path := opencodeHome(t)
-	if err := opencodeWriteNativeConfig("https://gateway/openai", "key", "p/a", gateway); err != nil {
+	if err := opencodeWriteCommandConfig("https://gateway/openai", testCommand, "p/a", gateway); err != nil {
 		t.Fatal(err)
 	}
 	for name, path := range map[string]string{"configure": path, "launch": opencodeLaunchConfig(t, "p/a", gateway)} {
@@ -255,7 +255,7 @@ func TestOpencodeConfigureMirrorsGateway(t *testing.T) {
 			if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			if err := opencodeWriteNativeConfig("https://gateway/openai", "key", "p/a", tc.lookup); err != nil {
+			if err := opencodeWriteCommandConfig("https://gateway/openai", testCommand, "p/a", tc.lookup); err != nil {
 				t.Fatal(err)
 			}
 			models := opencodeList(t, path).(map[string]any)

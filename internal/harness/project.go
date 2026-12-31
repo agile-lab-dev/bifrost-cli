@@ -26,7 +26,7 @@ func ValidateProject(agent string, project config.Project) error {
 		return nil
 	case "opencode":
 		_, value := project.Header()
-		if strings.Contains(value, "{env:") || strings.Contains(value, "{file:") {
+		if strings.Contains(value, "{env:") || strings.Contains(value, "{file:") || strings.Contains(value, "{identity:") {
 			return fmt.Errorf("project selectors for OpenCode must be literal values; use --project-id")
 		}
 		return nil

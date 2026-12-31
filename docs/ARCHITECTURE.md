@@ -93,6 +93,7 @@ update      -> config, envvar
 
 **Harness launch** (`bifrost run X` / `bifrost X`, and the launcher)
 1. Direct only: unless `--skip-verify`, check the binary and `GET /v1/models`. The launcher checks the binary on Start.
+   Both refuse an agent older than its `MinVersion`, before a worktree is created; so does `configure`.
    Both then call `mcp.AttachBestEffort`, with its messages on stderr for a direct launch.
 2. Claude gets `AuthCommand` as `apiKeyHelper` in its temporary `--settings` file, for an
    SSO token or a virtual key
@@ -104,14 +105,17 @@ update      -> config, envvar
    ([ADR-0012](documents/architecture/adr/0012-supply-pi-credentials-from-an-extension.md)).
    Codex gets `AuthCommand` as `model_providers.bifrost.auth` in its temporary `config.toml`, for an SSO token or a
    virtual key ([ADR-0019](documents/architecture/adr/0019-supply-codex-credentials-from-a-command.md)).
+   OpenCode gets `AuthCommand` with `--format=json` as `identities.bifrost` in its temporary config, which a launch
+   writes only with a model
+   ([ADR-0020](documents/architecture/adr/0020-supply-opencode-credentials-from-a-command.md)).
 3. `PrepareCommand`: `BuildEnv` -> `Harness.PreLaunch` -> Claude role env -> project headers -> temporary Claude `--settings`.
    Pi, OpenCode and Copilot writers ask `LaunchSpec.Models` for the gateway's chat models, which fetches `/v1/models` on first
    use (`app.ModelLookup`).
 4. Run in a PTY (Windows: piped stdio); run cleanups.
 
-**Persistent configure** (`command/agentconfig.go`; virtual key required for OpenCode; an SSO session works for Claude, Codex and Pi)
+**Persistent configure** (`command/agentconfig.go`; an SSO session or virtual key)
 1. Snapshot native files (`NativeConfigPaths`) into `receipts/<context>-<agent>.json`, `pending: true`.
-2. Release other contexts' Claude role models, then `WriteCommandConfig`, `WriteHelperConfig` or `WriteNativeConfig`
+2. Release other contexts' Claude role models, then `WriteCommandConfig` or `WriteHelperConfig`
    (Pi and OpenCode fetch the model list),
    project headers, this context's role models. For Claude, then save the user-scope MCP server with
    `claude mcp`; the receipt records it, and `unconfigure` removes it while unchanged.
@@ -126,7 +130,7 @@ update      -> config, envvar
 4. No credential is written: the user sets the key in VS Code.
 
 **Copilot configure** (`command/copilot.go`, writer `harness/copilot.go`; SSO session or virtual key)
-1. Copilot is in the harness registry, but has no `WriteNativeConfig`.
+1. Copilot is in the harness registry, but has its own writer.
 2. Rewrite the `bifrost` provider and its models in `providers.json`, and `model` in `settings.json`. The provider
    holds `apiKeyCommand`, never a credential.
 3. The receipt holds only the original entry and model. `unconfigure` restores them
@@ -137,9 +141,11 @@ update      -> config, envvar
 **Harness**
 - Add an entry to `all` in `harness/harness.go`.
 - `AuthCommand` and `WriteCommandConfig` give the agent a command instead of a credential.
-- `PreLaunch` returns extra env plus cleanup; `WriteNativeConfig` needs a matching case in `NativeConfigPaths`.
+- `PreLaunch` returns extra env plus cleanup; `configure` needs a matching case in `NativeConfigPaths`.
+- `MinVersion` refuses an older installed agent; `InstallArgs` adds npm flags.
 - Project support: `ValidateProject`, `WriteProjectConfig`, `runtime/project.go`.
-- Every agent needs an npm `InstallPkg` and an `AgentTokenEnv` that takes an SSO token.
+- Every agent needs an npm `InstallPkg`, and `WriteCommandConfig` or `CredentialCommand`: a launch puts no credential
+  in its environment, and removes the inherited `APIKeyEnv` and `AgentTokenEnv`.
 - `CredentialCommand` stores a credential command in the agent's settings, at `configure` and launch, through
   `WriteHelperConfig` or a per-entry writer; `PerEntryConfigure` marks a `configure` with its own writer.
 - Also update `helpCommands`, `AGENTS` and `config_paths()` in `scripts/testconfigure.py`, and `HARNESS_SOURCES.md`.
@@ -183,9 +189,8 @@ update      -> config, envvar
 ## Invariants
 
 - Secrets live in the keyring, not in `state.json`; `SaveConfig` blanks `virtual_key`. Exceptions below.
-  - `configure` writes the virtual key into native files (not for `claude`, `codex`, `vscode`, `pi` or `copilot`); receipts (0600)
-    hold original contents.
-  - Temporary harness config and env can carry the credential; Claude, Codex, Copilot and Pi use a credential command instead.
+  - `configure` writes no credential into native files; receipts (0600) hold original contents.
+  - Temporary harness config carries no credential: every agent uses a credential command.
     Every launch drops an exported `BIFROST_VIRTUAL_KEY` or `BIFROST_AGENT_TOKEN` that is not the selected one.
   - `auth print-token` writes a token to stdout by design.
   - `configure vscode` copies the virtual key to the clipboard in an interactive terminal, unless `--no-clipboard`.

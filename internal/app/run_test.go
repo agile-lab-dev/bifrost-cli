@@ -472,6 +472,48 @@ func TestRunInstallsMissingHarness(t *testing.T) {
 	}
 }
 
+// Start refuses an older OpenCode before it creates a worktree.
+func TestRunDoesNotStartAnOlderOpenCode(t *testing.T) {
+	f := newRunFixture(t, Options{Worktree: "w"})
+	script := "#!/bin/sh\necho 1.19.6\n"
+	if runtime.GOOS == "windows" {
+		script = "@echo 1.19.6\r\n"
+	}
+	f.installScript("opencode", script)
+	f.writeConfig(`{"base_url":"https://gw.example"}`)
+	flow := &worktreeFlow{}
+	f.withWorktreeFlow(flow)
+	f.choosers = []chooserStep{pick(choice{harness: "opencode"})}
+
+	f.run()
+
+	if len(f.specs) != 0 || len(flow.created) != 0 {
+		t.Errorf("sessions = %d, worktrees = %v, want neither", len(f.specs), flow.created)
+	}
+	if got := f.configs[len(f.configs)-1].Message; !strings.Contains(got, "1.19.6") || !strings.Contains(got, "2.6.0") {
+		t.Errorf("message = %q", got)
+	}
+}
+
+// The launcher offers OpenCode 2 with its install script allowed.
+func TestRunInstallsOpenCode(t *testing.T) {
+	f := newRunFixture(t, Options{})
+	f.uninstallAll()
+	f.writeConfig(`{"base_url":"https://gw.example"}`)
+	var offered string
+	f.app.confirmInstall = func(_, command string) (bool, error) {
+		offered = command
+		return false, nil
+	}
+	f.choosers = []chooserStep{pick(choice{harness: "opencode"})}
+
+	f.run()
+
+	if offered != "npm install -g --allow-scripts=@opencode/cli @opencode/cli" {
+		t.Errorf("offered %q", offered)
+	}
+}
+
 func TestRunReturnsInstallPromptError(t *testing.T) {
 	f := newRunFixture(t, Options{})
 	broken := errors.New("no terminal")

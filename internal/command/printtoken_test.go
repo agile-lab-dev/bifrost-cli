@@ -3,7 +3,9 @@ package command
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -179,5 +181,55 @@ func TestEndedSessionDoesNotFallBackToTheVirtualKey(t *testing.T) {
 	err := runner.Run(context.Background(), []string{"auth", "print-token", "--allow-virtual-key"})
 	if err == nil || !strings.Contains(err.Error(), "bifrost auth login") || out.Len() != 0 {
 		t.Fatalf("err = %v, stdout = %q", err, out.String())
+	}
+}
+
+func TestPrintTokenJSONFormat(t *testing.T) {
+	const token = "ck-bf-agent-old"
+	entry := expiryEntry(token, 10*time.Minute, time.Minute)
+	var recorded struct {
+		ExpiresAt time.Time `json:"expires_at"`
+	}
+	if err := json.Unmarshal([]byte(entry), &recorded); err != nil {
+		t.Fatal(err)
+	}
+	for name, test := range map[string]struct {
+		secrets memorySecretStore
+		want    string
+	}{
+		"recorded expiry": {
+			secrets: memorySecretStore{"test:agent-token": token, "test:agent-token-expiry": entry},
+			want:    `{"expires_at":"` + recorded.ExpiresAt.UTC().Format(time.RFC3339) + `","token":"` + token + `"}`,
+		},
+		"no expiry":   {secrets: memorySecretStore{"test:agent-token": token}, want: `{"token":"` + token + `"}`},
+		"virtual key": {secrets: memorySecretStore{"test:virtual-key": "sk-bf-test", "test:agent-token-expiry": entry}, want: `{"token":"sk-bf-test"}`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			runner, out, secretStore := newTestRunner(t, testRoundTripFunc(func(request *http.Request) (*http.Response, error) {
+				return jsonResponse(request, `{"data":[]}`), nil
+			}))
+			maps.Copy(secretStore, test.secrets)
+			if err := runner.Run(context.Background(), []string{"auth", "print-token", "--allow-virtual-key", "--format=json"}); err != nil {
+				t.Fatal(err)
+			}
+			if got := out.String(); got != test.want+"\n" {
+				t.Fatalf("stdout = %q, want %q", got, test.want)
+			}
+		})
+	}
+}
+
+func TestPrintTokenJSONErrorsMatchText(t *testing.T) {
+	var errs []string
+	for _, format := range []string{"--format=text", "--format=json"} {
+		runner, out, _ := newTestRunner(t, nil)
+		err := runner.Run(context.Background(), []string{"auth", "print-token", "--allow-virtual-key", format})
+		if err == nil || out.Len() != 0 {
+			t.Fatalf("%s: err = %v, stdout = %q", format, err, out)
+		}
+		errs = append(errs, err.Error())
+	}
+	if errs[0] != errs[1] {
+		t.Fatalf("errors differ: %q", errs)
 	}
 }

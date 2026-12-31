@@ -176,9 +176,11 @@ func TestDocsSessionRefresh(t *testing.T) {
 			fixed = append(fixed, agent.Label)
 		}
 	}
-	checkGeneratedBlock(t, "guides/enterprise-sso.md", "session-refresh",
-		"- **"+strings.Join(helper, ", ")+":** a token helper prints a current token, refreshing it if needed.\n"+
-			"- **"+strings.Join(fixed, ", ")+":** the token is fixed for the process; restart after expiry.\n")
+	block := "- **" + strings.Join(helper, ", ") + ":** a token helper prints a current token, refreshing it if needed.\n"
+	if len(fixed) > 0 {
+		block += "- **" + strings.Join(fixed, ", ") + ":** the token is fixed for the process; restart after expiry.\n"
+	}
+	checkGeneratedBlock(t, "guides/enterprise-sso.md", "session-refresh", block)
 }
 
 // overrideVariables are the variables that may move a file configure writes.

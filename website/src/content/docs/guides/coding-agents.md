@@ -30,7 +30,7 @@ SSO is a signed-in [Enterprise session](/bifrost-cli/guides/enterprise-sso/).
 | Claude Code | Yes | Yes | Yes | Yes |
 | Codex CLI | Yes | Yes | Yes | Yes |
 | GitHub Copilot CLI | Yes | Yes | Yes | Yes |
-| Opencode | Yes | Yes | No | Yes |
+| Opencode | Yes | Yes | Yes | Yes |
 | Pi | Yes | Yes | Yes | Yes |
 | VS Code (Copilot Chat) | — | — | Yes, then paste a virtual key in VS Code | Yes |
 <!-- /generated -->
@@ -38,7 +38,7 @@ SSO is a signed-in [Enterprise session](/bifrost-cli/guides/enterprise-sso/).
 [Credential precedence](/bifrost-cli/guides/contexts/#precedence) says which
 credential a launch uses. An OpenCode launch with no model set anywhere
 (`--model`, `BIFROST_MODEL` or the context default) keeps the
-key saved by `configure opencode`.
+connection saved by `configure opencode`.
 
 ## Launch and configure
 
@@ -181,7 +181,6 @@ command again when the gateway rejects it.
   changed since `configure`, for example because Codex edited it: your changes are
   kept.
 
-`configure opencode` saves the virtual key in plain text, in `opencode.json`.
 `configure` never saves Enterprise SSO tokens.
 
 A Codex launch uses a temporary `CODEX_HOME` started from your `config.toml`, so
@@ -205,6 +204,45 @@ models an agent can switch between.
 only the Bifrost entry of their files: other providers are preserved, comments are
 lost, and one context at a time can configure each. They declare every model to
 accept images and tools, so images fail on text-only models.
+
+## OpenCode
+
+Bifrost needs OpenCode 2.6.0 or later. `configure opencode`, `bifrost opencode`
+and the launcher's **Start** refuse an older one; `unconfigure opencode` works
+with any version. The launcher installs OpenCode 2 with
+`npm install -g --allow-scripts=@opencode/cli @opencode/cli`. The flag lets npm
+run the script that sets up the binary; npm 11 warns about it. Remove 1.x first,
+or the install fails:
+
+```bash
+npm uninstall -g opencode-ai
+```
+
+`configure opencode` and `bifrost opencode` store no credential, with SSO or a
+virtual key. OpenCode runs
+`bifrost auth print-token --allow-virtual-key --format=json` as the `bifrost`
+identity, and sends the token in the provider's `Authorization` header.
+
+- It needs that `bifrost` binary, and an unlocked keyring or
+  `BIFROST_VIRTUAL_KEY`. Rerun `configure opencode` after moving the binary. It
+  does not work with a custom `BIFROST_STATE_PATH`.
+- OpenCode keeps a token for 5 minutes, or until 30 s before its expiry. It does
+  not run the command again when the gateway rejects the token:
+  `opencode service stop` clears it.
+- The background service of a directly started `opencode` does not see a
+  `BIFROST_VIRTUAL_KEY` that you export after it started. Use the keyring.
+- When the command fails, the request fails and OpenCode shows only the exit
+  status. Run `bifrost auth status`.
+- `bifrost opencode` removes `OPENAI_API_KEY` from OpenCode's environment, even
+  one you exported.
+- A launch with a model passes a temporary config in `OPENCODE_CONFIG`, deleted on
+  exit, and starts OpenCode with `--standalone`: its shared server ignores
+  `OPENCODE_CONFIG`.
+- `configure opencode` refuses a `--base-url` other than the selected context's
+  URL, and removes a `providers.bifrost` entry, which would replace the Bifrost
+  provider.
+- An OpenCode configured by an earlier version keeps its key in `opencode.json`
+  until you rerun `configure opencode` or `unconfigure opencode`.
 
 ## GitHub Copilot CLI
 
@@ -247,16 +285,6 @@ Codex's `/model` picker is backed by Codex's own catalog, not Bifrost's
 model at process startup, but an in-session `/model provider/model` attempt may
 leave the previous Codex model selected. Use `/status` to verify it and relaunch
 with `bifrost run codex --model provider/model` when necessary.
-
-OpenCode renders its own conversation UI. A launch with a model writes an
-owner-readable temporary provider config that holds the credential and is deleted
-on exit.
-When `~/.config/opencode/tui.json` has no theme, the launcher supplies OpenCode's
-`system` theme; set an explicit theme in that file if the ANSI palette has low
-contrast. OpenCode 2.x does not accept `--model` on its TUI command, and its
-shared background server ignores `OPENCODE_CONFIG`. Thus, for OpenCode 2.x, the
-launcher starts OpenCode with `--standalone` and sets the model in the
-generated config.
 
 ## Claude Code models per role
 
