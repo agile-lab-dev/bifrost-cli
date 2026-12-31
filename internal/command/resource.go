@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/maximhq/bifrost/cli/internal/apis"
 	"github.com/maximhq/bifrost/cli/internal/client"
 	"github.com/maximhq/bifrost/cli/internal/output"
 )
@@ -402,7 +403,7 @@ func (r *Runner) printRequestPlan(env *environment, request client.Request) erro
 		return err
 	}
 	plan := map[string]any{
-		"dry_run": true, "method": request.Method, "url": client.StripUserInfo(endpoint),
+		"dry_run": true, "method": request.Method, "url": apis.StripUserInfo(endpoint),
 		"has_body": len(request.Body) > 0, "auth_mode": request.Auth,
 	}
 	body, err := json.Marshal(plan)

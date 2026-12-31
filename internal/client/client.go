@@ -14,6 +14,8 @@ import (
 	"sync"
 	"time"
 	"unicode/utf8"
+
+	"github.com/maximhq/bifrost/cli/internal/apis"
 )
 
 const (
@@ -304,7 +306,7 @@ func (c *Client) buildRequest(ctx context.Context, input Request) (*http.Request
 	}
 	c.authorize(req, ResolveAuthMode(input.Auth, input.Path))
 	if c.DebugWriter != nil {
-		if _, err := fmt.Fprintf(c.DebugWriter, "> %s %s\n", method, StripUserInfo(endpoint)); err != nil {
+		if _, err := fmt.Fprintf(c.DebugWriter, "> %s %s\n", method, apis.StripUserInfo(endpoint)); err != nil {
 			return nil, err
 		}
 	}
@@ -316,13 +318,13 @@ func (c *Client) buildRequest(ctx context.Context, input Request) (*http.Request
 func BuildEndpoint(baseURL, path string, query url.Values) (string, error) {
 	base, err := url.Parse(strings.TrimSpace(baseURL))
 	if err != nil || base.Scheme == "" || base.Host == "" {
-		return "", fmt.Errorf("invalid gateway base URL %q", StripUserInfo(baseURL))
+		return "", fmt.Errorf("invalid gateway base URL %q", apis.StripUserInfo(baseURL))
 	}
 	if base.Scheme != "http" && base.Scheme != "https" {
 		return "", fmt.Errorf("unsupported gateway URL scheme %q", base.Scheme)
 	}
 	if base.Scheme == "http" && !isLoopbackHost(base.Hostname()) {
-		return "", fmt.Errorf("insecure gateway URL %q: HTTPS is required for non-loopback hosts", StripUserInfo(baseURL))
+		return "", fmt.Errorf("insecure gateway URL %q: HTTPS is required for non-loopback hosts", apis.StripUserInfo(baseURL))
 	}
 	requestPath, err := url.Parse(strings.TrimSpace(path))
 	if err != nil {

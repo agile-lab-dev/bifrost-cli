@@ -73,7 +73,7 @@ func (a *App) loginEnterpriseSSO(ctx context.Context, profileID, baseURL string)
 	authenticator.Client.Authorization = func(target string) {
 		_, _ = fmt.Fprintln(a.errOut, "Opening your browser to sign in to Bifrost...")
 		_, _ = fmt.Fprintln(a.errOut, "If the browser does not open, use this URL:")
-		_, _ = fmt.Fprintln(a.errOut, target)
+		_, _ = fmt.Fprintln(a.errOut, apis.StripUserInfo(target))
 		_, _ = fmt.Fprintln(a.errOut, "Over SSH or in a container? Run 'bifrost auth login' to paste the redirected address instead.")
 		_, _ = fmt.Fprintln(a.errOut, "Waiting for authentication...")
 	}

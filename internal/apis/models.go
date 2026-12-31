@@ -40,6 +40,28 @@ func BuildEndpoint(baseURL, suffix string) (string, error) {
 	return u.String(), nil
 }
 
+// StripUserInfo removes user:password from a URL before it is printed. A value
+// that does not parse as a URL with a host is cut after its last '@'.
+func StripUserInfo(raw string) string {
+	parsed, err := url.Parse(raw)
+	if err == nil && parsed.Host != "" {
+		if parsed.User == nil {
+			return raw
+		}
+		parsed.User = nil
+		return parsed.String()
+	}
+	at := strings.LastIndex(raw, "@")
+	if at < 0 {
+		return raw
+	}
+	start := 0
+	if scheme := strings.Index(raw, "://"); scheme >= 0 && scheme < at {
+		start = scheme + len("://")
+	}
+	return raw[:start] + raw[at+1:]
+}
+
 // ParseModels returns the sorted, de-duplicated model IDs from /v1/models.
 func ParseModels(body []byte) ([]string, error) {
 	var parsed listModelsResp

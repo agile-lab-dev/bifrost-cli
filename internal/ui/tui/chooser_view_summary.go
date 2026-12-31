@@ -6,6 +6,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/maximhq/bifrost/cli/internal/apis"
 	"github.com/maximhq/bifrost/cli/internal/harness"
 )
 
@@ -180,7 +181,7 @@ func (m chooserModel) baseURLSummary(st chooserStyles) string {
 	room := m.screenWidth() - m.panelLeft() - valueColumn - lipgloss.Width(dot)
 	source := m.sourceNote(st, m.cfg.Sources.BaseURL, m.chosen.BaseURL, m.saved.BaseURL)
 	room -= lipgloss.Width(source)
-	return ansi.Truncate(m.chosen.BaseURL, max(1, room), "…") + dot + source
+	return ansi.Truncate(apis.StripUserInfo(m.chosen.BaseURL), max(1, room), "…") + dot + source
 }
 
 // harnessSummary names the agent and its version.

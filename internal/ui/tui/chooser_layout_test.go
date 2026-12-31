@@ -192,3 +192,16 @@ func TestStartOffersEnterOnlyWhenHighlighted(t *testing.T) {
 		t.Errorf("start = %q, then %q", row(m, "Start"), row(pressKeys(m, "down"), "Start"))
 	}
 }
+
+// The row hides user info; the edit field keeps it, so that saving does not drop it.
+func TestBaseURLRowDropsUserInfo(t *testing.T) {
+	saved := ready()
+	saved.BaseURL = "https://canary:canary@gw.example"
+	m := sized(start(gatewayChooser(saved, Gateway{Status: GatewayAccepted})), 100, 24)
+	if view := m.View(); strings.Contains(view, "canary") || !strings.Contains(view, "https://gw.example") {
+		t.Errorf("Ready screen = %q", view)
+	}
+	if got := pressKeys(m, "u").baseInput.Value(); got != saved.BaseURL {
+		t.Errorf("edit field = %q, want %q", got, saved.BaseURL)
+	}
+}

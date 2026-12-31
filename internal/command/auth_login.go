@@ -9,6 +9,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/maximhq/bifrost/cli/internal/apis"
 	"github.com/maximhq/bifrost/cli/internal/browserauth"
 	"github.com/maximhq/bifrost/cli/internal/client"
 	"github.com/maximhq/bifrost/cli/internal/envvar"
@@ -64,7 +65,7 @@ func (r *Runner) authBrowserLogin(ctx context.Context, env *environment, noBrows
 			fmt.Fprintln(r.ErrOut, "Opening your browser to sign in to Bifrost...")
 			fmt.Fprintln(r.ErrOut, "If the browser does not open, use this URL:")
 		}
-		fmt.Fprintln(r.ErrOut, target)
+		fmt.Fprintln(r.ErrOut, apis.StripUserInfo(target))
 		if env.BrowserAuth.PastedCallback != nil {
 			fmt.Fprintln(r.ErrOut, "If the browser cannot reach this machine (for example over SSH or in a container),")
 			fmt.Fprintln(r.ErrOut, "paste the address it was redirected to here and press Enter.")
@@ -83,7 +84,7 @@ func (r *Runner) authBrowserLogin(ctx context.Context, env *environment, noBrows
 	env.Client.SetAgentVirtualKeyID("")
 	if !env.Quiet {
 		identity := sessionauth.UserLabel(response.User)
-		if _, err := fmt.Fprintf(r.Out, "Signed in to %s as %s using context %q.\n", env.Client.BaseURL, identity, env.ProfileID); err != nil {
+		if _, err := fmt.Fprintf(r.Out, "Signed in to %s as %s using context %q.\n", apis.StripUserInfo(env.Client.BaseURL), identity, env.ProfileID); err != nil {
 			return err
 		}
 		if _, err := fmt.Fprintln(r.Out, "Enterprise SSO now authorizes user-scoped inference. Management commands still require a management API key."); err != nil {
@@ -157,7 +158,7 @@ func (r *Runner) authPasswordLogin(ctx context.Context, env *environment, userna
 	}
 	env.Client.SetSessionToken(token)
 	if !env.Quiet {
-		if _, err := fmt.Fprintf(r.Out, "Logged in to %s using context %q.\n", env.Client.BaseURL, env.ProfileID); err != nil {
+		if _, err := fmt.Fprintf(r.Out, "Logged in to %s using context %q.\n", apis.StripUserInfo(env.Client.BaseURL), env.ProfileID); err != nil {
 			return err
 		}
 	}

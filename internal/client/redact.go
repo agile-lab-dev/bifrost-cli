@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+
+	"github.com/maximhq/bifrost/cli/internal/apis"
 )
 
 const redactedValue = "[redacted]"
@@ -21,7 +23,7 @@ var secretHeaders = []string{"Authorization", "Proxy-Authorization", "x-bf-vk", 
 // bodySecrets the CLI itself put in the request body.
 func NewAPIError(req *http.Request, resp *http.Response, body []byte, bodySecrets ...string) *APIError {
 	return &APIError{
-		Method: req.Method, URL: StripUserInfo(req.URL.String()), StatusCode: resp.StatusCode, Header: resp.Header.Clone(),
+		Method: req.Method, URL: apis.StripUserInfo(req.URL.String()), StatusCode: resp.StatusCode, Header: resp.Header.Clone(),
 		Body: redact(string(body), append(requestSecrets(req), bodySecrets...)),
 	}
 }
@@ -78,28 +80,6 @@ func jsonString(value string, escapeHTML bool) string {
 	return encoded.String()[1 : encoded.Len()-2]
 }
 
-// StripUserInfo removes user:password from a URL before it is printed. A value
-// that does not parse as a URL with a host is cut after its last '@'.
-func StripUserInfo(raw string) string {
-	parsed, err := url.Parse(raw)
-	if err == nil && parsed.Host != "" {
-		if parsed.User == nil {
-			return raw
-		}
-		parsed.User = nil
-		return parsed.String()
-	}
-	at := strings.LastIndex(raw, "@")
-	if at < 0 {
-		return raw
-	}
-	start := 0
-	if scheme := strings.Index(raw, "://"); scheme >= 0 && scheme < at {
-		start = scheme + len("://")
-	}
-	return raw[:start] + raw[at+1:]
-}
-
 // TransportError makes the error of a failed HTTP exchange safe to print. A
 // refused redirect loses its *url.Error, which repeats the raw Location; any
 // other *url.Error loses the user info of its URL.
@@ -111,6 +91,6 @@ func TransportError(err error) error {
 	if errors.Is(urlErr.Err, errRedirectRefused) {
 		return urlErr.Err
 	}
-	urlErr.URL = StripUserInfo(urlErr.URL)
+	urlErr.URL = apis.StripUserInfo(urlErr.URL)
 	return err
 }

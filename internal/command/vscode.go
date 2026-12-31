@@ -193,7 +193,7 @@ func (r *Runner) reportVSCode(env *environment, options vscodeOptions, result vs
 			if err != nil {
 				return err
 			}
-			fmt.Fprintf(&message, "Copy a virtual key from %s\n", keyPage)
+			fmt.Fprintf(&message, "Copy a virtual key from %s\n", apis.StripUserInfo(keyPage))
 			if result.newSecret {
 				target = keyPage
 			}

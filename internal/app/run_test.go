@@ -808,3 +808,24 @@ func TestRunDoesNotStartAnAgentThatIsNotInstalled(t *testing.T) {
 		t.Errorf("message = %q", got)
 	}
 }
+
+func TestSignInPrintsURLWithoutUserInfo(t *testing.T) {
+	f := newRunFixture(t, Options{})
+	f.idpConfigured = true
+	opened := ""
+	f.app.openBrowser = func(target string) error {
+		opened = target
+		return f.browse(target)
+	}
+
+	if _, err := f.app.loginEnterpriseSSO(context.Background(), "default", "https://canary:canary@gw.example"); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := f.errOut.String(); strings.Contains(got, "canary") || !strings.Contains(got, "https://gw.example/api/agent/auth/authorize") {
+		t.Errorf("stderr = %q", got)
+	}
+	if !strings.HasPrefix(opened, "https://canary:canary@gw.example/") {
+		t.Errorf("opened %q, want the URL as configured", opened)
+	}
+}
