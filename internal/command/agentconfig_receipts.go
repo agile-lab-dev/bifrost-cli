@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/maximhq/bifrost/cli/internal/config"
-	"github.com/maximhq/bifrost/cli/internal/harness"
 	"github.com/maximhq/bifrost/cli/internal/mcp"
 )
 
@@ -305,20 +304,4 @@ func receiptConfigPaths(agent string, paths []string, receipt *configReceipt) []
 		return legacy
 	}
 	return paths
-}
-
-// recordedAntigravityPaths returns the profile paths an earlier configure
-// recorded, so unconfigure can restore them after SHELL or ZDOTDIR changed.
-func recordedAntigravityPaths(receipt *configReceipt) ([]string, bool) {
-	if receipt == nil {
-		return nil, false
-	}
-	recorded := make([]string, len(receipt.Files))
-	for i, file := range receipt.Files {
-		recorded[i] = file.Path
-	}
-	if !harness.ValidRecordedAntigravityPaths(recorded) {
-		return nil, false
-	}
-	return recorded, true
 }

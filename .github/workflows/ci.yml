@@ -78,7 +78,7 @@ jobs:
           profile() {
             [[ $RUNNER_OS == Windows ]] || return 0
             cd "$USERPROFILE"
-            for path in .claude .codex .gemini .bashrc; do
+            for path in .claude .codex; do
               [[ ! -e $path ]] || { find "$path"; find "$path" -type f -exec sha256sum {} +; }
             done | LC_ALL=C sort
           }

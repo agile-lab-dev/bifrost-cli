@@ -50,7 +50,7 @@ CI runs every gate on Linux and the tests on macOS and Windows, for pull
 requests, pushes to `main` and weekly.
 
 The subprocess suite (`scripts/testconfigure.py`) builds the binary, runs
-configuration/reconfiguration/restoration of every coding agent and its aliases in
+configuration/reconfiguration/restoration of every coding agent in
 isolated homes, checks credentials
 and permissions, tests overwrite refusal and rollback, and invokes every
 supplemental management operation plus named resource commands against a local
@@ -145,7 +145,7 @@ it deliberately skips are listed, with reasons, in `EXCLUDED` in
 [`scripts/auditmanagement.py`](https://github.com/agile-lab-dev/bifrost-cli/blob/main/scripts/auditmanagement.py). After adding
 entries to `management.json`, run `scripts/build.sh`.
 
-To additionally run the installed Pi and Antigravity binaries
+To additionally run the installed Pi binary
 against a local streaming HTTP fixture (no paid provider calls):
 
 ```bash
@@ -154,10 +154,10 @@ BIFROST_TEST_PI_BINARY=/absolute/path/to/pi \
 uv run scripts/testconfigure.py
 ```
 
-`agy` must be on `PATH`; `pi` can also be resolved from `PATH` when the override is
+`pi` is resolved from `PATH` when the override is
 omitted. The native test asserts the selected model, request route, authentication
-header, streamed response, and cleanup. Native binaries are opt-in; stub-based
-launch, configure, restoration, and alias checks run in the default suite.
+header, streamed response, and cleanup. The native binary is opt-in; stub-based
+launch, configure and restoration checks run in the default suite.
 
 ## Documentation
 

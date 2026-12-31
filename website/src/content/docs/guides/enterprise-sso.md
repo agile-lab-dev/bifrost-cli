@@ -144,11 +144,6 @@ when there is no SSO session, and an exported `BIFROST_VIRTUAL_KEY` even with a
 stored one. Without the flag it prints only the SSO token. A session that can no
 longer be refreshed is an error, not a fallback to the key.
 
-Antigravity CLI's Gemini API-key mode sends credentials as `x-goog-api-key`,
-while Enterprise agent sessions authenticate through `Authorization: Bearer`. Do
-not place an agent token in `GEMINI_API_KEY`; without a virtual key, the launch
-fails with a clear instruction to set one.
-
 Claude Code's MCP server gets its headers from
 `auth print-token --allow-virtual-key --format headers`, which prints them as a
 JSON object.

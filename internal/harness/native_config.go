@@ -216,7 +216,6 @@ func NativeConfigPaths(agent string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	agent = CanonicalID(agent)
 	switch agent {
 	case "pi":
 		dir := strings.TrimSpace(os.Getenv("PI_CODING_AGENT_DIR"))
@@ -228,12 +227,6 @@ func NativeConfigPaths(agent string) ([]string, error) {
 			return nil, err
 		}
 		return []string{filepath.Join(dir, "models.json"), filepath.Join(dir, "settings.json"), filepath.Join(dir, "extensions", PiExtensionName)}, nil
-	case "antigravity":
-		profile, err := antigravityShellProfile(home)
-		if err != nil {
-			return nil, err
-		}
-		return []string{filepath.Join(home, ".gemini", "antigravity-cli", "settings.json"), profile}, nil
 	case "copilot":
 		return copilotPaths(home)
 	case "claude":

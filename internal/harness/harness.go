@@ -17,14 +17,12 @@ type Harness struct {
 	Label       string
 	Binary      string
 	InstallPkg  string
-	InstallURL  string // manual install instructions when InstallPkg is empty
 	VersionArgs []string
 	BasePath    string
 	BaseURLEnv  string
 	APIKeyEnv   string
 	// AgentTokenEnv is the environment variable through which this harness can
-	// send a Bifrost Enterprise agent bearer. Empty means the harness cannot use
-	// an SSO session directly and still requires a virtual key.
+	// send a Bifrost Enterprise agent bearer.
 	AgentTokenEnv string
 	ModelEnv      string
 	SupportsMCP   bool
@@ -79,7 +77,6 @@ const (
 	anthropicKeyEnv  = "ANTHROPIC_API_KEY"
 	anthropicAuthEnv = "ANTHROPIC_AUTH_TOKEN"
 	openAIKeyEnv     = "OPENAI_API_KEY"
-	geminiKeyEnv     = "GEMINI_API_KEY"
 )
 
 var all = map[string]Harness{
@@ -165,17 +162,10 @@ var all = map[string]Harness{
 		},
 		PreLaunch: piPreLaunch, WriteCommandConfig: piWriteCommandConfig, AuthCommandEnv: envvar.PiAuthCommand,
 	},
-	"antigravity": {
-		ID: "antigravity", Label: "Antigravity CLI", Binary: "agy", InstallURL: "https://antigravity.google/docs/cli/install/", VersionArgs: []string{"--version"},
-		BasePath: "/genai", BaseURLEnv: "GOOGLE_GEMINI_BASE_URL", APIKeyEnv: geminiKeyEnv,
-		RunArgsForMod: antigravityRunArgs,
-		PreLaunch:     antigravityPreLaunch, WriteNativeConfig: antigravityWriteNativeConfig,
-	},
 }
 
 // Get returns the harness with the given ID and whether it exists.
 func Get(id string) (Harness, bool) {
-	id = CanonicalID(id)
 	h, ok := all[id]
 	return h, ok
 }
@@ -223,31 +213,4 @@ func DetectVersion(h Harness) string {
 		s = s[:i]
 	}
 	return s
-}
-
-// aliases maps the other public names of an agent to its ID.
-var aliases = map[string]string{"agui": "antigravity", "agy": "antigravity", "anti-gravity": "antigravity"}
-
-// CanonicalID normalizes public aliases without consulting the harness registry.
-func CanonicalID(id string) string {
-	name := strings.ToLower(strings.TrimSpace(id))
-	if canonical, ok := aliases[name]; ok {
-		return canonical
-	}
-	if name == "antigravity" {
-		return name
-	}
-	return id
-}
-
-// Aliases returns the sorted other names of the agent with the given ID.
-func Aliases(id string) []string {
-	var names []string
-	for alias, canonical := range aliases {
-		if canonical == id {
-			names = append(names, alias)
-		}
-	}
-	sort.Strings(names)
-	return names
 }

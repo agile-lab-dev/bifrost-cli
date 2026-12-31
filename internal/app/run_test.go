@@ -398,10 +398,6 @@ func TestRunInstallsMissingHarness(t *testing.T) {
 		message string
 		out     string
 	}{
-		{
-			name: "manual", harness: "antigravity",
-			message: "Antigravity CLI requires manual installation; see https://antigravity.google/docs/cli/install/",
-		},
 		{name: "declined", harness: "claude", calls: []string{"confirm"}, message: "Claude Code installation skipped"},
 		{
 			name: "no npm", harness: "claude", confirm: true, npm: errors.New("npm not found"),
@@ -693,7 +689,7 @@ func TestRunSignsOutOfEnterpriseSSO(t *testing.T) {
 func TestRunLaunchesWithEnterpriseSession(t *testing.T) {
 	f := newRunFixture(t, Options{})
 	signedIn(t, f)
-	f.choosers = []chooserStep{pick(choice{harness: "claude"}), pick(choice{harness: "antigravity"})}
+	f.choosers = []chooserStep{pick(choice{harness: "claude"})}
 
 	f.run()
 
@@ -704,16 +700,9 @@ func TestRunLaunchesWithEnterpriseSession(t *testing.T) {
 	if spec.AgentToken != "ck-bf-agent-old" || !spec.MCP {
 		t.Errorf("launch spec = %+v", spec)
 	}
-	// Antigravity cannot use the session without a virtual key, so it is not launched.
 	f.wantCalls(checked,
 		"chooser", `attachMCP claude https://gw.example "" `, "run claude",
-		"chooser", `attachMCP antigravity https://gw.example "" `,
 		"chooser")
-	got := f.configs[2]
-	want := "Antigravity CLI cannot use an Enterprise SSO agent token directly; configure a virtual key with 'bifrost auth set-virtual-key'"
-	if got.Message != want || got.AfterSession || got.Saved.Harness != "antigravity" {
-		t.Errorf("chooser = %+v", got)
-	}
 }
 
 type failingGetSessionStore struct {

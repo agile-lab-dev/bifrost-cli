@@ -20,7 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 CLI_ROOT = Path(__file__).resolve().parents[1]
-AGENTS = ("claude", "codex", "opencode", "pi", "antigravity", "copilot")
+AGENTS = ("claude", "codex", "opencode", "pi", "copilot")
 KEY = "sk-bf-subprocess-integration"
 
 
@@ -29,8 +29,8 @@ def isolated_env(home):
            if not key.startswith("BIFROST_") and key not in {
                "HOME", "USERPROFILE", "CODEX_HOME", "XDG_CONFIG_HOME",
                "OPENCODE_CONFIG", "OPENCODE_CONFIG_CONTENT", "CLAUDE_CONFIG_DIR",
-               "PI_CODING_AGENT_DIR", "COPILOT_HOME", "COPILOT_PROVIDERS_CONFIG", "ZDOTDIR", "SHELL", "APPDATA"}}
-    env.update(HOME=str(home), USERPROFILE=str(home), SHELL="/bin/bash",
+               "PI_CODING_AGENT_DIR", "COPILOT_HOME", "COPILOT_PROVIDERS_CONFIG", "APPDATA"}}
+    env.update(HOME=str(home), USERPROFILE=str(home),
                CODEX_HOME=str(home / "codex-home"),
                XDG_CONFIG_HOME=str(home / "xdg"),
                APPDATA=str(home / "appdata"),
@@ -49,7 +49,6 @@ def config_paths(home, agent, existing=False):
                              else "xdg/opencode/opencode.json")],
         "pi": [home / ".pi/agent/models.json", home / ".pi/agent/settings.json",
                home / ".pi/agent/extensions/bifrost-auth.ts"],
-        "antigravity": [home / ".gemini/antigravity-cli/settings.json", home / ".bashrc"],
         "copilot": [home / ".copilot/providers.json", home / ".copilot/settings.json"],
     }[agent]
 
@@ -86,7 +85,7 @@ class CLIProcessTests(unittest.TestCase):
     def check_configured(self, home, agent, paths, model):
         for path in paths:
             body = path.read_text()
-            if path.name != "bifrost-auth.ts" and not (agent == "antigravity" and path.name == ".bashrc"):
+            if path.name != "bifrost-auth.ts":
                 self.assertIn(model, body, str(path))
             self.assertNotIn("sso-must-not-be-persisted", body)
             self.assertNotIn("management-must-not-be-persisted", body)
@@ -122,11 +121,6 @@ class CLIProcessTests(unittest.TestCase):
                 for path in paths:
                     self.assertNotIn(KEY, path.read_text(), str(path))
                 self.assertFalse((home / ".pi/agent/auth.json").exists())
-            elif agent == "antigravity":
-                self.assertEqual(cfg["modelProvider"], "gemini")
-                self.assertEqual(cfg["customModelsConfig"]["customModels"][model]["modelName"], "gemini-api://" + model)
-                self.assertIn("GEMINI_API_KEY='" + KEY + "'", paths[1].read_text())
-                self.assertEqual(paths[1].read_text().count("# >>> bifrost antigravity >>>"), 1)
         receipts = list((home / "bifrost/receipts").glob("*.json"))
         self.assertEqual(len(receipts), 1)
         self.assertFalse(json.loads(receipts[0].read_text())["pending"])
@@ -167,14 +161,12 @@ class CLIProcessTests(unittest.TestCase):
                     paths = config_paths(home, agent, existing)
                     originals = {}
                     if existing:
-                        for index, path in enumerate(paths):
+                        for path in paths:
                             original = b'{\n "theme": "preserved"\n}\n'
                             if agent == "opencode":
                                 original = b'{\n // original comment\n "theme": "preserved",\n}\n'
                             if agent == "codex":
                                 original = b'model = "old"\n[model_providers.bifrost.auth]\ncommand = "stale-helper"\n'
-                            if index == 1 and agent == "antigravity":
-                                original = b"# original env\nKEEP='preserved'\nGEMINI_API_KEY='old-key'\n"
                             path.parent.mkdir(parents=True, exist_ok=True)
                             path.write_bytes(original)
                             path.chmod(0o640)
@@ -239,7 +231,7 @@ class CLIProcessTests(unittest.TestCase):
             self.assertEqual(path.read_bytes(), original)
 
     def test_malformed_settings_roll_back_without_losing_original(self):
-        for agent in ("claude", "opencode", "pi", "antigravity"):
+        for agent in ("claude", "opencode", "pi"):
             with self.subTest(agent=agent), tempfile.TemporaryDirectory() as directory:
                 home = Path(directory)
                 env = isolated_env(home)
@@ -455,41 +447,35 @@ class CLIProcessTests(unittest.TestCase):
             server.server_close()
 
     @unittest.skipIf(os.name == "nt", "POSIX executable fixtures")
-    def test_new_agent_aliases_launch_and_restore(self):
-        for agent in ("pi", "antigravity", "anti-gravity", "agy", "AGUI"):
-            with self.subTest(agent=agent), tempfile.TemporaryDirectory() as directory:
-                home = Path(directory)
-                env = isolated_env(home)
-                env.pop("BIFROST_AGENT_TOKEN", None)
-                bin_dir = home / "bin"
-                bin_dir.mkdir()
-                executable = bin_dir / ("pi" if agent == "pi" else "agy")
-                executable.write_text("#!" + shutil.which("python3") + "\n" +
-                    "import os,json,sys,pathlib\n" +
-                    "p=pathlib.Path(os.environ['HOME'])\n" +
-                    "if pathlib.Path(sys.argv[0]).name=='pi':\n" +
-                    " d=pathlib.Path(os.environ['PI_CODING_AGENT_DIR']); c=json.loads((d/'models.json').read_text()); assert c['providers']['bifrost']['api']=='openai-completions'; assert os.environ['BIFROST_PI_AUTH_COMMAND'].endswith('\"print-token\",\"--allow-virtual-key\"]') and 'OPENAI_API_KEY' not in os.environ; assert '-e' in sys.argv\n" +
-                    "else:\n" +
-                    " c=json.loads((p/'.gemini/antigravity-cli/settings.json').read_text()); assert c['modelProvider']=='gemini'; assert os.environ['GEMINI_API_KEY']=='" + KEY + "'\n" +
-                    "assert sys.argv[-2:]==['--print','argument with spaces']\n" +
-                    "print('AGENT_FIXTURE_OK')\n")
-                executable.chmod(0o700)
-                env["PATH"] = str(bin_dir) + os.pathsep + env["PATH"]
-                result = self.cli(env, agent, "--skip-verify", "--model", "provider/model",
-                                  "--print", "argument with spaces")
-                self.assertIn("AGENT_FIXTURE_OK", result.stdout)
-                canonical = "pi" if agent == "pi" else "antigravity"
-                for path in config_paths(home, canonical):
-                    self.assertFalse(path.exists(), str(path))
-                self.cli(env, "configure", agent, "--model", "provider/saved")
-                # The bare alias must also launch using persisted model settings.
-                result = self.cli(env, agent, "--skip-verify", "--print", "argument with spaces")
-                self.assertIn("AGENT_FIXTURE_OK", result.stdout)
-                self.cli(env, "unconfigure", agent)
+    def test_pi_launch_and_restore(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            env = isolated_env(home)
+            env.pop("BIFROST_AGENT_TOKEN", None)
+            bin_dir = home / "bin"
+            bin_dir.mkdir()
+            executable = bin_dir / "pi"
+            executable.write_text("#!" + shutil.which("python3") + "\n" +
+                "import os,json,sys,pathlib\n" +
+                "d=pathlib.Path(os.environ['PI_CODING_AGENT_DIR']); c=json.loads((d/'models.json').read_text()); assert c['providers']['bifrost']['api']=='openai-completions'; assert os.environ['BIFROST_PI_AUTH_COMMAND'].endswith('\"print-token\",\"--allow-virtual-key\"]') and 'OPENAI_API_KEY' not in os.environ; assert '-e' in sys.argv\n" +
+                "assert sys.argv[-2:]==['--print','argument with spaces']\n" +
+                "print('AGENT_FIXTURE_OK')\n")
+            executable.chmod(0o700)
+            env["PATH"] = str(bin_dir) + os.pathsep + env["PATH"]
+            result = self.cli(env, "pi", "--skip-verify", "--model", "provider/model",
+                              "--print", "argument with spaces")
+            self.assertIn("AGENT_FIXTURE_OK", result.stdout)
+            for path in config_paths(home, "pi"):
+                self.assertFalse(path.exists(), str(path))
+            self.cli(env, "configure", "pi", "--model", "provider/saved")
+            # The configured agent must also launch using persisted model settings.
+            result = self.cli(env, "pi", "--skip-verify", "--print", "argument with spaces")
+            self.assertIn("AGENT_FIXTURE_OK", result.stdout)
+            self.cli(env, "unconfigure", "pi")
 
     @unittest.skipUnless(os.environ.get("BIFROST_TEST_NATIVE_AGENTS") == "1",
-                         "set BIFROST_TEST_NATIVE_AGENTS=1 with Pi and agy installed")
-    def test_native_agents_stream_from_local_gateway(self):
+                         "set BIFROST_TEST_NATIVE_AGENTS=1 with Pi installed")
+    def test_native_pi_streams_from_local_gateway(self):
         received = []
 
         class Handler(BaseHTTPRequestHandler):
@@ -505,14 +491,10 @@ class CLIProcessTests(unittest.TestCase):
                 self.send_response(200)
                 self.send_header("Content-Type", "text/event-stream")
                 self.end_headers()
-                if self.path.startswith("/genai/"):
-                    events = [{"candidates": [{"content": {"role": "model", "parts": [{"text": "native fixture ok"}]}, "finishReason": "STOP"}], "usageMetadata": {"promptTokenCount": 1, "candidatesTokenCount": 3, "totalTokenCount": 4}}]
-                else:
-                    events = [{"id": "fixture", "object": "chat.completion.chunk", "created": 1, "model": "provider/test", "choices": [{"index": 0, "delta": {"role": "assistant", "content": "native fixture ok"}, "finish_reason": None}]}, {"id": "fixture", "object": "chat.completion.chunk", "created": 1, "model": "provider/test", "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}]
+                events = [{"id": "fixture", "object": "chat.completion.chunk", "created": 1, "model": "provider/test", "choices": [{"index": 0, "delta": {"role": "assistant", "content": "native fixture ok"}, "finish_reason": None}]}, {"id": "fixture", "object": "chat.completion.chunk", "created": 1, "model": "provider/test", "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}]
                 for event in events:
                     self.wfile.write(("data: " + json.dumps(event) + "\n\n").encode())
-                if not self.path.startswith("/genai/"):
-                    self.wfile.write(b"data: [DONE]\n\n")
+                self.wfile.write(b"data: [DONE]\n\n")
 
             def log_message(self, *args):
                 pass
@@ -521,48 +503,32 @@ class CLIProcessTests(unittest.TestCase):
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
-            for agent, binary_name in (("pi", "pi"), ("antigravity", "agy")):
-                with self.subTest(agent=agent), tempfile.TemporaryDirectory() as directory:
-                    home = Path(directory)
-                    env = isolated_env(home)
-                    env.pop("BIFROST_AGENT_TOKEN", None)
-                    native = os.environ.get("BIFROST_TEST_PI_BINARY") if agent == "pi" else None
-                    native = native or shutil.which(binary_name)
-                    self.assertTrue(native, f"Install {binary_name} for native integration tests")
-                    bin_dir = home / "bin"
-                    bin_dir.mkdir()
-                    (bin_dir / binary_name).symlink_to(Path(native).resolve())
-                    env["PATH"] = str(bin_dir) + os.pathsep + env["PATH"]
-                    before = len(received)
-                    result = self.cli(env, agent, "--model", "provider/test", "--", "--print", "Say native fixture ok",
-                                      base=f"http://127.0.0.1:{server.server_port}")
-                    self.assertIn("native fixture ok", result.stdout)
-                    # A configured alias must also work without Bifrost model flags.
-                    self.cli(env, "configure", agent, "--model", "provider/test",
-                             base=f"http://127.0.0.1:{server.server_port}")
-                    result = self.cli(env, agent, "--", "--print", "Say native fixture ok",
-                                      base=f"http://127.0.0.1:{server.server_port}")
-                    self.assertIn("native fixture ok", result.stdout)
-                    self.cli(env, "unconfigure", agent, "--force")
-                    requests = received[before:]
-                    if agent == "pi":
-                        matching = [r for r in requests if r[0] == "/openai/v1/chat/completions"]
-                        self.assertTrue(matching, requests)
-                        self.assertEqual(matching[0][1].get("Authorization"), "Bearer " + KEY)
-                        self.assertEqual(matching[0][2]["model"], "provider/test")
-                    else:
-                        matching = [r for r in requests if r[0].startswith("/genai/v1beta/models/provider/test:streamGenerateContent")]
-                        self.assertTrue(matching, requests)
-                        self.assertEqual(matching[0][1].get("X-Goog-Api-Key"), KEY)
-                    for path in config_paths(home, agent):
-                        if agent == "antigravity" and path.name == "settings.json" and path.exists():
-                            # The native CLI saves its own onboarding preferences.
-                            saved = json.loads(path.read_text())
-                            self.assertNotIn("modelProvider", saved)
-                            self.assertNotIn("model", saved)
-                            self.assertNotIn("customModelsConfig", saved)
-                        else:
-                            self.assertFalse(path.exists(), str(path))
+            with tempfile.TemporaryDirectory() as directory:
+                home = Path(directory)
+                env = isolated_env(home)
+                env.pop("BIFROST_AGENT_TOKEN", None)
+                native = os.environ.get("BIFROST_TEST_PI_BINARY") or shutil.which("pi")
+                self.assertTrue(native, "Install pi for native integration tests")
+                bin_dir = home / "bin"
+                bin_dir.mkdir()
+                (bin_dir / "pi").symlink_to(Path(native).resolve())
+                env["PATH"] = str(bin_dir) + os.pathsep + env["PATH"]
+                result = self.cli(env, "pi", "--model", "provider/test", "--", "--print", "Say native fixture ok",
+                                  base=f"http://127.0.0.1:{server.server_port}")
+                self.assertIn("native fixture ok", result.stdout)
+                # A configured agent must also work without Bifrost model flags.
+                self.cli(env, "configure", "pi", "--model", "provider/test",
+                         base=f"http://127.0.0.1:{server.server_port}")
+                result = self.cli(env, "pi", "--", "--print", "Say native fixture ok",
+                                  base=f"http://127.0.0.1:{server.server_port}")
+                self.assertIn("native fixture ok", result.stdout)
+                self.cli(env, "unconfigure", "pi", "--force")
+                matching = [r for r in received if r[0] == "/openai/v1/chat/completions"]
+                self.assertTrue(matching, received)
+                self.assertEqual(matching[0][1].get("Authorization"), "Bearer " + KEY)
+                self.assertEqual(matching[0][2]["model"], "provider/test")
+                for path in config_paths(home, "pi"):
+                    self.assertFalse(path.exists(), str(path))
         finally:
             server.shutdown()
             server.server_close()

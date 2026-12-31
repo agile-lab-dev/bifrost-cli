@@ -560,3 +560,16 @@ func TestInstallConfirmIsACenteredPopupWithItsCommand(t *testing.T) {
 		t.Fatal("expected the chooser's last screen to be cleared")
 	}
 }
+
+func TestChooserStartReplacesASavedAgentThatIsGone(t *testing.T) {
+	m := newChooserModel(ChooserConfig{
+		Saved:     Selection{BaseURL: "http://localhost:8080", Harness: "antigravity", Model: "p/m"},
+		Harnesses: []HarnessOption{{ID: "claude", Label: "Claude Code", Installed: true}},
+	})
+
+	got := press(m, "enter")
+
+	if got.exit != ExitLaunch || got.chosen.Harness != "claude" {
+		t.Fatalf("exit = %v, harness = %q", got.exit, got.chosen.Harness)
+	}
+}

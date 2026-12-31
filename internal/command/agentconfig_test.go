@@ -733,11 +733,10 @@ func TestRollbackFailedConfigureRemovesReceiptWhenRollbackSucceeds(t *testing.T)
 }
 
 func TestConfigureAllHarnessesRoundTrip(t *testing.T) {
-	t.Setenv("SHELL", "/bin/bash")
 	t.Setenv("PI_CODING_AGENT_DIR", "")
 	t.Setenv("BIFROST_AGENT_TOKEN", "sso-token-must-not-be-written")
 	t.Setenv("BIFROST_VIRTUAL_KEY", "sk-bf-configure-test")
-	for _, agent := range append(harness.IDs(), "anti-gravity", "AGUI") {
+	for _, agent := range harness.IDs() {
 		t.Run(agent, func(t *testing.T) {
 			home := t.TempDir()
 			testenv.SetHome(t, home)
@@ -784,93 +783,21 @@ func TestConfigureAllHarnessesRoundTrip(t *testing.T) {
 	}
 }
 
-func TestUnconfigureAntigravityAfterShellOrZDOTDIRChange(t *testing.T) {
-	cases := map[string]func(t *testing.T){
-		"unsupported shell": func(t *testing.T) { t.Setenv("SHELL", "/usr/bin/fish") },
-		"zdotdir moved":     func(t *testing.T) { t.Setenv("ZDOTDIR", t.TempDir()) },
-		"zsh to bash":       func(t *testing.T) { t.Setenv("SHELL", "/bin/bash") },
-	}
-	for name, change := range cases {
-		t.Run(name, func(t *testing.T) {
-			home := t.TempDir()
-			zdotdir := filepath.Join(home, "zsh")
-			testenv.SetHome(t, home)
-			t.Setenv("SHELL", "/bin/zsh")
-			t.Setenv("ZDOTDIR", zdotdir)
-			t.Setenv("BIFROST_VIRTUAL_KEY", "sk-bf-shell-change")
-			if err := os.MkdirAll(zdotdir, 0o700); err != nil {
-				t.Fatal(err)
-			}
-			profile := filepath.Join(zdotdir, ".zshrc")
-			original := []byte("# user zshrc\n")
-			if err := os.WriteFile(profile, original, 0o600); err != nil {
-				t.Fatal(err)
-			}
-			runner, _, _ := newTestRunner(t, testRoundTripFunc(func(req *http.Request) (*http.Response, error) {
-				t.Fatalf("unexpected network request: %s", req.URL)
-				return nil, nil
-			}))
-			if err := runner.Run(context.Background(), []string{"configure", "antigravity", "--model", "gemini/test"}); err != nil {
-				t.Fatal(err)
-			}
-			change(t)
-			if err := runner.Run(context.Background(), []string{"unconfigure", "agy"}); err != nil {
-				t.Fatal(err)
-			}
-			if body, _ := os.ReadFile(profile); string(body) != string(original) {
-				t.Fatalf("zshrc not restored: %q", body)
-			}
-			if _, err := os.Stat(filepath.Join(home, ".gemini", "antigravity-cli", "settings.json")); !errors.Is(err, os.ErrNotExist) {
-				t.Fatalf("settings not restored: %v", err)
-			}
-		})
-	}
-}
-
-func TestRecordedAntigravityPathsRejectUnexpectedFiles(t *testing.T) {
-	home := t.TempDir()
-	testenv.SetHome(t, home)
-	settings := filepath.Join(home, ".gemini", "antigravity-cli", "settings.json")
-	for name, recorded := range map[string][]string{
-		"bashrc outside home": {settings, filepath.Join(home, "other", ".bashrc")},
-		"unrelated file":      {settings, filepath.Join(home, ".profile")},
-		"relative zshrc":      {settings, "zsh/.zshrc"},
-		"unclean zshrc":       {settings, home + "/zsh/../zsh/.zshrc"},
-		"other settings":      {filepath.Join(home, "settings.json"), filepath.Join(home, ".bashrc")},
-		"extra file":          {settings, filepath.Join(home, ".bashrc"), filepath.Join(home, ".zshrc")},
-	} {
-		receipt := &configReceipt{}
-		for _, path := range recorded {
-			receipt.Files = append(receipt.Files, configSnapshot{Path: path})
-		}
-		if _, ok := recordedAntigravityPaths(receipt); ok {
-			t.Errorf("%s: accepted %v", name, recorded)
-		}
-	}
-	receipt := &configReceipt{Files: []configSnapshot{{Path: settings}, {Path: filepath.Join(t.TempDir(), ".zshrc")}}}
-	if _, ok := recordedAntigravityPaths(receipt); !ok {
-		t.Error("rejected a .zshrc from a previous ZDOTDIR")
-	}
-}
-
-func TestConfigureAntigravityRollsBackWhenProfileWriteFails(t *testing.T) {
+func TestConfigureRollsBackWhenNativeWriteFails(t *testing.T) {
 	home := t.TempDir()
 	testenv.SetHome(t, home)
 	t.Setenv("BIFROST_VIRTUAL_KEY", "sk-bf-rollback")
-	t.Setenv("SHELL", "/bin/bash")
-	t.Setenv("ZDOTDIR", "")
-	paths, err := nativeConfigPaths("antigravity")
+	t.Setenv("CODEX_HOME", filepath.Join(home, "codex"))
+	paths, err := nativeConfigPaths("codex")
 	if err != nil {
 		t.Fatal(err)
 	}
-	originals := [][]byte{[]byte("{\"theme\": \"keep\"}\n"), []byte("KEEP='original'\n")}
-	for i, path := range paths {
-		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path, originals[i], 0o600); err != nil {
-			t.Fatal(err)
-		}
+	original := []byte("model = \"keep\"\n")
+	if err := os.MkdirAll(filepath.Dir(paths[0]), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(paths[0], original, 0o600); err != nil {
+		t.Fatal(err)
 	}
 	runner, _, _ := newTestRunner(t, testRoundTripFunc(func(req *http.Request) (*http.Response, error) {
 		t.Fatalf("unexpected network request: %s", req.URL)
@@ -880,25 +807,23 @@ func TestConfigureAntigravityRollsBackWhenProfileWriteFails(t *testing.T) {
 		h, ok := harness.Get(id)
 		write := h.WriteNativeConfig
 		h.WriteNativeConfig = func(baseURL, apiKey, model string, prices harness.ModelLookup) error {
-			// settings.json and the shell profile are written before the injected failure.
+			// config.toml is written before the injected failure.
 			if err := write(baseURL, apiKey, model, prices); err != nil {
 				return err
 			}
-			if body, _ := os.ReadFile(paths[0]); string(body) == string(originals[0]) {
-				t.Fatal("settings.json was not written before the injected failure")
+			if body, _ := os.ReadFile(paths[0]); string(body) == string(original) {
+				t.Fatal("config.toml was not written before the injected failure")
 			}
-			return errors.New("injected profile write failure")
+			return errors.New("injected write failure")
 		}
 		return h, ok
 	}
-	err = runner.Run(context.Background(), []string{"configure", "antigravity", "--model", "gemini/test"})
-	if err == nil || !strings.Contains(err.Error(), "injected profile write failure") {
+	err = runner.Run(context.Background(), []string{"configure", "codex", "--model", "openai/test"})
+	if err == nil || !strings.Contains(err.Error(), "injected write failure") {
 		t.Fatalf("expected injected failure, got %v", err)
 	}
-	for i, path := range paths {
-		if body, _ := os.ReadFile(path); string(body) != string(originals[i]) {
-			t.Fatalf("%s not restored: %q", path, body)
-		}
+	if body, _ := os.ReadFile(paths[0]); string(body) != string(original) {
+		t.Fatalf("%s not restored: %q", paths[0], body)
 	}
 	if receipts, _ := filepath.Glob(filepath.Join(filepath.Dir(runner.StatePath), "receipts", "*.json")); len(receipts) != 0 {
 		t.Fatalf("receipt left after rollback: %v", receipts)
@@ -918,53 +843,43 @@ func TestLegacyCodexReceiptRetainsRestoreManifest(t *testing.T) {
 	}
 }
 
-func TestConfigureExistingJSONAgentsRestoresOriginalBytes(t *testing.T) {
-	for _, agent := range []string{"opencode", "antigravity"} {
-		t.Run(agent, func(t *testing.T) {
-			testenv.SetHome(t, t.TempDir())
-			t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-			t.Setenv("OPENCODE_CONFIG", "")
-			t.Setenv("BIFROST_VIRTUAL_KEY", "selected-virtual-key")
-			t.Setenv("SHELL", "/bin/bash")
-			t.Setenv("ZDOTDIR", "")
-			paths, err := nativeConfigPaths(agent)
-			if err != nil {
-				t.Fatal(err)
-			}
-			originals := [][]byte{[]byte("{\n // user comment\n \"theme\": \"custom\",\n}\n"), []byte("# user env\nKEEP='original'\nGEMINI_API_KEY='old-key'\n")}
-			for index, path := range paths {
-				if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-					t.Fatal(err)
-				}
-				if err := os.WriteFile(path, originals[index], 0o640); err != nil {
-					t.Fatal(err)
-				}
-			}
-			runner, _, _ := newTestRunner(t, nil)
-			if err := runner.Run(context.Background(), []string{"configure", agent, "--model", "provider/model"}); err != nil {
-				t.Fatal(err)
-			}
-			if err := runner.Run(context.Background(), []string{"unconfigure", agent}); err != nil {
-				t.Fatal(err)
-			}
-			for index, path := range paths {
-				restored, err := os.ReadFile(path)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if !bytes.Equal(restored, originals[index]) {
-					t.Fatalf("original bytes not restored: %s", path)
-				}
-				info, err := os.Stat(path)
-				if err != nil {
-					t.Fatal(err)
-				}
-				// Windows reports only the read-only bit of a file's mode.
-				if runtime.GOOS != "windows" && info.Mode().Perm() != 0o640 {
-					t.Fatalf("original mode not restored: %s", path)
-				}
-			}
-		})
+func TestConfigureExistingOpenCodeRestoresOriginalBytes(t *testing.T) {
+	testenv.SetHome(t, t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("OPENCODE_CONFIG", "")
+	t.Setenv("BIFROST_VIRTUAL_KEY", "selected-virtual-key")
+	paths, err := nativeConfigPaths("opencode")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path, original := paths[0], []byte("{\n // user comment\n \"theme\": \"custom\",\n}\n")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, original, 0o640); err != nil {
+		t.Fatal(err)
+	}
+	runner, _, _ := newTestRunner(t, nil)
+	if err := runner.Run(context.Background(), []string{"configure", "opencode", "--model", "provider/model"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := runner.Run(context.Background(), []string{"unconfigure", "opencode"}); err != nil {
+		t.Fatal(err)
+	}
+	restored, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(restored, original) {
+		t.Fatalf("original bytes not restored: %s", path)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Windows reports only the read-only bit of a file's mode.
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o640 {
+		t.Fatalf("original mode not restored: %s", path)
 	}
 }
 
@@ -1020,8 +935,8 @@ func TestUnsupportedProjectConfigureDoesNotWrite(t *testing.T) {
 	testenv.SetHome(t, home)
 	t.Setenv("BIFROST_VIRTUAL_KEY", "sk-bf-test")
 	runner, _, _ := newTestRunner(t, nil)
-	if err := runner.Run(context.Background(), []string{"configure", "antigravity", "--project-id", "p"}); err == nil {
-		t.Fatal("accepted antigravity")
+	if err := runner.Run(context.Background(), []string{"configure", "vscode", "--project-id", "p"}); err == nil {
+		t.Fatal("accepted vscode")
 	}
 	entries, err := os.ReadDir(home)
 	if err != nil {
