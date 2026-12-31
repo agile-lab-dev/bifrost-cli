@@ -109,7 +109,7 @@ func TestCodexConfigRefusesInvalidTOML(t *testing.T) {
 				t.Fatal(err)
 			}
 			for writer, write := range map[string]func() error{
-				"configure": func() error { return codexWriteConfigTOML(path, path, "http://gw.example", "", "openai/gpt-5") },
+				"configure": func() error { return codexWriteConfigTOML(path, path, "http://gw.example", nil, "openai/gpt-5") },
 				"project": func() error {
 					return WriteProjectConfig("codex", []string{path}, config.Project{ID: "p1"})
 				},
@@ -142,7 +142,7 @@ func TestCodexPreLaunchNamesRefusedUserConfig(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			_, _, err := codexPreLaunch("http://gw.example", "", "openai/gpt-5", nil)
+			_, _, err := codexPreLaunch("http://gw.example", "[]", "openai/gpt-5", nil)
 			if err == nil || !strings.Contains(err.Error(), path) {
 				t.Fatalf("error = %v, want one naming %s", err, path)
 			}
@@ -159,7 +159,7 @@ func TestCodexConfigRefusesEditThatBreaksValidTOML(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err := codexWriteConfigTOML(path, path, "http://gw.example", "sk-bf-key", "openai/gpt-5")
+	err := codexWriteConfigTOML(path, path, "http://gw.example", []string{"secret-command"}, "openai/gpt-5")
 	if err == nil {
 		t.Fatal("expected the edit to be refused")
 	}
@@ -169,7 +169,7 @@ func TestCodexConfigRefusesEditThatBreaksValidTOML(t *testing.T) {
 			t.Errorf("error %q lacks %q", message, want)
 		}
 	}
-	for _, unwanted := range []string{"is not valid TOML", "at line", "secret-value", "sk-bf-key"} {
+	for _, unwanted := range []string{"is not valid TOML", "at line", "secret-value", "secret-command"} {
 		if strings.Contains(message, unwanted) {
 			t.Errorf("error %q must not say %q", message, unwanted)
 		}
@@ -196,7 +196,7 @@ func writeCodexConfig(t *testing.T, content string) string {
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := codexWriteConfigTOML(path, path, "http://gw.example", "", "openai/gpt-5"); err != nil {
+	if err := codexWriteConfigTOML(path, path, "http://gw.example", nil, "openai/gpt-5"); err != nil {
 		t.Fatal(err)
 	}
 	out, err := os.ReadFile(path)

@@ -799,16 +799,17 @@ func TestConfigureRollsBackWhenNativeWriteFails(t *testing.T) {
 	if err := os.WriteFile(paths[0], original, 0o600); err != nil {
 		t.Fatal(err)
 	}
+	t.Setenv("BIFROST_VIRTUAL_KEY", "sk-bf-test")
 	runner, _, _ := newTestRunner(t, testRoundTripFunc(func(req *http.Request) (*http.Response, error) {
 		t.Fatalf("unexpected network request: %s", req.URL)
 		return nil, nil
 	}))
 	runner.lookupConfigHarness = func(id string) (harness.Harness, bool) {
 		h, ok := harness.Get(id)
-		write := h.WriteNativeConfig
-		h.WriteNativeConfig = func(baseURL, apiKey, model string, prices harness.ModelLookup) error {
+		write := h.WriteCommandConfig
+		h.WriteCommandConfig = func(baseURL string, command []string, model string, prices harness.ModelLookup) error {
 			// config.toml is written before the injected failure.
-			if err := write(baseURL, apiKey, model, prices); err != nil {
+			if err := write(baseURL, command, model, prices); err != nil {
 				return err
 			}
 			if body, _ := os.ReadFile(paths[0]); string(body) == string(original) {

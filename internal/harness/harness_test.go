@@ -320,7 +320,7 @@ func TestOpencodeTUIConfigPathPrefersXDG(t *testing.T) {
 	}
 }
 
-func TestCodexWriteNativeConfigMergesAuthAndTOML(t *testing.T) {
+func TestCodexWriteCommandConfigMergesAuthAndTOML(t *testing.T) {
 	home := t.TempDir()
 	testenv.SetHome(t, home)
 
@@ -344,13 +344,18 @@ model_reasoning_effort = "medium"
 
 [projects."/Users/me/proj"]
 trust_level = "trusted"
+
+[model_providers.bifrost]
+experimental_bearer_token = "sk-bf-old"
+[model_providers.bifrost.http_headers]
+X-Team = "keep-header"
 `
 	if err := os.WriteFile(configPath, []byte(initialTOML), 0o600); err != nil {
 		t.Fatalf("write initial config.toml: %v", err)
 	}
 
-	if err := codexWriteNativeConfig("http://localhost:8080/openai/v1", "sk-bf-new", "gpt-5.5", nil); err != nil {
-		t.Fatalf("codexWriteNativeConfig() error = %v", err)
+	if err := codexWriteCommandConfig("http://localhost:8080/openai/v1", codexTestCommand, "gpt-5.5", nil); err != nil {
+		t.Fatalf("codexWriteCommandConfig() error = %v", err)
 	}
 
 	// auth.json must be unchanged — native configure no longer touches it.
@@ -362,8 +367,8 @@ trust_level = "trusted"
 		t.Fatalf("auth.json was modified; want it left untouched, got:\n%s", authBytes)
 	}
 
-	// config.toml should select a custom Responses provider with the virtual
-	// key inlined, preserve model_reasoning_effort and the [projects.*] table.
+	// config.toml should select a custom Responses provider with the credential
+	// command, preserve model_reasoning_effort and the [projects.*] table.
 	tomlBytes, err := os.ReadFile(configPath)
 	if err != nil {
 		t.Fatalf("read config.toml: %v", err)
@@ -377,7 +382,8 @@ trust_level = "trusted"
 		`name = "Bifrost"`,
 		`base_url = "http://localhost:8080/openai/v1"`,
 		`wire_api = "responses"`,
-		`experimental_bearer_token = "sk-bf-new"`,
+		codexTestAuthTable,
+		"[model_providers.bifrost.http_headers]\nX-Team = \"keep-header\"",
 		`requires_openai_auth = false`,
 		`supports_websockets = false`,
 		`[projects."/Users/me/proj"]`,
@@ -394,6 +400,8 @@ trust_level = "trusted"
 		`"gpt-old"`,
 		`openai_base_url=`,
 		`env_key`,
+		`experimental_bearer_token`,
+		`sk-bf-old`,
 	} {
 		if strings.Contains(got, unwanted) {
 			t.Fatalf("expected config.toml to no longer contain %q, got:\n%s", unwanted, got)
@@ -401,12 +409,22 @@ trust_level = "trusted"
 	}
 }
 
-func TestCodexWriteNativeConfigCreatesFilesWhenMissing(t *testing.T) {
+// codexTestCommand is a credential command, and codexTestAuthTable the table
+// Codex runs it from.
+var codexTestCommand = []string{"/bin/bifrost", "--context=test", "--base-url=", "auth", "print-token", "--allow-virtual-key"}
+
+const (
+	codexTestAuthTable = "[model_providers.bifrost.auth]\ncommand = \"/bin/bifrost\"\n" +
+		"args = [\"--context=test\", \"--base-url=\", \"auth\", \"print-token\", \"--allow-virtual-key\"]\ntimeout_ms = 30000\n"
+	codexTestCommandJSON = `["/bin/bifrost","--context=test","--base-url=","auth","print-token","--allow-virtual-key"]`
+)
+
+func TestCodexWriteCommandConfigCreatesFilesWhenMissing(t *testing.T) {
 	home := t.TempDir()
 	testenv.SetHome(t, home)
 
-	if err := codexWriteNativeConfig("http://localhost:8080/openai/v1", "sk-bf-fresh", "", nil); err != nil {
-		t.Fatalf("codexWriteNativeConfig() error = %v", err)
+	if err := codexWriteCommandConfig("http://localhost:8080/openai/v1", codexTestCommand, "", nil); err != nil {
+		t.Fatalf("codexWriteCommandConfig() error = %v", err)
 	}
 
 	// auth.json should NOT be created — only config.toml is written.
@@ -424,45 +442,18 @@ func TestCodexWriteNativeConfigCreatesFilesWhenMissing(t *testing.T) {
 		`[model_providers.bifrost]`,
 		`base_url = "http://localhost:8080/openai/v1"`,
 		`wire_api = "responses"`,
-		`experimental_bearer_token = "sk-bf-fresh"`,
 		`requires_openai_auth = false`,
 		`supports_websockets = false`,
+		codexTestAuthTable,
 	} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("expected config.toml to contain %q, got:\n%s", want, got)
 		}
 	}
-	// env_key must not appear when using experimental_bearer_token.
-	if strings.Contains(got, `env_key`) {
-		t.Fatalf("did not expect env_key when virtual key is inlined, got:\n%s", got)
-	}
-	if strings.Contains(got, `model =`) {
-		t.Fatalf("did not expect model line when model is empty, got:\n%s", got)
-	}
-}
-
-func TestCodexWriteNativeConfigSkipsAuthForDummyKey(t *testing.T) {
-	home := t.TempDir()
-	testenv.SetHome(t, home)
-
-	if err := codexWriteNativeConfig("http://localhost:8080/openai/v1", "dummy-key", "", nil); err != nil {
-		t.Fatalf("codexWriteNativeConfig() error = %v", err)
-	}
-
-	if _, err := os.Stat(filepath.Join(home, ".codex", "auth.json")); !os.IsNotExist(err) {
-		t.Fatalf("expected no auth.json for dummy key, stat err=%v", err)
-	}
-	tomlBytes, err := os.ReadFile(filepath.Join(home, ".codex", "config.toml"))
-	if err != nil {
-		t.Fatalf("expected config.toml to still be written: %v", err)
-	}
-	got := string(tomlBytes)
-	// dummy-key should fall back to env_key, not embed the token.
-	if !strings.Contains(got, `env_key = "OPENAI_API_KEY"`) {
-		t.Fatalf("expected env_key fallback for dummy key, got:\n%s", got)
-	}
-	if strings.Contains(got, `experimental_bearer_token`) {
-		t.Fatalf("did not expect experimental_bearer_token for dummy key, got:\n%s", got)
+	for _, unwanted := range []string{"env_key", "experimental_bearer_token", "model ="} {
+		if strings.Contains(got, unwanted) {
+			t.Fatalf("did not expect %q, got:\n%s", unwanted, got)
+		}
 	}
 }
 
@@ -471,7 +462,7 @@ func TestCodexPreLaunchUsesTemporaryHome(t *testing.T) {
 	testenv.SetHome(t, home)
 	t.Setenv("CODEX_HOME", "")
 
-	environment, cleanup, err := codexPreLaunch("http://localhost:8080/openai", "sk-bf-test", "gpt-test", nil)
+	environment, cleanup, err := codexPreLaunch("http://localhost:8080/openai", codexTestCommandJSON, "gpt-test", nil)
 	if err != nil {
 		t.Fatalf("codexPreLaunch() error = %v", err)
 	}
@@ -526,7 +517,7 @@ base_url = "https://stale.example/v1"
 		t.Fatal(err)
 	}
 
-	environment, cleanup, err := codexPreLaunch("http://localhost:8080/openai", "sk-bf-test", "gpt-selected", nil)
+	environment, cleanup, err := codexPreLaunch("http://localhost:8080/openai", codexTestCommandJSON, "gpt-selected", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -686,7 +677,7 @@ func TestCodexConfigureReplacesNestedAuthentication(t *testing.T) {
 	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := codexWriteNativeConfig("https://gateway/openai", "virtual-key", "model", nil); err != nil {
+	if err := codexWriteCommandConfig("https://gateway/openai", codexTestCommand, "model", nil); err != nil {
 		t.Fatal(err)
 	}
 	body, err := os.ReadFile(path)
@@ -695,6 +686,9 @@ func TestCodexConfigureReplacesNestedAuthentication(t *testing.T) {
 	}
 	if strings.Contains(string(body), "stale-helper") || strings.Contains(string(body), "stale-env") || !strings.Contains(string(body), "Keep") {
 		t.Fatalf("stale provider auth survived or unrelated config was lost: %s", body)
+	}
+	if strings.Count(string(body), "[model_providers.bifrost.auth]") != 1 {
+		t.Fatalf("want one auth table: %s", body)
 	}
 	// Only the conflicting auth table is Bifrost's to remove; the user's own
 	// provider headers and query parameters must survive configure.

@@ -95,10 +95,15 @@ class CLIProcessTests(unittest.TestCase):
             cfg = tomllib.loads(paths[0].read_text())
             self.assertEqual(cfg["model_provider"], "bifrost")
             provider = cfg["model_providers"]["bifrost"]
-            self.assertEqual(provider["experimental_bearer_token"], KEY)
+            auth = provider["auth"]
+            self.assertTrue(Path(auth["command"]).is_absolute())
+            self.assertEqual(auth["args"][-3:], ["auth", "print-token", "--allow-virtual-key"])
+            self.assertNotIn("experimental_bearer_token", provider)
+            self.assertNotIn("env_key", provider)
+            self.assertNotIn("stale-helper", paths[0].read_text())
+            self.assertNotIn(KEY, paths[0].read_text())
             self.assertEqual(provider["base_url"], "http://127.0.0.1:1/openai/v1")
             self.assertFalse(provider["requires_openai_auth"])
-            self.assertNotIn("auth", provider)
             self.assertEqual((home / "codex-home/auth.json").read_bytes(), b'{"login":"preserve-me"}')
         else:
             cfg = json.loads(paths[0].read_text())
@@ -205,7 +210,7 @@ class CLIProcessTests(unittest.TestCase):
             env["BIFROST_VIRTUAL_KEY"] = ""
             for agent in AGENTS:
                 result = self.cli(env, "configure", agent, "--model", "provider/model", succeeds=False)
-                missing = "a credential is required" if agent in ("claude", "copilot", "pi") else "a virtual key is required"
+                missing = "a credential is required" if agent in ("claude", "codex", "copilot", "pi") else "a virtual key is required"
                 self.assertIn(missing, result.stderr)
                 for path in config_paths(home, agent):
                     self.assertFalse(path.exists())

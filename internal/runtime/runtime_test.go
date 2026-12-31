@@ -200,6 +200,61 @@ func TestProjectLaunchNativeFiles(t *testing.T) {
 	}
 }
 
+// Codex gets the credential command in its temporary file, and no credential.
+func TestCodexLaunchStoresNoCredential(t *testing.T) {
+	for name, test := range map[string]struct {
+		token, key string
+		command    bool
+	}{
+		"session":     {token: "ck-bf-agent-secret", command: true},
+		"virtual key": {key: "sk-bf-secret", command: true},
+		"none":        {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			home := t.TempDir()
+			testenv.SetHome(t, home)
+			t.Setenv("CODEX_HOME", home)
+			t.Setenv("OPENAI_API_KEY", "sk-exported")
+			old := "[model_providers.bifrost.auth]\ncommand = \"stale-helper\"\n[model_providers.bifrost.auth.env]\nA = \"stale-env\"\n"
+			if err := os.WriteFile(filepath.Join(home, "config.toml"), []byte(old), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			agent, _ := harness.Get("codex")
+			prepared, err := PrepareCommand(context.Background(), LaunchSpec{
+				Harness: agent, BaseURL: "https://gateway.example", Context: "test",
+				AgentToken: test.token, VirtualKey: test.key, Project: config.Project{ID: "p1"},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer prepared.Cleanup()
+			body, err := os.ReadFile(filepath.Join(environmentValue(prepared.Cmd.Env, "CODEX_HOME"), "config.toml"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := string(body)
+			auth := strings.Contains(got, `args = ["--context=test", "--base-url=https://gateway.example", "auth", "print-token", "--allow-virtual-key"]`)
+			if auth != test.command || strings.Contains(got, "[model_providers.bifrost.auth]") != test.command {
+				t.Fatalf("auth table = %v:\n%s", auth, got)
+			}
+			if strings.Count(got, "[model_providers.bifrost.auth]") > 1 {
+				t.Fatalf("want one auth table:\n%s", got)
+			}
+			if !strings.Contains(got, `"x-bf-project-id" = "p1"`) {
+				t.Fatalf("missing header:\n%s", got)
+			}
+			for _, unwanted := range []string{"stale", "env_key", "experimental_bearer_token", "secret", "sk-exported"} {
+				if strings.Contains(got, unwanted) {
+					t.Fatalf("config holds %q:\n%s", unwanted, got)
+				}
+			}
+			if value := environmentValue(prepared.Cmd.Env, "OPENAI_API_KEY"); value != "" {
+				t.Fatalf("OPENAI_API_KEY = %q", value)
+			}
+		})
+	}
+}
+
 // TestProjectLaunchRejectsConflictingOverrides leaves native files untouched on unsupported overrides.
 func TestProjectLaunchRejectsConflictingOverrides(t *testing.T) {
 	for _, id := range []string{"claude", "opencode"} {

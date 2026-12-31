@@ -30,7 +30,8 @@ type Harness struct {
 	// PreLaunch is called before launching the harness binary. It can write
 	// config files and return extra environment variables to inject. The
 	// returned cleanup function is deferred after the process exits. With
-	// CredentialCommand, apiKey is the command that prints the credential.
+	// CredentialCommand, apiKey is the command that prints the credential; with
+	// WriteCommandConfig and no AuthCommandEnv, its arguments as a JSON array.
 	PreLaunch func(baseURL, apiKey, model string, models ModelLookup) (extraEnv []string, cleanup func(), err error)
 	// WriteNativeConfig persists the bifrost connection settings into the
 	// harness CLI's own config file so the same configuration is available
@@ -65,8 +66,8 @@ func (h Harness) SupportsConfigure() bool {
 	return h.WriteNativeConfig != nil || h.WriteCommandConfig != nil || h.WriteHelperConfig != nil || h.PerEntryConfigure
 }
 
-// UsesCredentialCommand reports whether configure stores a command that prints
-// the current credential, so that none is written.
+// UsesCredentialCommand reports whether configure and launches give the agent a
+// command that prints the current credential, so that none is written.
 func (h Harness) UsesCredentialCommand() bool {
 	return h.WriteCommandConfig != nil || h.CredentialCommand
 }
@@ -120,8 +121,8 @@ var all = map[string]Harness{
 			}
 			return []string{"--model", model}
 		},
-		PreLaunch:         codexPreLaunch,
-		WriteNativeConfig: codexWriteNativeConfig,
+		PreLaunch:          codexPreLaunch,
+		WriteCommandConfig: codexWriteCommandConfig,
 	},
 	"copilot": {
 		ID: "copilot", Label: "GitHub Copilot CLI", Binary: "copilot", InstallPkg: "@github/copilot",

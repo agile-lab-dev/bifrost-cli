@@ -60,7 +60,7 @@ func BuildEnv(spec LaunchSpec) ([]string, error) {
 		if env, err = setAuthCommand(spec, env); err != nil {
 			return nil, err
 		}
-	} else if !spec.Harness.CredentialCommand {
+	} else if !spec.Harness.UsesCredentialCommand() {
 		agentToken := strings.TrimSpace(spec.AgentToken)
 		if agentToken != "" {
 			env = setEnv(env, spec.Harness.AgentTokenEnv, agentToken)
@@ -113,15 +113,21 @@ func AuthCommand(executable, contextID, baseURL string) []string {
 
 // setAuthCommand passes the credential command of this launch to the agent.
 func setAuthCommand(spec LaunchSpec, env []string) ([]string, error) {
+	command, err := encodedAuthCommand(spec)
+	if err != nil {
+		return nil, err
+	}
+	return setEnv(env, spec.Harness.AuthCommandEnv, command), nil
+}
+
+// encodedAuthCommand is launchAuthCommand as a JSON array.
+func encodedAuthCommand(spec LaunchSpec) (string, error) {
 	command, err := launchAuthCommand(spec)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	encoded, err := json.Marshal(command)
-	if err != nil {
-		return nil, err
-	}
-	return setEnv(env, spec.Harness.AuthCommandEnv, string(encoded)), nil
+	return string(encoded), err
 }
 
 // launchAuthCommand returns the credential command of this launch. It is empty
@@ -280,14 +286,9 @@ func applyPreLaunch(spec LaunchSpec, env []string) ([]string, func(), error) {
 	if err != nil {
 		return nil, nil, fmt.Errorf("build endpoint for pre-launch: %w", err)
 	}
-	var credential string
-	if spec.Harness.CredentialCommand {
-		// The agent's file gets a command that prints the credential instead.
-		if credential, err = launchHelperCommand(spec); err != nil {
-			return nil, nil, err
-		}
-	} else {
-		credential = cmp.Or(strings.TrimSpace(spec.AgentToken), strings.TrimSpace(spec.VirtualKey), "dummy-key")
+	credential, err := preLaunchCredential(spec)
+	if err != nil {
+		return nil, nil, err
 	}
 	extraEnv, cleanup, err := spec.Harness.PreLaunch(endpoint, credential, spec.Model, spec.Models)
 	if err != nil {
@@ -304,6 +305,18 @@ func applyPreLaunch(spec LaunchSpec, env []string) ([]string, func(), error) {
 		env = setEnv(env, name, value)
 	}
 	return env, cleanup, nil
+}
+
+// preLaunchCredential returns what the pre-launch hook gets as apiKey. An agent
+// that stores a credential command gets it, so that its file holds no credential.
+func preLaunchCredential(spec LaunchSpec) (string, error) {
+	switch {
+	case spec.Harness.CredentialCommand:
+		return launchHelperCommand(spec)
+	case spec.Harness.WriteCommandConfig != nil && spec.Harness.AuthCommandEnv == "":
+		return encodedAuthCommand(spec)
+	}
+	return cmp.Or(strings.TrimSpace(spec.AgentToken), strings.TrimSpace(spec.VirtualKey), "dummy-key"), nil
 }
 
 // launchHelperCommand is launchAuthCommand as a shell command, or "" without a

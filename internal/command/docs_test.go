@@ -170,7 +170,7 @@ func TestDocsSessionRefresh(t *testing.T) {
 	var helper, fixed []string
 	for _, id := range harness.IDs() {
 		switch agent, _ := harness.Get(id); {
-		case agent.CredentialCommand, agent.AuthCommandEnv != "":
+		case agent.UsesCredentialCommand():
 			helper = append(helper, agent.Label)
 		default:
 			fixed = append(fixed, agent.Label)
