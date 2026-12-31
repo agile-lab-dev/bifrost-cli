@@ -17,7 +17,7 @@ func (m chooserModel) openPicker(role string) (chooserModel, tea.Cmd) {
 	m.phase = phaseModel
 	m.loading = true
 	m.fetchSeq++
-	return m, m.commands.fetchModels(m.fetchSeq, m.chosen.BaseURL, m.chosen.VirtualKey)
+	return m, m.commands.fetchModels(m.fetchSeq, m.chosen.BaseURL, m.chosen.VirtualKey, m.chosen.Project)
 }
 
 // clearPicker drops the list, the search and the highlight.

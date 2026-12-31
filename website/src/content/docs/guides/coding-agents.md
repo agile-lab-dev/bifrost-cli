@@ -24,6 +24,8 @@ the agent name, and passes it everything from the first other argument. Put glob
 flags such as `--context` before the agent name. The launcher's `--config` and
 `--no-resume` flags are refused before the agent name and passed to the agent
 after it.
+
+A launch also takes its project from [`.bifrost.yaml`](/bifrost-cli/guides/projects/#project-file).
 SSO is a signed-in [Enterprise session](/bifrost-cli/guides/enterprise-sso/).
 
 <!-- generated:agent-compatibility -->

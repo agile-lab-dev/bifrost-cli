@@ -130,7 +130,7 @@ func (f *runFixture) choose(cfg tui.ChooserConfig) (tui.ChooserResult, error) {
 	f.call("chooser")
 	f.configs = append(f.configs, cfg)
 	f.updates = append(f.updates, cfg.AwaitUpdate())
-	cfg.CheckGateway(context.Background(), cfg.Saved.BaseURL, cfg.Saved.VirtualKey)
+	cfg.CheckGateway(context.Background(), cfg.Saved.BaseURL, cfg.Saved.VirtualKey, cfg.Saved.Project)
 	if len(f.choosers) == 0 {
 		return tui.ChooserResult{Exit: tui.ExitDiscard}, nil
 	}

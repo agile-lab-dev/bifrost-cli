@@ -64,11 +64,13 @@ func TestChooserMarksWhatIsNotKnownYet(t *testing.T) {
 	}
 }
 
-// The answer changes no row's place, whether the gateway offers SSO or not.
+// The answer changes no row's place. The one exception is a gateway that turns
+// out to offer SSO, with no project configured: the Project row then appears.
 func TestChooserGatewayAnswerMovesNoRow(t *testing.T) {
 	line := func(m chooserModel) int { return strings.Count(strings.Split(m.View(), "Virtual key")[0], "\n") }
 	for _, sso := range []bool{true, false} {
 		cfg := gatewayChooser(ready(), Gateway{Status: GatewayAccepted, SSO: sso})
+		cfg.ProjectConfigured = sso
 		if before, after := line(newChooserModel(cfg)), line(start(cfg)); before != after {
 			t.Errorf("SSO %t: Virtual key moved from line %d to %d", sso, before, after)
 		}

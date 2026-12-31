@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/maximhq/bifrost/cli/internal/config"
 )
 
 // press sends keys to the chooser, running model fetches as they are issued.
@@ -33,7 +34,7 @@ func claudeChooser(id, model string, roles map[string]string) chooserModel {
 
 		Harnesses: []HarnessOption{{ID: id, Label: id, Installed: true, SupportsModelOverride: true}},
 
-		FetchModels: func(context.Context, string, string) ([]string, error) {
+		FetchModels: func(context.Context, string, string, config.Project) ([]string, error) {
 			return []string{"p/a", "p/b"}, nil
 		},
 	})
@@ -100,7 +101,7 @@ func TestChooserIgnoresLateModelFetch(t *testing.T) {
 
 func TestChooserShowsErrorsInPopups(t *testing.T) {
 	m := claudeChooser("claude", "p/main", nil)
-	m.commands = newCommands(ChooserConfig{FetchModels: func(context.Context, string, string) ([]string, error) {
+	m.commands = newCommands(ChooserConfig{FetchModels: func(context.Context, string, string, config.Project) ([]string, error) {
 		return nil, errors.New("gateway down")
 	}})
 	m = press(m, "c", "enter")

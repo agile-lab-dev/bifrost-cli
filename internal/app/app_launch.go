@@ -36,10 +36,15 @@ type launcher struct {
 	update       atomic.Pointer[update.CheckResult]
 	// worktree is the chosen worktree name; it lasts until the launcher closes
 	// and is never saved.
-	worktree        string
-	worktreeBase    string
-	ssoAvailability sync.Map // bool by gateway URL, each asked once
-	versions        sync.Map // string by harness ID, the last one detected
+	worktree     string
+	worktreeBase string
+	// project is the project in effect; a choice replaces that of the flag or
+	// the file until the launcher closes. projectSource is empty once chosen.
+	project           config.Project
+	projectSource     string
+	projectConfigured bool     // a flag or the file set one
+	ssoAvailability   sync.Map // bool by gateway URL, each asked once
+	versions          sync.Map // string by harness ID, the last one detected
 }
 
 // chooserRequest is what one request for a launch spec brings.
@@ -55,11 +60,11 @@ type chooserRequest struct {
 }
 
 // loop opens choosers and runs sessions until the user quits.
-func (l *launcher) loop(ctx context.Context) error {
+func (l *launcher) loop(ctx context.Context, warnings []string) error {
 	a := l.app
 	// Main loop — each iteration opens the chooser, gives the selected harness
 	// direct access to the terminal, then returns to the chooser after exit.
-	request := chooserRequest{message: l.ignoredGateway()}
+	request := chooserRequest{message: strings.TrimSpace(strings.Join(append(warnings, l.ignoredGateway()), "\n"))}
 	for {
 		spec, err := l.chooseAndPrepare(ctx, request)
 		if errors.Is(err, errUpdateRequested) {
@@ -132,7 +137,7 @@ func (l *launcher) chooseAndPrepare(ctx context.Context, request chooserRequest)
 			}
 			continue
 		}
-		if err := harness.ValidateProject(h.ID, a.opts.Project); err != nil {
+		if err := harness.ValidateProject(h.ID, l.project); err != nil {
 			request = chooserRequest{message: err.Error()}
 			continue
 		}
@@ -282,6 +287,9 @@ func (l *launcher) apply(ctx context.Context, edits tui.Edits) error {
 	if edits.Worktree != nil {
 		l.worktree = *edits.Worktree
 	}
+	if edits.Project != nil {
+		l.project, l.projectSource = *edits.Project, ""
+	}
 	if edits.WorktreeBase != nil {
 		l.worktreeBase = *edits.WorktreeBase
 	}
@@ -315,9 +323,10 @@ func (l *launcher) chooserConfig(request chooserRequest) tui.ChooserConfig {
 		Saved: tui.Selection{
 			BaseURL: baseURL, VirtualKey: l.virtualKeyInEffect(), Harness: l.selection.Harness,
 			Model: l.model(), ClaudeModels: l.profile.ClaudeModels, Worktree: l.worktree,
-			WorktreeBase: l.worktreeBase,
+			WorktreeBase: l.worktreeBase, Project: l.project,
 		},
 		Sources:                l.sources(),
+		ProjectConfigured:      l.projectConfigured,
 		EnterpriseSSOAvailable: l.knownSSO(baseURL),
 		AgentSignedIn:          strings.TrimSpace(agentToken) != "",
 		AgentIdentity:          agentIdentity,
@@ -436,15 +445,16 @@ func (l *launcher) prepareLaunch(ctx context.Context, h harness.Harness, dir str
 	virtualKey, agentToken := credentials.Launch()
 	passMCP := a.attachMCP(ctx, a.out, a.errOut, h, baseURL, virtualKey, dir)
 
+	project := l.project
 	models := ModelLookup(func() ([]byte, error) {
-		return l.fetchModels(ctx, baseURL, l.virtualKeyInEffect())
+		return l.fetchModels(ctx, baseURL, l.virtualKeyInEffect(), project)
 	}, a.errOut)
 
 	return &runtime.LaunchSpec{
 		MCP:     passMCP,
 		Harness: h, BaseURL: baseURL, VirtualKey: virtualKey, AgentToken: agentToken,
 		Context: l.profile.ID, StatePath: a.statePath,
-		Model: l.model(), ClaudeModels: l.profile.ClaudeModels, Project: a.opts.Project,
+		Model: l.model(), ClaudeModels: l.profile.ClaudeModels, Project: project,
 		Dir: dir, Models: models,
 	}
 }

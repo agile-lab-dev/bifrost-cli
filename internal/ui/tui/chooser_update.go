@@ -43,6 +43,10 @@ func (m chooserModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return next, cmd
 
 	case modelsMsg:
+		if m.phase == phaseProject {
+			next, cmd := m.applyProjectCheck(msg)
+			return next, cmd
+		}
 		return m.applyModels(msg), nil
 
 	case worktreesMsg:
@@ -66,10 +70,9 @@ func (m chooserModel) updateKey(msg tea.KeyMsg) (chooserModel, tea.Cmd) {
 	if next.phase != m.phase {
 		next.message, next.failure, next.loadErr, next.urlRejected = "", "", "", false
 	}
-	if next.chosen.BaseURL != m.chosen.BaseURL || next.chosen.VirtualKey != m.chosen.VirtualKey {
-		checked, check := next.startCheck()
-		checked, tick := checked.spin()
-		return checked, tea.Batch(cmd, check, tick)
+	if next.chosen.BaseURL != m.chosen.BaseURL || next.chosen.VirtualKey != m.chosen.VirtualKey || next.chosen.Project != m.chosen.Project {
+		checked, check := next.recheck()
+		return checked, tea.Batch(cmd, check)
 	}
 	return next.leaveRejected(), cmd
 }
@@ -140,6 +143,8 @@ func (m chooserModel) dispatchKey(msg tea.KeyMsg) (chooserModel, tea.Cmd) {
 		return m.updateWorktreeName(msg)
 	case phaseWorktreeBase:
 		return m.updateWorktreeBase(msg)
+	case phaseProject:
+		return m.updateProjectPicker(msg)
 	case phaseSummary:
 		return m.updateSummary(msg)
 	}
@@ -149,7 +154,7 @@ func (m chooserModel) dispatchKey(msg tea.KeyMsg) (chooserModel, tea.Cmd) {
 // typing reports whether letters go to a text input.
 func (m chooserModel) typing() bool {
 	switch m.phase {
-	case phaseBaseURL, phaseVirtualKey, phaseModel, phaseWorktreeList, phaseWorktreeName, phaseWorktreeBase:
+	case phaseBaseURL, phaseVirtualKey, phaseModel, phaseWorktreeList, phaseWorktreeName, phaseWorktreeBase, phaseProject:
 		return true
 	}
 	return m.editing != fieldNone

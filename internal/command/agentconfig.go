@@ -147,6 +147,9 @@ func (r *Runner) parseConfigureFlags(env *environment, agentID string, args []st
 	if err := options.project.ValidateFlags(fs); err != nil {
 		return options, err
 	}
+	if options.project == (config.Project{}) {
+		r.noteIgnoredProjectFile()
+	}
 	return options, harness.ValidateProject(agentID, options.project)
 }
 

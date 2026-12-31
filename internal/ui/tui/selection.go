@@ -3,6 +3,7 @@ package tui
 import (
 	"strings"
 
+	"github.com/maximhq/bifrost/cli/internal/config"
 	"github.com/maximhq/bifrost/cli/internal/harness"
 )
 
@@ -12,11 +13,12 @@ type Selection struct {
 	ClaudeModels                        map[string]string // by role
 	Worktree                            string            // the worktree name; never saved
 	WorktreeBase                        string            // the base for a new worktree; never saved
+	Project                             config.Project    // of every request; never saved
 }
 
 // Sources names the flag or variable that overrides a value, or is empty.
 type Sources struct {
-	BaseURL, VirtualKey, SSO, Model string
+	BaseURL, VirtualKey, SSO, Model, Project string
 }
 
 // Edits is what the user changed. A nil field is unchanged, which is not the
@@ -29,6 +31,9 @@ type Edits struct {
 	// WorktreeBase is the base chosen for a new worktree. It lasts until the
 	// launcher closes and is never saved.
 	WorktreeBase *string
+	// Project is the chosen project; the zero value is none. It lasts until the
+	// launcher closes and is never saved.
+	Project *config.Project
 	// ClaudeModels holds the changed roles only; "" clears one.
 	ClaudeModels map[string]string
 }
@@ -86,6 +91,9 @@ func (s Selection) editsTo(target Selection) Edits {
 			*c.edit(&edits) = &value
 		}
 	}
+	if project := target.Project; project != s.Project {
+		edits.Project = &project
+	}
 	roles := map[string]string{}
 	for _, role := range harness.ClaudeRoles() {
 		if model := target.ClaudeModels[role]; model != s.ClaudeModels[role] {
@@ -104,6 +112,9 @@ func (s Selection) with(edits Edits) Selection {
 		if value := *c.edit(&edits); value != nil {
 			*c.value(&s) = strings.TrimSpace(*value)
 		}
+	}
+	if edits.Project != nil {
+		s.Project = *edits.Project
 	}
 	for role, model := range edits.ClaudeModels {
 		s = s.withClaudeModel(role, model)

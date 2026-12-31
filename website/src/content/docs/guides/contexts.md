@@ -73,7 +73,7 @@ context. Flags and variables are never saved.
 | Gateway | `--base-url`, `BIFROST_BASE_URL`, the context, `base_url` in `config.json`. The launcher uses only the last two and `u`. |
 | Model | the launcher's `m` or `--model`, `BIFROST_MODEL`, the context's default model |
 | Credential | the launcher's `v` or `a`, the environment, the keyring |
-| Project | `--project-id` or `--project-name` |
+| Project | the launcher's `p`, `--project-id` or `--project-name`, [`.bifrost.yaml`](/bifrost-cli/guides/projects/#project-file) for agent launches |
 
 - Inference uses one credential. Within one source, the
   [Enterprise SSO](/bifrost-cli/guides/enterprise-sso/) session beats the virtual

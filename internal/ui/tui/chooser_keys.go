@@ -27,6 +27,7 @@ func readyKeys() []readyKey {
 		{[]string{"m"}, "Change the model", perform(summaryActionModel)},
 		{[]string{"c"}, "Claude Code models per role", selectRow(summaryActionClaudeModels)},
 		{[]string{"w"}, "Choose a worktree", selectRow(summaryActionWorktree)},
+		{[]string{"p"}, "Choose a project", selectRow(summaryActionProject)},
 		{[]string{"d"}, "Open the gateway dashboard", perform(summaryActionDashboard)},
 		{[]string{"r"}, "Open these docs", perform(summaryActionDocs)},
 		{[]string{"i"}, "Report an issue", perform(summaryActionIssues)},

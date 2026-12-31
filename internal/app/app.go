@@ -97,6 +97,11 @@ func New(out, errOut io.Writer, opts Options) *App {
 // the chooser, launches the selected harness with native terminal passthrough
 // and returns to the chooser when the harness exits.
 func (a *App) Run(ctx context.Context) error {
+	root, _ := worktree.Root() // "" outside a repository, which has no project file
+	project, err := resolve.Project(a.opts.Project, root)
+	if err != nil {
+		return err
+	}
 	if err := a.loadStateAndConfig(); err != nil {
 		return err
 	}
@@ -116,8 +121,9 @@ func (a *App) Run(ctx context.Context) error {
 		overrides:    overrides{model: resolve.Override(nil, "", envvar.Model), exported: true},
 		updateResult: sync.OnceValue(func() *update.CheckResult { return <-updateCh }),
 		worktree:     strings.TrimSpace(a.opts.Worktree),
+		project:      project.Project, projectSource: project.Source, projectConfigured: project.Source != "",
 	}
-	return l.loop(ctx)
+	return l.loop(ctx, project.Warnings)
 }
 
 // loadVirtualKey returns the profile's virtual key from the keyring, after

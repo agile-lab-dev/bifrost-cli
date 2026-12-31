@@ -11,6 +11,7 @@ import (
 	"github.com/maximhq/bifrost/cli/internal/apis"
 	"github.com/maximhq/bifrost/cli/internal/browserauth"
 	"github.com/maximhq/bifrost/cli/internal/client"
+	"github.com/maximhq/bifrost/cli/internal/config"
 	"github.com/maximhq/bifrost/cli/internal/envvar"
 	"github.com/maximhq/bifrost/cli/internal/secrets"
 	"github.com/maximhq/bifrost/cli/internal/sessionauth"
@@ -89,16 +90,16 @@ func (a *App) loginEnterpriseSSO(ctx context.Context, profileID, baseURL string)
 
 // listModels gives the chooser the same authentication and refresh semantics as
 // non-interactive CLI inference commands.
-func (l *launcher) listModels(ctx context.Context, baseURL, virtualKey string) ([]string, error) {
-	body, err := l.fetchModels(ctx, baseURL, virtualKey)
+func (l *launcher) listModels(ctx context.Context, baseURL, virtualKey string, project config.Project) ([]string, error) {
+	body, err := l.fetchModels(ctx, baseURL, virtualKey, project)
 	if err != nil {
 		return nil, err
 	}
 	return apis.ParseModels(body)
 }
 
-// fetchModels returns the /v1/models response of baseURL.
-func (l *launcher) fetchModels(ctx context.Context, baseURL, virtualKey string) ([]byte, error) {
+// fetchModels returns the /v1/models response of baseURL for project.
+func (l *launcher) fetchModels(ctx context.Context, baseURL, virtualKey string, project config.Project) ([]byte, error) {
 	a := l.app
 	credentials, err := l.credentialsFor(baseURL, virtualKey)
 	if err != nil {
@@ -116,7 +117,7 @@ func (l *launcher) fetchModels(ctx context.Context, baseURL, virtualKey string) 
 		Store: a.agentSessionStore(), ProfileID: l.profile.ID, StatePath: a.statePath, Client: browserClient,
 	}
 	api.RefreshAgentToken = refresher.Refresh
-	response, err := api.Do(ctx, client.Request{Path: "/v1/models", Headers: a.opts.Project.Apply(nil), Auth: client.AuthInference})
+	response, err := api.Do(ctx, client.Request{Path: "/v1/models", Headers: project.Apply(nil), Auth: client.AuthInference})
 	if err != nil {
 		return nil, err
 	}
