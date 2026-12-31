@@ -97,8 +97,13 @@ func claudeWriteHelperConfig(baseURL, helperCommand, model string) error {
 
 // codexPreLaunch creates an isolated Codex home with a Bifrost Responses provider.
 // Isolation prevents a launcher session from overwriting the user's persistent
-// Codex authentication, configuration, or session history.
-func codexPreLaunch(baseURL, _ string, model string, _ ModelLookup) ([]string, func(), error) {
+// Codex authentication, configuration, or session history. encodedCommand is the
+// credential command as a JSON array.
+func codexPreLaunch(baseURL, encodedCommand, model string, _ ModelLookup) ([]string, func(), error) {
+	var command []string
+	if err := sonic.UnmarshalString(encodedCommand, &command); err != nil {
+		return nil, nil, fmt.Errorf("parse the Codex credential command: %w", err)
+	}
 	temporaryHome, err := os.MkdirTemp("", "bifrost-codex-home-*")
 	if err != nil {
 		return nil, nil, fmt.Errorf("create temporary Codex home: %w", err)
@@ -111,7 +116,7 @@ func codexPreLaunch(baseURL, _ string, model string, _ ModelLookup) ([]string, f
 	}
 	sourceConfig := filepath.Join(sourceHome, "config.toml")
 	targetConfig := filepath.Join(temporaryHome, "config.toml")
-	if err := codexWriteConfigTOML(sourceConfig, targetConfig, baseURL, "", model); err != nil {
+	if err := codexWriteConfigTOML(sourceConfig, targetConfig, baseURL, command, model); err != nil {
 		cleanup()
 		return nil, nil, err
 	}
@@ -129,15 +134,12 @@ func codexUserHome() (string, error) {
 	return filepath.Join(home, ".codex"), nil
 }
 
-// codexWriteNativeConfig writes the bifrost endpoint, API key, and model
-// into Codex CLI's config file (~/.codex/config.toml) so the same
-// configuration is available when users launch Codex directly.
-//
-// The virtual key is embedded as experimental_bearer_token on the custom
-// provider, so Codex authenticates against Bifrost without requiring an
-// OPENAI_API_KEY environment variable. auth.json is deliberately left
-// untouched to avoid overwriting a user's existing OpenAI/ChatGPT login.
-func codexWriteNativeConfig(baseURL, apiKey, model string, _ ModelLookup) error {
+// codexWriteCommandConfig writes the bifrost endpoint, credential command and
+// model into Codex CLI's config file (~/.codex/config.toml) so the same
+// configuration is available when users launch Codex directly. No credential is
+// stored, and auth.json is left untouched to avoid overwriting a user's existing
+// OpenAI/ChatGPT login.
+func codexWriteCommandConfig(baseURL string, command []string, model string, _ ModelLookup) error {
 	dir, err := codexUserHome()
 	if err != nil {
 		return err
@@ -147,7 +149,7 @@ func codexWriteNativeConfig(baseURL, apiKey, model string, _ ModelLookup) error 
 	}
 
 	path := filepath.Join(dir, "config.toml")
-	return codexWriteConfigTOML(path, path, baseURL, apiKey, model)
+	return codexWriteConfigTOML(path, path, baseURL, command, model)
 }
 
 // codexWriteConfigTOML reads the config at source, which may not exist, and
@@ -155,12 +157,9 @@ func codexWriteNativeConfig(baseURL, apiKey, model string, _ ModelLookup) error 
 // Current Codex versions ignore OPENAI_BASE_URL and require a custom provider
 // to disable OpenAI OAuth, so the provider table is part of the routing contract.
 //
-// When apiKey is non-empty (the native-configure path), the virtual key is
-// written as experimental_bearer_token on the provider so Codex authenticates
-// directly. When apiKey is empty (the pre-launch path), env_key =
-// "OPENAI_API_KEY" is used instead because the launcher injects the key via
-// the environment.
-func codexWriteConfigTOML(source, target, baseURL, apiKey, model string) error {
+// Codex runs command for its bearer token. An empty command is for a gateway
+// that needs no credential.
+func codexWriteConfigTOML(source, target, baseURL string, command []string, model string) error {
 	var existing []byte
 	if b, err := os.ReadFile(source); err == nil {
 		existing = b
@@ -169,12 +168,12 @@ func codexWriteConfigTOML(source, target, baseURL, apiKey, model string) error {
 	}
 
 	return writeTOMLEdit(source, target, existing, "bifrost", func(data []byte) []byte {
-		return codexEditConfig(data, baseURL, apiKey, model)
+		return codexEditConfig(data, baseURL, command, model)
 	})
 }
 
 // codexEditConfig returns existing with the Bifrost provider selected and declared.
-func codexEditConfig(existing []byte, baseURL, apiKey, model string) []byte {
+func codexEditConfig(existing []byte, baseURL string, command []string, model string) []byte {
 	targets := map[string]string{"model_provider": "bifrost"}
 	if m := strings.TrimSpace(model); m != "" {
 		targets["model"] = m
@@ -184,30 +183,31 @@ func codexEditConfig(existing []byte, baseURL, apiKey, model string) []byte {
 		"env_key":         {},
 	})
 	configured := setTopLevelTOMLKeys(existing, targets)
-	providerURL := openAIBaseURL(baseURL)
-	apiKey = strings.TrimSpace(apiKey)
 	providerBody := []string{
 		`name = "Bifrost"`,
-		"base_url = " + tomlQuote(providerURL),
+		"base_url = " + tomlQuote(openAIBaseURL(baseURL)),
 		`wire_api = "responses"`,
-	}
-	if apiKey != "" && apiKey != "dummy-key" {
-		// Native configure: embed the virtual key so Codex authenticates
-		// without needing OPENAI_API_KEY in the environment.
-		providerBody = append(providerBody, "experimental_bearer_token = "+tomlQuote(apiKey))
-	} else {
-		// Pre-launch: the launcher injects the key via OPENAI_API_KEY.
-		providerBody = append(providerBody, `env_key = "OPENAI_API_KEY"`)
-	}
-	providerBody = append(providerBody,
 		`requires_openai_auth = false`,
 		`supports_websockets = false`,
-	)
-	// A command-based [model_providers.bifrost.auth] would compete with the
-	// credential written above, so drop it; other child tables such as
+	}
+	// Codex refuses auth next to another credential, and an earlier auth table
+	// or its children would compete with this one. Other child tables such as
 	// http_headers and query_params belong to the user and are kept.
 	configured = removeTOMLTableTree(configured, "model_providers.bifrost.auth")
-	return replaceTOMLTable(configured, "model_providers.bifrost", providerBody)
+	configured = replaceTOMLTable(configured, "model_providers.bifrost", providerBody)
+	if len(command) == 0 {
+		return configured
+	}
+	args := make([]string, 0, len(command)-1)
+	for _, arg := range command[1:] {
+		args = append(args, tomlQuote(arg))
+	}
+	return replaceTOMLTable(configured, "model_providers.bifrost.auth", []string{
+		"command = " + tomlQuote(command[0]),
+		"args = [" + strings.Join(args, ", ") + "]",
+		// Printing the token may refresh it; Codex waits only 5 s by default.
+		"timeout_ms = 30000",
+	})
 }
 
 // NativeConfigPaths is shared by writers and restoration receipts.

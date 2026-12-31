@@ -102,14 +102,17 @@ update      -> config, envvar
    Pi gets the command's arguments in `BIFROST_PI_AUTH_COMMAND`, for an SSO token or a virtual key; `BIFROST_PI_AUTH_DIR`
    limits them to the launch's agent directory
    ([ADR-0012](documents/architecture/adr/0012-supply-pi-credentials-from-an-extension.md)).
+   Codex gets `AuthCommand` as `model_providers.bifrost.auth` in its temporary `config.toml`, for an SSO token or a
+   virtual key ([ADR-0019](documents/architecture/adr/0019-supply-codex-credentials-from-a-command.md)).
 3. `PrepareCommand`: `BuildEnv` -> `Harness.PreLaunch` -> Claude role env -> project headers -> temporary Claude `--settings`.
    Pi, OpenCode and Copilot writers ask `LaunchSpec.Models` for the gateway's chat models, which fetches `/v1/models` on first
    use (`app.ModelLookup`).
 4. Run in a PTY (Windows: piped stdio); run cleanups.
 
-**Persistent configure** (`command/agentconfig.go`; virtual key required, or an SSO session for Claude and Pi)
+**Persistent configure** (`command/agentconfig.go`; virtual key required for OpenCode; an SSO session works for Claude, Codex and Pi)
 1. Snapshot native files (`NativeConfigPaths`) into `receipts/<context>-<agent>.json`, `pending: true`.
-2. Release other contexts' Claude role models, then `WriteNativeConfig` (Pi and OpenCode fetch the model list),
+2. Release other contexts' Claude role models, then `WriteCommandConfig`, `WriteHelperConfig` or `WriteNativeConfig`
+   (Pi and OpenCode fetch the model list),
    project headers, this context's role models. For Claude, then save the user-scope MCP server with
    `claude mcp`; the receipt records it, and `unconfigure` removes it while unchanged.
 3. Failure: roll back to the pre-attempt state. Success: record SHA-256 hashes, clear `pending`.
@@ -180,9 +183,9 @@ update      -> config, envvar
 ## Invariants
 
 - Secrets live in the keyring, not in `state.json`; `SaveConfig` blanks `virtual_key`. Exceptions below.
-  - `configure` writes the virtual key into native files (not for `claude`, `vscode`, `pi` or `copilot`); receipts (0600)
+  - `configure` writes the virtual key into native files (not for `claude`, `codex`, `vscode`, `pi` or `copilot`); receipts (0600)
     hold original contents.
-  - Temporary harness config and env can carry the credential; Claude, Copilot and Pi use a credential command instead.
+  - Temporary harness config and env can carry the credential; Claude, Codex, Copilot and Pi use a credential command instead.
     Every launch drops an exported `BIFROST_VIRTUAL_KEY` or `BIFROST_AGENT_TOKEN` that is not the selected one.
   - `auth print-token` writes a token to stdout by design.
   - `configure vscode` copies the virtual key to the clipboard in an interactive terminal, unless `--no-clipboard`.

@@ -26,6 +26,21 @@ processes.
 The model API is `openai-completions`; `authHeader: true` sends a bearer key.
 The temporary launch directory retains access to native sessions and resources.
 
+## Codex CLI
+
+Checked December 31, 2026, against `codex-cli` 0.169.0 and a local fake gateway:
+
+- Configuration reference: https://learn.chatgpt.com/docs/config-file/config-reference
+- Source, tag `rust-v0.169.0`: `codex-rs/login/src/auth/external_bearer.rs` and
+  `codex-rs/model-provider-info/src/lib.rs` in https://github.com/openai/codex
+- `model_providers.<id>.auth` holds `command` (argv, no shell), `args` and `timeout_ms` (default 5000). The trimmed
+  stdout is the bearer token. The command inherits the environment.
+- `auth` cannot be combined with `env_key`, `experimental_bearer_token` or `requires_openai_auth = true`.
+- The token is cached for `refresh_interval_ms` (default 300000). The command runs again after a 401.
+- A failed command leaves the request without `Authorization`.
+- With `auth`, Codex also calls `GET <base_url>/models?client_version=...`, and logs an error for the OpenAI list format.
+- `auth` first appears in 0.118.0. Earlier versions were not run.
+
 ## GitHub Copilot CLI
 
 Tested with Copilot CLI 1.0.129 (macOS). Checked December 27, 2026, against a local

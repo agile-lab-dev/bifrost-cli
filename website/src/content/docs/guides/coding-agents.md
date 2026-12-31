@@ -28,7 +28,7 @@ SSO is a signed-in [Enterprise session](/bifrost-cli/guides/enterprise-sso/).
 | Agent | One-off + SSO | One-off + virtual key | `configure` + SSO | `configure` + virtual key |
 |---|---|---|---|---|
 | Claude Code | Yes | Yes | Yes | Yes |
-| Codex CLI | Yes | Yes | No | Yes |
+| Codex CLI | Yes | Yes | Yes | Yes |
 | GitHub Copilot CLI | Yes | Yes | Yes | Yes |
 | Opencode | Yes | Yes | No | Yes |
 | Pi | Yes | Yes | Yes | Yes |
@@ -155,9 +155,32 @@ rest of your `settings.json` and of your own `--settings`. Keys that the project
 `.claude/settings.json` or `settings.local.json` set are left out of the copy of
 your `settings.json`, so the project's value applies.
 
-`configure codex` and `configure opencode` save the virtual key in plain text, in
-`config.toml` and `opencode.json`. Codex keeps `auth.json`. `configure` never
-saves Enterprise SSO tokens.
+`configure codex` and `bifrost codex` store no credential, with SSO or a virtual
+key. Codex runs `bifrost auth print-token --allow-virtual-key` as the `auth`
+command of the `bifrost` provider, keeps the token for 5 minutes, and runs the
+command again when the gateway rejects it.
+
+- It needs Codex 0.118.0 or later. An earlier version sends no credential.
+- It needs that `bifrost` binary, and an unlocked keyring or
+  `BIFROST_VIRTUAL_KEY`. Rerun `configure codex` after moving the binary. It does
+  not work with a custom `BIFROST_STATE_PATH`.
+- `configure codex` refuses a `--base-url` other than the selected context's URL,
+  and keeps your `auth.json`.
+- When the command fails, Codex sends the request without a credential. A gateway
+  that accepts anonymous requests answers it, without attribution. A gateway that
+  refuses it makes Codex show the command's error.
+- Codex also asks the gateway for its own model catalog, and logs
+  `ERROR ... failed to refresh available models` because the gateway's list has
+  another format. Requests still work.
+- The Codex app and IDE extension do not see variables exported in your shell, and
+  may prompt for the keyring. This is not tested.
+- A Codex configured by an earlier version keeps its key in `config.toml` until you
+  rerun `configure codex` or `unconfigure codex`. Add `--force` if the file
+  changed since `configure`, for example because Codex edited it: your changes are
+  kept.
+
+`configure opencode` saves the virtual key in plain text, in `opencode.json`.
+`configure` never saves Enterprise SSO tokens.
 
 A Codex launch uses a temporary `CODEX_HOME` started from your `config.toml`, so
 MCP servers, project trust entries and preferences remain available, while
