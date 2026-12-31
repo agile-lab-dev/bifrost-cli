@@ -71,11 +71,15 @@ func newLegacyFixture(t *testing.T, ids ...string) *legacyFixture {
 	if err := os.MkdirAll(filepath.Dir(f.config), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	body := `{"base_url":"https://gateway.example","virtual_key":"  ` + legacyKey + `  "}`
+	f.writeConfig(t, `{"base_url":"https://gateway.example","virtual_key":"  `+legacyKey+`  "}`)
+	return f
+}
+
+func (f *legacyFixture) writeConfig(t *testing.T, body string) {
+	t.Helper()
 	if err := os.WriteFile(f.config, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	return f
 }
 
 func (f *legacyFixture) configKey(t *testing.T) string {
@@ -231,5 +235,51 @@ func TestDirectLaunchKeepsTheStoredKey(t *testing.T) {
 	}
 	if got := f.configKey(t); got != legacyKey {
 		t.Errorf("config key = %q", got)
+	}
+}
+
+func TestDirectLaunchUsesTheStoredKeyOfTheDefaultContext(t *testing.T) {
+	for _, args := range forms("codex") {
+		f := newLegacyFixture(t)
+		f.writeConfig(t, `{"base_url":"https://gateway.example"}`)
+		if err := secrets.SetVirtualKey("default", "sk-bf-stored"); err != nil {
+			t.Fatal(err)
+		}
+		runOK(t, f.runner, args...)
+		if f.spec == nil || f.spec.Context != "default" || f.spec.VirtualKey != "sk-bf-stored" {
+			t.Errorf("%v: launch = %+v", args, f.spec)
+		}
+	}
+}
+
+// A saved context makes a launch read the keyring, so an unreadable one saves none.
+func TestDirectLaunchSavesNoContextWhenTheKeyringCannotBeRead(t *testing.T) {
+	for _, key := range []string{"", legacyKey} {
+		for _, token := range []string{"", "ck-bf-agent-env"} {
+			for _, args := range forms("codex") {
+				t.Run(fmt.Sprintf("%s key=%q token=%q", strings.Join(args, " "), key, token), func(t *testing.T) {
+					f := newLegacyFixture(t)
+					f.writeConfig(t, `{"base_url":"https://gateway.example","virtual_key":"`+key+`"}`)
+					f.runner.Secrets = &recordingSecretStore{getErr: errors.New("keyring locked")}
+					t.Setenv(envvar.AgentToken, token)
+					for range 2 { // the first launch must not break the next one
+						f.spec = nil
+						runOK(t, f.runner, args...)
+						if f.spec == nil || f.spec.Context != "" || f.spec.VirtualKey != "" || f.spec.AgentToken != token {
+							t.Fatalf("launch = %+v", f.spec)
+						}
+					}
+					if _, err := os.Stat(f.runner.StatePath); !errors.Is(err, os.ErrNotExist) {
+						t.Errorf("state was saved: %v", err)
+					}
+					if got := f.configKey(t); got != key {
+						t.Errorf("config key = %q", got)
+					}
+					if got := f.stderr.String(); !strings.Contains(got, "warning: keyring locked") {
+						t.Errorf("stderr = %q", got)
+					}
+				})
+			}
+		}
 	}
 }

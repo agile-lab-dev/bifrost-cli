@@ -32,6 +32,7 @@ a legacy `virtual_key` as the launcher does, tests prove the forms equal for the
   - current context only, not one named by `--context` or `BIFROST_CONTEXT`;
   - never over a stored key;
   - a keyring failure warns, and leaves `config.json` unchanged.
+  - without a context, an unreadable keyring saves none (decision 6).
 - It does nothing with `--base-url` or `BIFROST_BASE_URL` and no context: stored credentials must not reach that host.
 - With no context in `state.json` and a `config.json`, a direct launch first saves the `default` context, as the
   launcher does on Start. Without it, neither the launch nor the agent's credential command can read the key.
@@ -80,6 +81,8 @@ In every criterion, `config.json` holds `base_url` and `virtual_key`, and the ke
 ### AC-4: failures and stored keys
 **Given** a keyring that fails
 **Then** the launch warns and `config.json` keeps the key.
+**Given** an unreadable keyring and no context
+**Then** the launch warns, saves no context and starts as before.
 **Given** a stored key for the context
 **Then** it is used and is not replaced.
 
@@ -127,3 +130,5 @@ Approved by the user:
 3. Direct launches move the legacy `virtual_key` into the keyring.
 4. No gateway check on Start.
 5. One pull request for the four issues, no stack.
+6. With no saved context and an unreadable keyring, a direct launch saves and selects no `default` context, so it
+   starts as before. Saving it made this launch and the next ones fail on the keyring read.

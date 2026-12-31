@@ -93,7 +93,7 @@ update      -> config, envvar
 
 **Harness launch** (`bifrost run X` / `bifrost X`, and the launcher)
 1. Direct only: without `--context`, `BIFROST_CONTEXT` or a URL override, save the `default` context when there is
-   none and `config.json` has a `base_url`, and move a `virtual_key` found in the default `config.json` into the keyring (`command/legacykey.go`).
+   none, `config.json` has a `base_url` and the keyring can be read, and move a `virtual_key` found in the default `config.json` into the keyring (`command/legacykey.go`).
    Then, unless `--skip-verify`, check the binary and `GET /v1/models`. The launcher checks the binary on Start.
    Both refuse an agent older than its `MinVersion`, before a worktree is created; so does `configure`.
    Both then call `mcp.AttachBestEffort`, with its messages on stderr for a direct launch.
