@@ -6,7 +6,7 @@
 # Bifrost CLI
 
 Run your coding agents through a [Bifrost](https://github.com/maximhq/bifrost) gateway, and manage it, from a single CLI tool.
-A friendly fork by [Agile Lab](https://www.agilelab.it).
+A friendly fork, by [Agile Lab](https://www.agilelab.it).
 
 **[Documentation](https://agile-lab-dev.github.io/bifrost-cli/)**
 
