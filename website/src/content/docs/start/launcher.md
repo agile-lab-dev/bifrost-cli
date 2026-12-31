@@ -112,5 +112,6 @@ your changes and the error.
 | `--worktree NAME` | Start the agent in a worktree named NAME |
 <!-- /generated -->
 
-`--config` and `--no-resume` apply to the launcher only:
-[`bifrost <agent>`](/bifrost-cli/guides/coding-agents/) refuses them.
+`--config` and `--no-resume` apply to the launcher only.
+[`bifrost <agent>`](/bifrost-cli/guides/coding-agents/) refuses them before the
+agent name and passes them to the agent after it.
