@@ -377,3 +377,28 @@ func TestBannerDropsUserInfo(t *testing.T) {
 		}
 	}
 }
+
+// A launch without a project, inside a session that has one, does not inherit it.
+func TestANestedLaunchWithoutAProjectHasNone(t *testing.T) {
+	for _, test := range []struct{ name, session, headers, want string }{
+		{"only the project", "1", "x-bf-project-id: outer", ""},
+		{"other headers stay", "1", "X-Trace: keep\nx-bf-project-id: outer", "X-Trace: keep"},
+		{"the user's own, not nested", "", "x-bf-project-id: mine", "x-bf-project-id: mine"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Setenv(envvar.Session, test.session)
+			t.Setenv("ANTHROPIC_CUSTOM_HEADERS", test.headers)
+			agent, _ := harness.Get("claude")
+
+			prepared, err := PrepareCommand(context.Background(), LaunchSpec{Harness: agent, BaseURL: "https://gateway.example", VirtualKey: "vk"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(prepared.Cleanup)
+
+			if got := environmentValue(prepared.Cmd.Env, "ANTHROPIC_CUSTOM_HEADERS"); got != test.want {
+				t.Errorf("headers = %q, want %q", got, test.want)
+			}
+		})
+	}
+}

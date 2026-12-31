@@ -75,3 +75,13 @@ func TestNoProjectFileWithoutARepository(t *testing.T) {
 		}
 	}
 }
+
+// A parser error quotes the file, which is untrusted, and reaches the terminal.
+func TestAProjectFileErrorHoldsNoControlCharacters(t *testing.T) {
+	for _, body := range []string{`"\e[2Jx"`, `"\x9b2J"`} {
+		_, _, err := LoadProjectFile(repositoryWith(t, body))
+		if err == nil || strings.ContainsAny(err.Error(), "\x1b\u009b") {
+			t.Errorf("%s: err = %q", body, err)
+		}
+	}
+}

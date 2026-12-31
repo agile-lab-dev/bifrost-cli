@@ -136,7 +136,8 @@ func TestLongBaseURLKeepsTheDot(t *testing.T) {
 func TestGatewayDotNamesTheAnswer(t *testing.T) {
 	for want, gateway := range map[string]Gateway{
 		"● connected": {Status: GatewayAccepted}, "● rejected": {Status: GatewayRejected},
-		"● unreachable": {Status: GatewayUnreachable, Err: errors.New("down")},
+		"● project refused": {Status: GatewayProjectRefused},
+		"● unreachable":     {Status: GatewayUnreachable, Err: errors.New("down")},
 	} {
 		if got := row(start(gatewayChooser(ready(), gateway)), "Base URL"); !strings.Contains(got, want) {
 			t.Errorf("row = %q, want %q", got, want)

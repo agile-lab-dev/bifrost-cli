@@ -65,8 +65,8 @@ Type an ID or a name, then pick `Use ID` or `Use name`, or pick `none`. Projects
 the project first: when it refuses, the picker stays open with its message. A choice lasts until the launcher closes and
 is never saved.
 
-When the gateway refuses a project from a flag or the file, the launcher cannot tell that from a rejected credential: it
-shows `rejected`. Press `p` to change the project.
+When the gateway refuses a project from a flag or the file, the launcher shows `project refused` and you cannot start an
+agent. Press `p` to change the project.
 
 ## Gateway check
 

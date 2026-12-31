@@ -71,6 +71,9 @@ func (m chooserModel) updateKey(msg tea.KeyMsg) (chooserModel, tea.Cmd) {
 		next.message, next.failure, next.loadErr, next.urlRejected = "", "", "", false
 	}
 	if next.chosen.BaseURL != m.chosen.BaseURL || next.chosen.VirtualKey != m.chosen.VirtualKey || next.chosen.Project != m.chosen.Project {
+		if next.chosen.BaseURL != m.chosen.BaseURL {
+			next.gateway.SSO = false // what the other gateway offered
+		}
 		checked, check := next.recheck()
 		return checked, tea.Batch(cmd, check)
 	}

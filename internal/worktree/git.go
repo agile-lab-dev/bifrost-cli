@@ -40,6 +40,29 @@ func gitOK(args ...string) bool {
 // Root returns the top directory of the repository, or an error outside one.
 func Root() (string, error) { return git("rev-parse", "--show-toplevel") }
 
+// CheckoutRoot is Root, or the nearest directory with a .git entry when git is
+// missing or refuses the repository, such as one that another user owns. It is
+// "" outside a repository.
+func CheckoutRoot() string {
+	if root, err := Root(); err == nil {
+		return root
+	}
+	dir, err := os.Getwd()
+	if err != nil {
+		return ""
+	}
+	for {
+		if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
+			return dir
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return ""
+		}
+		dir = parent
+	}
+}
+
 // MainRoot returns the top directory of the main checkout, also from a linked
 // worktree of the repository.
 func MainRoot() (string, error) {

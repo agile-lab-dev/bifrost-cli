@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -60,6 +61,65 @@ func TestCheckGateway(t *testing.T) {
 
 			if got.Status != test.want || (got.Err != nil) != (test.want == tui.GatewayUnreachable) || !got.SSO {
 				t.Fatalf("checkGateway() = %+v, want status %d, SSO", got, test.want)
+			}
+		})
+	}
+}
+
+// A gateway that could not be asked about SSO is asked again.
+func TestSSODiscoveryRetriesAfterATransportFailure(t *testing.T) {
+	f := newRunFixture(t, Options{})
+	asked := 0
+	f.app.httpClient = &http.Client{Transport: testRoundTripper(func(request *http.Request) (*http.Response, error) {
+		asked++
+		if asked == 1 {
+			return nil, errors.New("connection reset")
+		}
+		return &http.Response{
+			StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"application/json"}},
+			Body: io.NopCloser(strings.NewReader(`{"idp_configured":true}`)), Request: request,
+		}, nil
+	})}
+	l := &launcher{app: f.app}
+
+	got := []bool{l.discoverSSO(context.Background(), testGateway), l.discoverSSO(context.Background(), testGateway), l.discoverSSO(context.Background(), testGateway)}
+
+	if got[0] || !got[1] || !got[2] || asked != 2 {
+		t.Errorf("answers %v after %d requests", got, asked)
+	}
+}
+
+// A refused project and a rejected credential both answer 403: only the first
+// goes away without the project.
+func TestCheckGatewayTellsARefusedProjectFromARejectedCredential(t *testing.T) {
+	for name, test := range map[string]struct {
+		withoutProject int
+		want           tui.GatewayStatus
+	}{
+		"project":    {http.StatusOK, tui.GatewayProjectRefused},
+		"credential": {http.StatusForbidden, tui.GatewayRejected},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newRunFixture(t, Options{})
+			f.app.statePath = f.statePath()
+			project := config.Project{ID: "missing"}
+			header, _ := project.Header()
+			f.app.httpClient = &http.Client{Transport: testRoundTripper(func(request *http.Request) (*http.Response, error) {
+				status := test.withoutProject
+				if request.Header.Get(header) != "" {
+					status = http.StatusForbidden
+				}
+				return &http.Response{
+					StatusCode: status, Header: http.Header{"Content-Type": {"application/json"}},
+					Body: io.NopCloser(strings.NewReader(`{"data":[]}`)), Request: request,
+				}, nil
+			})}
+			l := &launcher{app: f.app, profile: &config.Profile{ID: "default", BaseURL: testGateway}}
+
+			got := l.checkGateway(context.Background(), testGateway, "", project)
+
+			if got.Status != test.want {
+				t.Errorf("status = %d, want %d", got.Status, test.want)
 			}
 		})
 	}

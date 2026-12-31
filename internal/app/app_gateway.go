@@ -26,6 +26,12 @@ func (l *launcher) checkGateway(ctx context.Context, baseURL, virtualKey string,
 	switch {
 	case client.IsAuthRejection(err):
 		gateway.Status = tui.GatewayRejected
+		// A refused project answers like a rejected credential: ask without it.
+		if project != (config.Project{}) {
+			if _, err := l.fetchModels(checkCtx, baseURL, virtualKey, config.Project{}); err == nil {
+				gateway.Status = tui.GatewayProjectRefused
+			}
+		}
 	case err != nil:
 		gateway.Status, gateway.Err = tui.GatewayUnreachable, err
 	}

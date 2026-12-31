@@ -11,11 +11,12 @@ type GatewayStatus int
 
 // The statuses of a gateway check.
 const (
-	GatewayUnchecked   GatewayStatus = iota // nothing to ask, or no way to
-	GatewayChecking                         // asked, not answered yet
-	GatewayAccepted                         // it takes the credential, or needs none
-	GatewayRejected                         // it refuses the credential, or the lack of one
-	GatewayUnreachable                      // it could not be asked
+	GatewayUnchecked      GatewayStatus = iota // nothing to ask, or no way to
+	GatewayChecking                            // asked, not answered yet
+	GatewayAccepted                            // it takes the credential, or needs none
+	GatewayRejected                            // it refuses the credential, or the lack of one
+	GatewayProjectRefused                      // it takes the credential, but not the project
+	GatewayUnreachable                         // it could not be asked
 )
 
 // Gateway is what a gateway answers for a base URL and virtual key.
@@ -39,7 +40,7 @@ func (m chooserModel) gatewayReadiness() readiness {
 	switch m.gateway.Status {
 	case GatewayChecking:
 		return pending
-	case GatewayRejected:
+	case GatewayRejected, GatewayProjectRefused:
 		return unmet
 	}
 	return met
@@ -59,7 +60,7 @@ func (m chooserModel) setGateway(gateway Gateway) chooserModel {
 // startCheck asks the gateway about the chosen URL and virtual key.
 func (m chooserModel) startCheck() (chooserModel, tea.Cmd) {
 	m.checkSeq++
-	var gateway Gateway
+	gateway := Gateway{SSO: m.gateway.SSO} // until the answer: a row that vanished would move the highlight
 	if m.commands.checkGateway != nil && m.chosen.BaseURL != "" {
 		gateway.Status = GatewayChecking
 	}
@@ -94,7 +95,7 @@ func (m chooserModel) applyGateway(msg gatewayMsg) (chooserModel, tea.Cmd) {
 		m.startQueued = false
 		return m.performSummaryAction(summaryActionLaunch)
 	}
-	if m.incomplete() && m.gateway.Status != GatewayRejected && m.phase == phaseSummary && m.editing == fieldNone {
+	if m.incomplete() && m.gatewayReadiness() != unmet && m.phase == phaseSummary && m.editing == fieldNone {
 		return m.open(phaseHarness), nil
 	}
 	return m.leaveRejected(), nil
@@ -103,7 +104,7 @@ func (m chooserModel) applyGateway(msg gatewayMsg) (chooserModel, tea.Cmd) {
 // leaveRejected shows the Ready screen in place of a screen that chooses an
 // agent, when the gateway rejects us.
 func (m chooserModel) leaveRejected() chooserModel {
-	if m.gateway.Status != GatewayRejected {
+	if m.gatewayReadiness() != unmet {
 		return m
 	}
 	switch m.phase {
@@ -123,6 +124,9 @@ func (m chooserModel) gatewayNotice(st chooserStyles) string {
 			ways = append(ways, "sign in (a)")
 		}
 		return m.panelText(st.warnStyle, "Credentials rejected: "+strings.Join(ways, " or ")+".")
+	case GatewayProjectRefused:
+		_, project := m.chosen.Project.Header()
+		return m.panelText(st.warnStyle, `Project "`+project+`" refused: change it (p).`)
 	case GatewayUnreachable:
 		return m.panelText(st.warnStyle, "Could not check the gateway: "+m.gateway.Err.Error())
 	}

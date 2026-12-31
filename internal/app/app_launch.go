@@ -43,7 +43,7 @@ type launcher struct {
 	project           config.Project
 	projectSource     string
 	projectConfigured bool     // a flag or the file set one
-	ssoAvailability   sync.Map // bool by gateway URL, each asked once
+	ssoAvailability   sync.Map // bool by gateway URL, each asked until it answers
 	versions          sync.Map // string by harness ID, the last one detected
 }
 
@@ -111,7 +111,7 @@ func (l *launcher) chooseAndPrepare(ctx context.Context, request chooserRequest)
 			}
 			_, _ = fmt.Fprintf(a.errOut, "warning: %v\n", err) // nothing of the user's is lost
 		}
-		request.edits = tui.Edits{}
+		request.edits, request.failure = tui.Edits{}, ""
 		request.worktreeScreen, request.worktreeFallback = tui.WorktreeScreenNone, "" // shown once
 
 		switch choice.Exit {
@@ -349,8 +349,10 @@ func (l *launcher) discoverSSO(ctx context.Context, baseURL string) bool {
 	if available, checked := l.ssoAvailability.Load(baseURL); checked {
 		return available.(bool)
 	}
-	available := l.app.enterpriseSSOAvailable(ctx, baseURL)
-	l.ssoAvailability.Store(baseURL, available)
+	available, answered := l.app.enterpriseSSOAvailable(ctx, baseURL)
+	if answered { // a timeout says nothing about the gateway: ask again next time
+		l.ssoAvailability.Store(baseURL, available)
+	}
 	return available
 }
 

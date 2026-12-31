@@ -140,6 +140,15 @@ func mergeClaudeHeaders(p config.Project, value string) string {
 	if name == "" {
 		return value
 	}
+	header := name + ": " + selected
+	if kept := WithoutProjectHeaders(value); kept != "" {
+		return kept + "\n" + header
+	}
+	return header
+}
+
+// WithoutProjectHeaders drops the project selectors from Claude's newline-delimited header string.
+func WithoutProjectHeaders(value string) string {
 	kept := []string{}
 	for _, line := range strings.Split(value, "\n") {
 		key, _, _ := strings.Cut(line, ":")
@@ -147,7 +156,7 @@ func mergeClaudeHeaders(p config.Project, value string) string {
 			kept = append(kept, line)
 		}
 	}
-	return strings.Join(append(kept, name+": "+selected), "\n")
+	return strings.Join(kept, "\n")
 }
 
 // replaceProjectHeader drops every project selector in headers and sets name.

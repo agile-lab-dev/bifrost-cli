@@ -509,3 +509,21 @@ func TestKnownBranchNamesWithRemotes(t *testing.T) {
 		}
 	})
 }
+
+func TestCheckoutRootWhenGitFails(t *testing.T) {
+	r := newRepo(t)
+	below := filepath.Join(r.path, "below")
+	mustMkdir(t, below)
+	t.Setenv("PATH", "")
+
+	inDir(t, below, func() {
+		if got := CheckoutRoot(); filepath.Base(got) != "project" {
+			t.Errorf("CheckoutRoot() = %q, want %s", got, r.path)
+		}
+	})
+	inDir(t, r.root, func() {
+		if got := CheckoutRoot(); got != "" {
+			t.Errorf("outside a repository: %q", got)
+		}
+	})
+}
