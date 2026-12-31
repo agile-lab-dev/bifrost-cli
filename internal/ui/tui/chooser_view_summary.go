@@ -166,6 +166,8 @@ func (m chooserModel) gatewayDot(st chooserStyles) string {
 		dot, answer = st.warnStyle.Render("●"), "unreachable"
 	case GatewayRejected:
 		dot, answer = st.errorStyle.Render("●"), "rejected"
+	case GatewayProjectRefused:
+		dot, answer = st.errorStyle.Render("●"), "project refused"
 	default:
 		return ""
 	}

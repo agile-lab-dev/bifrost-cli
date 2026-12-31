@@ -97,8 +97,7 @@ func New(out, errOut io.Writer, opts Options) *App {
 // the chooser, launches the selected harness with native terminal passthrough
 // and returns to the chooser when the harness exits.
 func (a *App) Run(ctx context.Context) error {
-	root, _ := worktree.Root() // "" outside a repository, which has no project file
-	project, err := resolve.Project(a.opts.Project, root)
+	project, err := resolve.Project(a.opts.Project, worktree.CheckoutRoot())
 	if err != nil {
 		return err
 	}

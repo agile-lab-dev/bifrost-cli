@@ -43,14 +43,16 @@ func (a *App) browserAuthClient(baseURL string) *browserauth.Client {
 // enterpriseSSOAvailable reports whether the gateway explicitly advertises
 // browser-based agent authentication. Capability discovery is deliberately
 // short so an unavailable Enterprise endpoint cannot stall the launch TUI.
-func (a *App) enterpriseSSOAvailable(ctx context.Context, baseURL string) bool {
+// answered is false when the gateway could not be asked.
+func (a *App) enterpriseSSOAvailable(ctx context.Context, baseURL string) (available, answered bool) {
 	if strings.TrimSpace(baseURL) == "" {
-		return false
+		return false, false
 	}
 	checkCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	status, err := a.browserAuthClient(baseURL).CheckStatus(checkCtx)
-	return err == nil && status.IDPConfigured
+	var refused *client.APIError
+	return err == nil && status.IDPConfigured, err == nil || errors.As(err, &refused)
 }
 
 func (a *App) enterpriseAuthenticator(profileID, baseURL string) sessionauth.Authenticator {

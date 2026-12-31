@@ -151,7 +151,7 @@ func (m chooserModel) applyProjectCheck(msg modelsMsg) (chooserModel, tea.Cmd) {
 		return m.recheck()
 	}
 	m.checkSeq++
-	return m.setGateway(Gateway{Status: GatewayAccepted, SSO: m.gateway.SSO}), nil
+	return m.applyGateway(gatewayMsg{seq: m.checkSeq, gateway: Gateway{Status: GatewayAccepted, SSO: m.gateway.SSO}})
 }
 
 // viewProjectPicker renders the project picker popup.

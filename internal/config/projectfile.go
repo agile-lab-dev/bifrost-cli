@@ -62,9 +62,20 @@ func readProjectFile(path string) (Project, []string, error) {
 	}
 	var keys map[string]yaml.Node
 	if err := yaml.Unmarshal(body, &keys); err != nil {
-		return Project{}, nil, err
+		return Project{}, nil, printable(err)
 	}
 	return parseProjectKeys(keys)
+}
+
+// printable replaces the control characters of a parser error, which quotes the
+// file and is printed to a terminal.
+func printable(err error) error {
+	return errors.New(strings.Map(func(r rune) rune {
+		if r != '\n' && unicode.IsControl(r) {
+			return unicode.ReplacementChar
+		}
+		return r
+	}, err.Error()))
 }
 
 // parseProjectKeys selects the project that the file's keys name.

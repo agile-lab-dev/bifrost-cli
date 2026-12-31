@@ -314,3 +314,28 @@ func TestWorktreeListMarksTheMainCheckout(t *testing.T) {
 		t.Errorf("list = %+v", list)
 	}
 }
+
+// An error is shown once: the chooser after an install does not repeat it.
+func TestAWorktreeFailureIsNotShownAgainAfterAnInstall(t *testing.T) {
+	f := newRunFixture(t, Options{})
+	f.writeConfig(`{"base_url":"https://gw.example","default_harness":"codex","default_model":"p/m"}`)
+	f.withWorktreeFlow(&worktreeFlow{base: "origin/main"})
+	f.app.worktree = worktree.Locate{
+		Existing: func(string) (string, bool, error) { return "", false, nil },
+		Create:   func(string, string) (string, error) { return "", errors.New("boom") },
+	}
+	f.install("codex")
+	f.app.confirmInstall = func(string, string) (bool, error) { return false, nil }
+	name, other := "feature/x", "opencode"
+	f.choosers = []chooserStep{func(tui.ChooserConfig) (tui.ChooserResult, error) {
+		return tui.ChooserResult{Exit: tui.ExitLaunch, Edits: tui.Edits{Worktree: &name}}, nil
+	}, func(tui.ChooserConfig) (tui.ChooserResult, error) {
+		return tui.ChooserResult{Exit: tui.ExitInstall, Edits: tui.Edits{Harness: &other}}, nil
+	}}
+
+	f.run()
+
+	if len(f.configs) != 3 || f.configs[1].Failure == "" || f.configs[2].Failure != "" {
+		t.Errorf("choosers = %d, last failure %q", len(f.configs), f.configs[len(f.configs)-1].Failure)
+	}
+}

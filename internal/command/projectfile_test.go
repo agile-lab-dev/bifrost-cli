@@ -157,7 +157,7 @@ func TestABrokenProjectFileStopsADirectLaunch(t *testing.T) {
 }
 
 func TestConfigureIgnoresTheProjectFile(t *testing.T) {
-	const note = `pass --project-name "from-file"`
+	const note = `pass --project-name 'from-file'`
 	for _, test := range []struct {
 		name  string
 		args  []string
@@ -208,5 +208,16 @@ func TestOtherCommandsIgnoreTheProjectFile(t *testing.T) {
 				t.Errorf("project headers sent = %q", f.sent)
 			}
 		})
+	}
+}
+
+// The value comes from a cloned repository, and the note is there to be pasted.
+func TestTheConfigureNoteQuotesTheProjectForAShell(t *testing.T) {
+	f := newProjectRepository(t, "project-name: \"$(id)'s\"\n")
+
+	runOK(t, f.runner, "configure", "codex", "--model", "p/m")
+
+	if want := `--project-name '$(id)'\''s'`; !strings.Contains(f.stderr.String(), want) {
+		t.Errorf("stderr = %q, want %s", f.stderr, want)
 	}
 }

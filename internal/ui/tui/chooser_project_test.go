@@ -33,7 +33,7 @@ func (g *projectGateway) chooser(current config.Project) ChooserConfig {
 	cfg.CheckGateway = func(_ context.Context, _, _ string, project config.Project) Gateway {
 		g.checked = append(g.checked, project)
 		if project.Name == "refused" {
-			return Gateway{Status: GatewayRejected}
+			return Gateway{Status: GatewayProjectRefused}
 		}
 		return Gateway{Status: GatewayAccepted}
 	}
@@ -160,8 +160,41 @@ func TestALateProjectAnswerIsIgnored(t *testing.T) {
 func TestARefusedProjectOfTheFileBlocksStartAndCanBeChanged(t *testing.T) {
 	m := start((&projectGateway{}).chooser(config.Project{Name: "refused"}))
 	wantGated(t, m, true)
+	view := m.View()
+	if !strings.Contains(view, `Project "refused" refused: change it (p).`) || strings.Contains(view, "Credentials rejected") {
+		t.Errorf("the notice does not blame the project:\n%s", view)
+	}
 
 	m = pressKeys(retype(pressKeys(m, "p"), "alpha"), "enter")
 
 	wantGated(t, m, false)
+}
+
+// A first run that a refused project stopped goes on to the agent list.
+func TestAnAcceptedProjectResumesTheFirstRun(t *testing.T) {
+	cfg := (&projectGateway{}).chooser(config.Project{Name: "refused"})
+	cfg.Saved.Harness, cfg.Saved.Model = "", ""
+	m := start(cfg)
+
+	m = pressKeys(retype(pressKeys(m, "p"), "alpha"), "enter")
+
+	if m.phase != phaseHarness || m.chosen.Project != alpha {
+		t.Errorf("phase %d, project %+v", m.phase, m.chosen.Project)
+	}
+}
+
+// While the gateway is asked again, the row stays and Start is not highlighted.
+func TestChoosingNoProjectKeepsTheHighlight(t *testing.T) {
+	cfg := (&projectGateway{}).chooser(config.Project{})
+	cfg.CheckGateway = func(context.Context, string, string, config.Project) Gateway {
+		return Gateway{Status: GatewayAccepted, SSO: true}
+	}
+	m := pressKeys(retype(pressKeys(start(cfg), "p"), "alpha"), "enter", "p", "up", "up")
+
+	next, _ := m.Update(keyMsg("enter"))
+
+	m = next.(chooserModel)
+	if m.gateway.Status != GatewayChecking || !m.showsProjectRow() || m.currentSummaryAction() != summaryActionProject {
+		t.Errorf("status %d, highlighted %d:\n%s", m.gateway.Status, m.currentSummaryAction(), m.View())
+	}
 }

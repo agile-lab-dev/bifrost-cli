@@ -88,8 +88,8 @@ func TestEnterpriseSSOAvailableRequiresGatewayCapability(t *testing.T) {
 				}, nil
 			})}
 
-			if got := application.enterpriseSSOAvailable(context.Background(), "https://gateway.example"); got != test.want {
-				t.Fatalf("enterpriseSSOAvailable() = %v, want %v", got, test.want)
+			if got, answered := application.enterpriseSSOAvailable(context.Background(), "https://gateway.example"); got != test.want || !answered {
+				t.Fatalf("enterpriseSSOAvailable() = %v, answered %v, want %v", got, answered, test.want)
 			}
 		})
 	}

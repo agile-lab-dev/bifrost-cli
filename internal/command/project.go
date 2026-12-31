@@ -2,6 +2,7 @@ package command
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/maximhq/bifrost/cli/internal/config"
 	"github.com/maximhq/bifrost/cli/internal/resolve"
@@ -11,8 +12,7 @@ import (
 // projectChoice resolves the project of the flags or of the project file of
 // the checkout bifrost starts in.
 func projectChoice(flags config.Project) (resolve.ProjectChoice, error) {
-	root, _ := worktree.Root() // "" outside a repository, which has no project file
-	return resolve.Project(flags, root)
+	return resolve.Project(flags, worktree.CheckoutRoot())
 }
 
 // launchProject is the project of a direct agent launch. It reports on stderr
@@ -45,5 +45,8 @@ func (r *Runner) noteIgnoredProjectFile() {
 	}
 	flagged, _ := resolve.Project(choice.Project, "") // Source is the flag to pass
 	_, value := choice.Project.Header()
-	fmt.Fprintf(r.ErrOut, "note: configure ignores %s; to save its project, pass %s %q\n", config.ProjectFileName, flagged.Source, value)
+	// The value comes from a cloned repository: single quotes keep a shell from
+	// expanding it when the flag is pasted.
+	quoted := "'" + strings.ReplaceAll(value, "'", `'\''`) + "'"
+	fmt.Fprintf(r.ErrOut, "note: configure ignores %s; to save its project, pass %s %s\n", config.ProjectFileName, flagged.Source, quoted)
 }
