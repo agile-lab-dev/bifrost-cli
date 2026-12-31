@@ -10,7 +10,7 @@ A friendly fork by [Agile Lab](https://www.agilelab.it).
 
 **[Documentation](https://agile-lab-dev.github.io/bifrost-cli/)**
 
-## Install
+## Installation
 
 See [Getting started](https://agile-lab-dev.github.io/bifrost-cli/start/getting-started/) to install and connect a gateway.
 
