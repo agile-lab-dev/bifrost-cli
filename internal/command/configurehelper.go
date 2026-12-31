@@ -12,15 +12,6 @@ import (
 	"github.com/maximhq/bifrost/cli/internal/secrets"
 )
 
-// configureCredential returns the credential command that configure stores for
-// agent, or nil when it stores the virtual key. It fails when there is neither.
-func (r *Runner) configureCredential(env *environment, agent harness.Harness) ([]string, error) {
-	if agent.UsesCredentialCommand() {
-		return r.configureCommand(env, agent)
-	}
-	return nil, requireVirtualKey(env)
-}
-
 // configureCommand returns the credential command that configure stores. It
 // fails without a session or a virtual key.
 func (r *Runner) configureCommand(env *environment, agent harness.Harness) ([]string, error) {
@@ -33,7 +24,7 @@ func (r *Runner) configureCommand(env *environment, agent harness.Harness) ([]st
 	if err != nil && !hasEnvironmentVirtualKey() {
 		return nil, err
 	}
-	if !signedIn && requireVirtualKey(env) != nil {
+	if !signedIn && strings.TrimSpace(env.VirtualKey) == "" {
 		return nil, errNoInferenceCredential
 	}
 	executable, err := os.Executable()

@@ -2,7 +2,6 @@
 package runtime
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -44,7 +43,7 @@ type LaunchSpec struct {
 }
 
 // BuildEnv constructs the environment variables for the harness process,
-// including the provider endpoint, API key, and model overrides.
+// including the provider endpoint, credential command, and model overrides.
 func BuildEnv(spec LaunchSpec) ([]string, error) {
 	endpoint, err := apis.BuildEndpoint(spec.BaseURL, spec.Harness.BasePath)
 	if err != nil {
@@ -59,13 +58,6 @@ func BuildEnv(spec LaunchSpec) ([]string, error) {
 	if spec.Harness.AuthCommandEnv != "" {
 		if env, err = setAuthCommand(spec, env); err != nil {
 			return nil, err
-		}
-	} else if !spec.Harness.UsesCredentialCommand() {
-		agentToken := strings.TrimSpace(spec.AgentToken)
-		if agentToken != "" {
-			env = setEnv(env, spec.Harness.AgentTokenEnv, agentToken)
-		} else if vk := strings.TrimSpace(spec.VirtualKey); vk != "" {
-			env = setEnv(env, spec.Harness.APIKeyEnv, vk)
 		}
 	}
 	env = dropUnselectedCredentials(spec, env)
@@ -286,7 +278,7 @@ func applyPreLaunch(spec LaunchSpec, env []string) ([]string, func(), error) {
 	if err != nil {
 		return nil, nil, fmt.Errorf("build endpoint for pre-launch: %w", err)
 	}
-	credential, err := preLaunchCredential(spec)
+	credential, err := preLaunchCommand(spec)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -307,16 +299,12 @@ func applyPreLaunch(spec LaunchSpec, env []string) ([]string, func(), error) {
 	return env, cleanup, nil
 }
 
-// preLaunchCredential returns what the pre-launch hook gets as apiKey. An agent
-// that stores a credential command gets it, so that its file holds no credential.
-func preLaunchCredential(spec LaunchSpec) (string, error) {
-	switch {
-	case spec.Harness.CredentialCommand:
+// preLaunchCommand returns the credential command as the pre-launch hook takes it.
+func preLaunchCommand(spec LaunchSpec) (string, error) {
+	if spec.Harness.CredentialCommand {
 		return launchHelperCommand(spec)
-	case spec.Harness.WriteCommandConfig != nil && spec.Harness.AuthCommandEnv == "":
-		return encodedAuthCommand(spec)
 	}
-	return cmp.Or(strings.TrimSpace(spec.AgentToken), strings.TrimSpace(spec.VirtualKey), "dummy-key"), nil
+	return encodedAuthCommand(spec)
 }
 
 // launchHelperCommand is launchAuthCommand as a shell command, or "" without a

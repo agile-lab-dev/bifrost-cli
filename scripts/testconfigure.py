@@ -115,7 +115,12 @@ class CLIProcessTests(unittest.TestCase):
             elif agent == "opencode":
                 self.assertEqual(cfg["model"], "bifrost/" + model)
                 options = cfg["provider"]["bifrost"]["options"]
-                self.assertEqual(options["apiKey"], KEY)
+                command = cfg["identities"]["bifrost"]["command"]
+                self.assertTrue(Path(command[0]).is_absolute())
+                self.assertEqual(command[-4:], ["auth", "print-token", "--allow-virtual-key", "--format=json"])
+                self.assertEqual(options["headers"]["Authorization"], "Bearer {identity:bifrost}")
+                self.assertNotIn("apiKey", options)
+                self.assertNotIn(KEY, paths[0].read_text())
                 self.assertEqual(options["baseURL"], "http://127.0.0.1:1/openai/v1")
             elif agent == "pi":
                 provider = cfg["providers"]["bifrost"]
@@ -152,6 +157,8 @@ class CLIProcessTests(unittest.TestCase):
                         headers = data["provider"]["bifrost"]["options"]["headers"]
                     else:
                         headers = data["providers"]["bifrost"]["headers"]
+                if agent == "opencode":
+                    self.assertEqual(headers.pop("Authorization"), "Bearer {identity:bifrost}")
                 self.assertEqual(headers, {"x-bf-project-name": 'customer-"quoted"'})
                 self.cli(env, "unconfigure", agent)
                 self.assertFalse(path.exists())
@@ -210,8 +217,7 @@ class CLIProcessTests(unittest.TestCase):
             env["BIFROST_VIRTUAL_KEY"] = ""
             for agent in AGENTS:
                 result = self.cli(env, "configure", agent, "--model", "provider/model", succeeds=False)
-                missing = "a credential is required" if agent in ("claude", "codex", "copilot", "pi") else "a virtual key is required"
-                self.assertIn(missing, result.stderr)
+                self.assertIn("a credential is required", result.stderr)
                 for path in config_paths(home, agent):
                     self.assertFalse(path.exists())
             env["BIFROST_VIRTUAL_KEY"] = KEY

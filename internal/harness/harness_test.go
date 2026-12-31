@@ -3,8 +3,6 @@ package harness
 import (
 	"os"
 	"path/filepath"
-	"runtime"
-	"slices"
 	"strings"
 	"testing"
 
@@ -129,194 +127,6 @@ func TestOpencodeModelRef(t *testing.T) {
 
 	if got := bifrostModelRef("gpt-4.1"); got != "bifrost/gpt-4.1" {
 		t.Fatalf("bifrostModelRef() = %q, want %q", got, "bifrost/gpt-4.1")
-	}
-}
-
-func TestParseMajorVersion(t *testing.T) {
-	t.Parallel()
-
-	for out, want := range map[string]int{
-		"1.19.6":          1,
-		"opencode v2.4.3": 2,
-		"not-installed":   0,
-		"unknown":         0,
-	} {
-		if got := parseMajorVersion(out); got != want {
-			t.Errorf("parseMajorVersion(%q) = %d, want %d", out, got, want)
-		}
-	}
-}
-
-func TestOpencodeRunArgs(t *testing.T) {
-	tests := []struct {
-		major int
-		model string
-		want  []string
-	}{
-		{major: 1, model: "gpt-4.1", want: []string{"--model", "bifrost/gpt-4.1"}},
-		{major: 1, model: "", want: nil},
-		{major: 0, model: "gpt-4.1", want: []string{"--model", "bifrost/gpt-4.1"}},
-		{major: 2, model: "gpt-4.1", want: []string{"--standalone"}},
-		{major: 2, model: "", want: []string{"--standalone"}},
-	}
-	for _, tt := range tests {
-		if got := opencodeArgs(tt.major, tt.model); !slices.Equal(got, tt.want) {
-			t.Errorf("opencodeArgs(%d, %q) = %#v, want %#v", tt.major, tt.model, got, tt.want)
-		}
-	}
-}
-
-// The version is detected once per process, so no other test may call
-// opencodeRunArgs.
-func TestOpencodeRunArgsUsesDetectedVersion(t *testing.T) {
-	stubs := t.TempDir()
-	name, script := "opencode", "#!/bin/sh\necho 2.0.0\n"
-	if runtime.GOOS == "windows" {
-		name, script = name+".cmd", "@echo 2.0.0\r\n"
-	}
-	if err := os.WriteFile(filepath.Join(stubs, name), []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", stubs)
-	if got := opencodeRunArgs("gpt-4.1"); !slices.Equal(got, []string{"--standalone"}) {
-		t.Errorf("opencodeRunArgs() with OpenCode 2.0.0 on PATH = %#v", got)
-	}
-}
-
-func TestOpencodePreLaunchWritesCustomProviderConfig(t *testing.T) {
-	xdg := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", xdg)
-
-	env, cleanup, err := opencodePreLaunch("https://example.com/openai", "test-key", "gpt-4.1", nil)
-	if err != nil {
-		t.Fatalf("opencodePreLaunch() error = %v", err)
-	}
-	defer cleanup()
-
-	if len(env) != 2 {
-		t.Fatalf("unexpected env returned: %#v", env)
-	}
-
-	configPath := envValue(env, "OPENCODE_CONFIG")
-	if configPath == "" {
-		t.Fatalf("expected OPENCODE_CONFIG in env, got %#v", env)
-	}
-	b, err := os.ReadFile(configPath)
-	if err != nil {
-		t.Fatalf("read generated config: %v", err)
-	}
-
-	cfg := string(b)
-	for _, want := range []string{
-		`"model": "bifrost/gpt-4.1"`,
-		`"bifrost": {`,
-		`"npm": "@ai-sdk/openai-compatible"`,
-		`"baseURL": "https://example.com/openai/v1"`,
-		`"apiKey": "test-key"`,
-		`"gpt-4.1": {`,
-	} {
-		if !strings.Contains(cfg, want) {
-			t.Fatalf("expected generated config to contain %q, got %s", want, cfg)
-		}
-	}
-
-	tuiPath := envValue(env, "OPENCODE_TUI_CONFIG")
-	if tuiPath == "" {
-		t.Fatalf("expected OPENCODE_TUI_CONFIG in env, got %#v", env)
-	}
-	tuiCfg, err := os.ReadFile(tuiPath)
-	if err != nil {
-		t.Fatalf("read generated tui config: %v", err)
-	}
-	if !strings.Contains(string(tuiCfg), `"theme": "system"`) {
-		t.Fatalf("expected generated tui config to set system theme, got %s", string(tuiCfg))
-	}
-}
-
-func TestOpencodePreLaunchPreservesExistingTheme(t *testing.T) {
-	xdg := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", xdg)
-
-	tuiPath := filepath.Join(xdg, "opencode", "tui.json")
-	if err := os.MkdirAll(filepath.Dir(tuiPath), 0o755); err != nil {
-		t.Fatalf("mkdir tui dir: %v", err)
-	}
-	if err := os.WriteFile(tuiPath, []byte("{\n  \"theme\": \"light\"\n}\n"), 0o600); err != nil {
-		t.Fatalf("write tui config: %v", err)
-	}
-
-	env, cleanup, err := opencodePreLaunch("https://example.com/openai", "test-key", "gpt-4.1", nil)
-	if err != nil {
-		t.Fatalf("opencodePreLaunch() error = %v", err)
-	}
-	defer cleanup()
-
-	if got := envValue(env, "OPENCODE_TUI_CONFIG"); got != "" {
-		t.Fatalf("did not expect OPENCODE_TUI_CONFIG override when user theme exists, got %#v", env)
-	}
-	if got := envValue(env, "OPENCODE_CONFIG"); got == "" {
-		t.Fatalf("expected OPENCODE_CONFIG to remain present, got %#v", env)
-	}
-}
-
-func TestOpencodePreLaunchAddsSystemThemeWithoutModel(t *testing.T) {
-	xdg := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", xdg)
-
-	env, cleanup, err := opencodePreLaunch("https://example.com/openai", "test-key", "", nil)
-	if err != nil {
-		t.Fatalf("opencodePreLaunch() error = %v", err)
-	}
-
-	tuiPath := envValue(env, "OPENCODE_TUI_CONFIG")
-	if tuiPath == "" {
-		t.Fatalf("expected OPENCODE_TUI_CONFIG in env, got %#v", env)
-	}
-	if got := envValue(env, "OPENCODE_CONFIG"); got != "" {
-		t.Fatalf("did not expect OPENCODE_CONFIG without a model, got %#v", env)
-	}
-	if _, err := os.Stat(tuiPath); err != nil {
-		t.Fatalf("expected generated tui config to exist: %v", err)
-	}
-
-	cleanup()
-	if _, err := os.Stat(tuiPath); !os.IsNotExist(err) {
-		t.Fatalf("expected generated tui config to be removed after cleanup, stat err=%v", err)
-	}
-}
-
-func TestLoadOpencodeTUIConfigSupportsJSONC(t *testing.T) {
-	t.Parallel()
-
-	path := filepath.Join(t.TempDir(), "tui.json")
-	content := "{\n  // keep my choice\n  \"theme\": \"light\",\n  \"foo\": true,\n}\n"
-	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
-		t.Fatalf("write tui config: %v", err)
-	}
-
-	cfg, hasTheme, err := loadOpencodeTUIConfig(path)
-	if err != nil {
-		t.Fatalf("loadOpencodeTUIConfig() error = %v", err)
-	}
-	if !hasTheme {
-		t.Fatal("expected theme to be detected")
-	}
-	if cfg["theme"] != "light" {
-		t.Fatalf("cfg[theme] = %#v, want %q", cfg["theme"], "light")
-	}
-}
-
-func TestOpencodeTUIConfigPathPrefersXDG(t *testing.T) {
-	xdg := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", xdg)
-
-	got, err := opencodeTUIConfigPath()
-	if err != nil {
-		t.Fatalf("opencodeTUIConfigPath() error = %v", err)
-	}
-	want := filepath.Join(xdg, "opencode", "tui.json")
-	if got != want {
-		t.Fatalf("opencodeTUIConfigPath() = %q, want %q", got, want)
 	}
 }
 
@@ -714,7 +524,7 @@ func TestNativeJSONConfigPreservesUserSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	agent, _ := Get("opencode")
-	if err := agent.WriteNativeConfig("https://gateway/openai", "sk-bf-literal", "provider/model", nil); err != nil {
+	if err := agent.WriteCommandConfig("https://gateway/openai", testCommand, "provider/model", nil); err != nil {
 		t.Fatal(err)
 	}
 	body, err := os.ReadFile(paths[0])
@@ -724,13 +534,13 @@ func TestNativeJSONConfigPreservesUserSettings(t *testing.T) {
 	if !strings.Contains(string(body), "keep-me") || !strings.Contains(string(body), "Other") {
 		t.Fatalf("lost user config: %s", body)
 	}
-	if !strings.Contains(string(body), "sk-bf-literal") || !strings.Contains(string(body), "/openai/v1") {
-		t.Fatalf("missing gateway credential or URL: %s", body)
+	if !strings.Contains(string(body), "print-token") || !strings.Contains(string(body), "/openai/v1") {
+		t.Fatalf("missing credential command or URL: %s", body)
 	}
 	if err := os.WriteFile(paths[0], []byte("invalid"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := agent.WriteNativeConfig("https://gateway", "key", "model", nil); err == nil {
+	if err := agent.WriteCommandConfig("https://gateway", testCommand, "model", nil); err == nil {
 		t.Fatal("malformed user config was overwritten")
 	}
 }
@@ -771,7 +581,7 @@ func TestOpenCodeConfigureRemovesConflictingAuthHeaders(t *testing.T) {
 	if err := os.WriteFile(paths[0], []byte(original), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := opencodeWriteNativeConfig("https://gateway/openai/v1", "selected-virtual-key", "provider/model", nil); err != nil {
+	if err := opencodeWriteCommandConfig("https://gateway/openai/v1", testCommand, "provider/model", nil); err != nil {
 		t.Fatal(err)
 	}
 	body, err := os.ReadFile(paths[0])
@@ -810,7 +620,7 @@ func TestReadNativeJSONTreatsEmptyFilesAsEmptySettings(t *testing.T) {
 
 // TestProjectRejectsNativeExpressions prevents harness interpolation from changing attribution.
 func TestProjectRejectsNativeExpressions(t *testing.T) {
-	for _, tc := range []struct{ agent, value string }{{"pi", "!command"}, {"pi", "customer-$USER"}, {"opencode", "{env:PROJECT}"}, {"opencode", "{file:project.txt}"}} {
+	for _, tc := range []struct{ agent, value string }{{"pi", "!command"}, {"pi", "customer-$USER"}, {"opencode", "{env:PROJECT}"}, {"opencode", "{file:project.txt}"}, {"opencode", "{identity:bifrost}"}} {
 		if err := ValidateProject(tc.agent, config.Project{Name: tc.value}); err == nil {
 			t.Fatalf("accepted %s expression %q", tc.agent, tc.value)
 		}

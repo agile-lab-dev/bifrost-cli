@@ -314,7 +314,7 @@ func TestUseContextWriteFailureReturnsError(t *testing.T) {
 // rollback restores exactly the pre-attempt state, rather than merely "not
 // pre-Bifrost," is covered directly by
 // TestRollbackReconfigureFailureRestoresAttemptSnapshot below, since setting
-// up a WriteNativeConfig failure here without also corrupting the file the
+// up a WriteCommandConfig failure here without also corrupting the file the
 // pre-attempt snapshot itself reads is not controllable from outside.)
 func TestReconfigureFailurePreservesReceiptAndDoesNotRevertToOriginal(t *testing.T) {
 	home := t.TempDir()
@@ -349,10 +349,10 @@ func TestReconfigureFailurePreservesReceiptAndDoesNotRevertToOriginal(t *testing
 		t.Fatalf("expected a canonical receipt after the first successful configure: %v", err)
 	}
 
-	// Make the second configure attempt's WriteNativeConfig fail cleanly
+	// Make the second configure attempt's WriteCommandConfig fail cleanly
 	// (at the existing-settings parse step, before any write) by
 	// corrupting the settings file, and use --force so verifyConfiguredFiles
-	// doesn't reject the corrupted content before WriteNativeConfig is even
+	// doesn't reject the corrupted content before WriteCommandConfig is even
 	// reached.
 	if err := os.WriteFile(settingsPath, []byte("not valid json{{{"), 0o600); err != nil {
 		t.Fatal(err)
@@ -389,7 +389,7 @@ func TestRollbackReconfigureFailureRestoresAttemptSnapshot(t *testing.T) {
 		Version: 1, ContextID: "test", Agent: "claude",
 		Files: []configSnapshot{{Path: settingsPath, Existed: true, Mode: 0o600, Original: lastWorking}},
 	}
-	// Simulate WriteNativeConfig having already modified the file to a
+	// Simulate WriteCommandConfig having already modified the file to a
 	// broken intermediate state before failing.
 	if err := os.WriteFile(settingsPath, []byte("corrupted-mid-write"), 0o600); err != nil {
 		t.Fatal(err)
@@ -436,7 +436,7 @@ func TestSnapshotAndRestorePreserveSymlink(t *testing.T) {
 	}
 
 	// Overwrite the symlink with a plain file, simulating what
-	// WriteNativeConfig's WriteAtomic (os.Rename) does to it.
+	// WriteCommandConfig's WriteAtomic (os.Rename) does to it.
 	if err := os.Remove(linkPath); err != nil {
 		t.Fatal(err)
 	}
@@ -733,6 +733,7 @@ func TestRollbackFailedConfigureRemovesReceiptWhenRollbackSucceeds(t *testing.T)
 }
 
 func TestConfigureAllHarnessesRoundTrip(t *testing.T) {
+	t.Setenv("PATH", t.TempDir()) // no installed agent to check the version of
 	t.Setenv("PI_CODING_AGENT_DIR", "")
 	t.Setenv("BIFROST_AGENT_TOKEN", "sso-token-must-not-be-written")
 	t.Setenv("BIFROST_VIRTUAL_KEY", "sk-bf-configure-test")
@@ -845,6 +846,7 @@ func TestLegacyCodexReceiptRetainsRestoreManifest(t *testing.T) {
 }
 
 func TestConfigureExistingOpenCodeRestoresOriginalBytes(t *testing.T) {
+	t.Setenv("PATH", t.TempDir()) // no installed agent to check the version of
 	testenv.SetHome(t, t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("OPENCODE_CONFIG", "")
@@ -886,6 +888,7 @@ func TestConfigureExistingOpenCodeRestoresOriginalBytes(t *testing.T) {
 
 // TestProjectConfigureRoundTrip verifies switching selectors and receipt-backed restoration.
 func TestProjectConfigureRoundTrip(t *testing.T) {
+	t.Setenv("PATH", t.TempDir()) // no installed agent to check the version of
 	for _, agent := range []string{"claude", "codex", "opencode", "pi"} {
 		t.Run(agent, func(t *testing.T) {
 			home := t.TempDir()

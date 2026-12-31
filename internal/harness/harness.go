@@ -4,6 +4,7 @@ package harness
 import (
 	"context"
 	"os/exec"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -13,38 +14,41 @@ import (
 
 // Harness defines a coding assistant CLI that Bifrost can launch and manage.
 type Harness struct {
-	ID          string
-	Label       string
-	Binary      string
-	InstallPkg  string
+	ID         string
+	Label      string
+	Binary     string
+	InstallPkg string
+	// InstallArgs are the flags npm needs to install InstallPkg.
+	InstallArgs []string
+	// MinVersion is the oldest supported version; empty accepts any.
+	MinVersion string
+	// ReplacedPkg is an earlier npm package of the agent, which blocks InstallPkg.
+	ReplacedPkg string
 	VersionArgs []string
 	BasePath    string
 	BaseURLEnv  string
 	APIKeyEnv   string
-	// AgentTokenEnv is the environment variable through which this harness can
-	// send a Bifrost Enterprise agent bearer.
+	// AgentTokenEnv is the environment variable through which this harness takes
+	// a bearer token. A launch removes it.
 	AgentTokenEnv string
 	ModelEnv      string
 	SupportsMCP   bool
 	RunArgsForMod func(model string) []string
 	// PreLaunch is called before launching the harness binary. It can write
 	// config files and return extra environment variables to inject. The
-	// returned cleanup function is deferred after the process exits. With
-	// CredentialCommand, apiKey is the command that prints the credential; with
-	// WriteCommandConfig and no AuthCommandEnv, its arguments as a JSON array.
-	PreLaunch func(baseURL, apiKey, model string, models ModelLookup) (extraEnv []string, cleanup func(), err error)
-	// WriteNativeConfig persists the bifrost connection settings into the
-	// harness CLI's own config file so the same configuration is available
-	// when users launch the CLI directly outside bifrost.
-	WriteNativeConfig func(baseURL, apiKey, model string, models ModelLookup) error
-	// WriteCommandConfig persists the connection with the arguments of a command
-	// that prints the current credential, so that none is stored.
+	// returned cleanup function is deferred after the process exits. command
+	// prints the credential: a shell command with CredentialCommand, otherwise
+	// its arguments as a JSON array.
+	PreLaunch func(baseURL, command, model string, models ModelLookup) (extraEnv []string, cleanup func(), err error)
+	// WriteCommandConfig persists the connection into the agent's own config file,
+	// with the arguments of a command that prints the current credential, so that
+	// none is stored.
 	WriteCommandConfig func(baseURL string, command []string, model string, models ModelLookup) error
 	// WriteHelperConfig persists the connection with a shell command that prints
 	// the current credential, so that none is stored.
 	WriteHelperConfig func(baseURL, helperCommand, model string) error
 	// PerEntryConfigure means configure has its own writer, which restores one
-	// entry of the agent's files, instead of WriteNativeConfig.
+	// entry of the agent's files, instead of WriteCommandConfig or WriteHelperConfig.
 	PerEntryConfigure bool
 	// CredentialCommand means configure and launch store a command that prints
 	// the current credential in the agent's settings.
@@ -55,15 +59,20 @@ type Harness struct {
 	AuthCommandEnv string
 }
 
+// NPMInstallArgs are the npm arguments that install the agent.
+func (h Harness) NPMInstallArgs() []string {
+	return slices.Concat([]string{"install", "-g"}, h.InstallArgs, []string{h.InstallPkg})
+}
+
 // SupportsModelOverride reports whether Bifrost can choose the agent's model.
 func (h Harness) SupportsModelOverride() bool {
 	return h.RunArgsForMod != nil || h.ModelEnv != "" || h.PreLaunch != nil
 }
 
 // SupportsConfigure reports whether configure can persist a connection for the
-// agent. Copilot has its own per-entry writer instead of WriteNativeConfig.
+// agent. Copilot has its own per-entry writer.
 func (h Harness) SupportsConfigure() bool {
-	return h.WriteNativeConfig != nil || h.WriteCommandConfig != nil || h.WriteHelperConfig != nil || h.PerEntryConfigure
+	return h.WriteCommandConfig != nil || h.WriteHelperConfig != nil || h.PerEntryConfigure
 }
 
 // UsesCredentialCommand reports whether configure and launches give the agent a
@@ -140,17 +149,21 @@ var all = map[string]Harness{
 		ID:         "opencode",
 		Label:      "Opencode",
 		Binary:     "opencode",
-		InstallPkg: "opencode-ai",
+		InstallPkg: "@opencode/cli",
+		// npm 12 blocks the script that sets up the binary.
+		InstallArgs: []string{"--allow-scripts=@opencode/cli"},
+		MinVersion:  "2.6.0",
+		ReplacedPkg: "opencode-ai",
 		VersionArgs: []string{
 			"--version",
 		},
-		BasePath:          "/openai",
-		BaseURLEnv:        "OPENAI_BASE_URL",
-		APIKeyEnv:         openAIKeyEnv,
-		AgentTokenEnv:     openAIKeyEnv,
-		RunArgsForMod:     opencodeRunArgs,
-		PreLaunch:         opencodePreLaunch,
-		WriteNativeConfig: opencodeWriteNativeConfig,
+		BasePath:           "/openai",
+		BaseURLEnv:         "OPENAI_BASE_URL",
+		APIKeyEnv:          openAIKeyEnv,
+		AgentTokenEnv:      openAIKeyEnv,
+		RunArgsForMod:      opencodeRunArgs,
+		PreLaunch:          opencodePreLaunch,
+		WriteCommandConfig: opencodeWriteCommandConfig,
 	},
 	"pi": {
 		ID: "pi", Label: "Pi", Binary: "pi", InstallPkg: "@earendil-works/pi-coding-agent",

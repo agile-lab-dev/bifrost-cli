@@ -255,6 +255,47 @@ func TestCodexLaunchStoresNoCredential(t *testing.T) {
 	}
 }
 
+// OpenCode gets the credential command in its temporary file, and no credential.
+func TestOpenCodeLaunchStoresNoCredential(t *testing.T) {
+	for name, test := range map[string]struct{ token, key string }{
+		"session":     {token: "ck-bf-agent-secret"},
+		"virtual key": {key: "sk-bf-secret"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			testenv.SetHome(t, t.TempDir())
+			t.Setenv("OPENAI_API_KEY", "sk-exported")
+			agent, _ := harness.Get("opencode")
+			prepared, err := PrepareCommand(context.Background(), LaunchSpec{
+				Harness: agent, BaseURL: "https://gateway.example", Context: "test", Model: "p/m",
+				AgentToken: test.token, VirtualKey: test.key, Project: config.Project{ID: "p1"},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer prepared.Cleanup()
+			body, err := os.ReadFile(environmentValue(prepared.Cmd.Env, "OPENCODE_CONFIG"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := string(body)
+			for _, want := range []string{`"--base-url=https://gateway.example"`, `"--format=json"`, `Bearer {identity:bifrost}`, `"x-bf-project-id": "p1"`} {
+				if !strings.Contains(got, want) {
+					t.Fatalf("config lacks %q:\n%s", want, got)
+				}
+			}
+			if strings.Contains(got, "secret") || strings.Contains(got, "apiKey") {
+				t.Fatalf("config holds a credential:\n%s", got)
+			}
+			if value := environmentValue(prepared.Cmd.Env, "OPENAI_API_KEY"); value != "" {
+				t.Fatalf("OPENAI_API_KEY = %q", value)
+			}
+			if !reflect.DeepEqual(prepared.Cmd.Args[1:], []string{"--standalone"}) {
+				t.Fatalf("args = %v", prepared.Cmd.Args)
+			}
+		})
+	}
+}
+
 // TestProjectLaunchRejectsConflictingOverrides leaves native files untouched on unsupported overrides.
 func TestProjectLaunchRejectsConflictingOverrides(t *testing.T) {
 	for _, id := range []string{"claude", "opencode"} {

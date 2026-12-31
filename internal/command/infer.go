@@ -290,6 +290,10 @@ func (r *Runner) runHarness(ctx context.Context, env *environment, args []string
 	if err := harness.ValidateProject(agent.ID, project); err != nil {
 		return err
 	}
+	// Before the worktree flow, so a refused version creates nothing.
+	if err := agent.CheckVersion(); err != nil {
+		return err
+	}
 	// The one flag that needs no git is checked before the gateway, so a bad
 	// combination fails before anything else does.
 	if flags.base != "" && flags.worktree == "" {

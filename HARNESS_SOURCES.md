@@ -112,8 +112,8 @@ Checked December 26, 2026.
 
 - Pi 1.11.0: `providers.bifrost.models[]` takes `contextWindow` and `maxTokens`,
   each optional.
-- OpenCode 1.18.30: `provider.bifrost.models.<id>.limit` requires both `context`
-  and `output`. https://opencode.ai/config.json
+- OpenCode: `provider.bifrost.models.<id>.limit` requires both `context` and
+  `output`. https://opencode.ai/config.json
 
 ## Model prices
 
@@ -122,12 +122,27 @@ token; every client below takes USD per million tokens.
 
 - Pi 1.11.0: `providers.bifrost.models[].cost` needs `input`, `output`,
   `cacheRead` and `cacheWrite`. A partial `cost` makes Pi reject all of `models.json`.
-- OpenCode 1.18.30: `provider.bifrost.models.<id>.cost` takes `input`, `output`,
-  `cache_read` and `cache_write`. OpenCode 2.6.7 converts this format on load.
+- OpenCode: `provider.bifrost.models.<id>.cost` takes `input`, `output`,
+  `cache_read` and `cache_write`. OpenCode 2 converts this format on load.
 - Claude Code 2.1.358: managed settings `modelPricing.overrides`, keyed by model
   ID. A row needs `input`, `output`, `cacheRead`, `cacheWrite5m` and
   `cacheWrite1h`; versions before 2.1.334 need `cacheWrite`.
   https://code.claude.com/docs/en/settings-reference#modelpricing
+
+## OpenCode 2 credentials and install
+
+Checked December 31, 2026. Source [`anomalyco/opencode`](https://github.com/anomalyco/opencode) `v2.7.0` and
+OpenCode 2.7.0 (macOS) against a local fake gateway. Windows, a real SSO gateway and a 2.6.0 binary are not tested.
+
+- `identities.<name>` with `type: "command"` runs an argv that inherits the server's environment, with a 60 s limit.
+  Stdout is a bare token or JSON `{"token", "expires_at"}`. It is cached 5 minutes, or until 30 s before
+  `expires_at`, and not rerun on 401. A failed command stops the request, showing the exit status but not stderr.
+- `identities` first appear in 2.6.0 (source only).
+- The `{identity:<name>}` placeholder works in `provider.<id>.options.headers`, and the header wins over `apiKey`.
+  `providers.<id>.identity` does not work with a `provider` block, and a `providers.<id>` entry replaces that block.
+- `OPENCODE_CONFIG` is merged over the global file, also with `--standalone`.
+- The npm package is `@opencode/cli`. Its binary is set up by a `postinstall` script, which npm 12 blocks unless
+  `--allow-scripts=@opencode/cli` is given. A global `opencode-ai` makes its install fail with `EEXIST`.
 
 ## Claude Code MCP servers
 

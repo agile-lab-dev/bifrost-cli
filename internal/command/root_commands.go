@@ -122,8 +122,7 @@ var commandSpecs = map[string]commandSpec{
 }
 
 // configureCredentialRequirements lets vscode, and the agents that store no
-// credential, list models with an SSO session; the others persist the virtual
-// key itself.
+// credential, list models with an SSO session. Any other name is refused later.
 func configureCredentialRequirements(args []string) credentialRequirements {
 	if len(args) > 0 {
 		agent, _ := harness.Get(args[0])

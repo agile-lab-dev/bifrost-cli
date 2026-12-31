@@ -21,6 +21,7 @@ const pricedModels = `{"data":[{"id":"p/m","pricing":{"prompt":"0.000001","compl
 func priceRunner(t *testing.T, models func(*http.Request) (*http.Response, error)) (runner *Runner, stdout, stderr *bytes.Buffer) {
 	t.Helper()
 	testenv.SetHome(t, t.TempDir())
+	t.Setenv("PATH", t.TempDir()) // no installed agent to check the version of
 	t.Setenv("BIFROST_VIRTUAL_KEY", "sk-bf-prices")
 	runner, stdout, _ = newTestRunner(t, testRoundTripFunc(models))
 	stderr = &bytes.Buffer{}

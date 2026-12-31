@@ -136,6 +136,10 @@ func (l *launcher) chooseAndPrepare(ctx context.Context, request chooserRequest)
 			request = chooserRequest{message: err.Error()}
 			continue
 		}
+		if err := h.CheckVersion(); err != nil {
+			request = chooserRequest{message: err.Error()}
+			continue
+		}
 		// The Start half of the worktree flow runs after the gateway check,
 		// so a rejected credential creates nothing.
 		dir, flowErr := l.resolveWorktree()

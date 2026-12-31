@@ -42,7 +42,10 @@ func (r *Runner) configureHarness(ctx context.Context, env *environment, args []
 	if err != nil {
 		return err
 	}
-	command, err := r.configureCredential(env, agent)
+	if err := agent.CheckVersion(); err != nil {
+		return err
+	}
+	command, err := r.configureCommand(env, agent)
 	if err != nil {
 		return err
 	}
@@ -181,7 +184,7 @@ type nativeWrite struct {
 	agent       harness.Harness
 	options     configureOptions
 	endpoint    string
-	command     []string // credential command, for an agent that runs one
+	command     []string // credential command
 	receiptPath string
 	paths       []string
 	receipt     *configReceipt
@@ -215,16 +218,13 @@ func (w nativeWrite) run() error {
 	return err
 }
 
-// writeNative stores the connection with the credential command or the virtual key.
+// writeNative stores the connection with the credential command.
 func (w nativeWrite) writeNative() error {
 	model := strings.TrimSpace(w.options.model)
-	if w.agent.WriteCommandConfig != nil {
-		return w.agent.WriteCommandConfig(w.endpoint, w.command, model, w.models)
-	}
 	if w.agent.WriteHelperConfig != nil {
 		return w.agent.WriteHelperConfig(w.endpoint, runtime.BuildCommandString(w.command...), model)
 	}
-	return w.agent.WriteNativeConfig(w.endpoint, w.env.VirtualKey, model, w.models)
+	return w.agent.WriteCommandConfig(w.endpoint, w.command, model, w.models)
 }
 
 // finalizeConfigReceipt records what was written and clears the pending mark.
@@ -354,12 +354,4 @@ func restoreAgent(receipt *configReceipt, force bool) (string, error) {
 // nativeConfigPaths resolves the exact files changed by persistent agent configuration.
 func nativeConfigPaths(agentID string) ([]string, error) {
 	return harness.NativeConfigPaths(agentID)
-}
-
-// requireVirtualKey rejects configuring without a key to store.
-func requireVirtualKey(env *environment) error {
-	if strings.TrimSpace(env.VirtualKey) == "" {
-		return fmt.Errorf("a virtual key is required; run 'bifrost auth set-virtual-key'")
-	}
-	return nil
 }
