@@ -59,7 +59,7 @@ func (l *launcher) loop(ctx context.Context) error {
 	a := l.app
 	// Main loop — each iteration opens the chooser, gives the selected harness
 	// direct access to the terminal, then returns to the chooser after exit.
-	var request chooserRequest
+	request := chooserRequest{message: l.ignoredGateway()}
 	for {
 		spec, err := l.chooseAndPrepare(ctx, request)
 		if errors.Is(err, errUpdateRequested) {
@@ -275,7 +275,6 @@ func (l *launcher) apply(ctx context.Context, edits tui.Edits) error {
 		if err := l.changeGateway(ctx, *edits.BaseURL); err != nil {
 			return fmt.Errorf("change gateway URL: %w", err)
 		}
-		l.overrides.gateway = resolve.Value{}
 	}
 	if edits.VirtualKey != nil {
 		if err := secrets.SetVirtualKey(l.profile.ID, *edits.VirtualKey); err != nil {
@@ -299,11 +298,10 @@ func (l *launcher) apply(ctx context.Context, edits tui.Edits) error {
 	if l.worktree == "" {
 		l.worktreeBase = ""
 	}
-	if l.use == noContext {
-		applyProfileEdits(l.profile, edits)
-		return nil
-	}
-	if edits.BaseURL == nil && edits.VirtualKey == nil && edits.Harness == nil && edits.Model == nil && len(edits.ClaudeModels) == 0 {
+	// Without edits, only a new context is stored: the agent's nested commands
+	// look it up by name.
+	if edits.BaseURL == nil && edits.VirtualKey == nil && edits.Harness == nil && edits.Model == nil && len(edits.ClaudeModels) == 0 &&
+		!l.app.unsavedProfile(l.profile.ID) {
 		return nil
 	}
 	return l.app.persistChooserPreferences(l.use, l.profile, l.selection, edits)
@@ -313,9 +311,7 @@ func (l *launcher) apply(ctx context.Context, edits tui.Edits) error {
 func (l *launcher) chooserConfig(request chooserRequest) tui.ChooserConfig {
 	a := l.app
 	a.reloadProfiles()
-	if l.use != noContext {
-		l.virtualKey = a.loadVirtualKey(l.use, l.profile.ID, l.virtualKey) // it may have changed outside
-	}
+	l.virtualKey = a.loadVirtualKey(l.use, l.profile.ID, l.virtualKey) // it may have changed outside
 	agentToken, agentIdentity := l.session()
 	baseURL := l.gatewayURL()
 	return tui.ChooserConfig{
@@ -332,7 +328,6 @@ func (l *launcher) chooserConfig(request chooserRequest) tui.ChooserConfig {
 			WorktreeBase: l.worktreeBase,
 		},
 		Sources:                l.sources(),
-		SavesNothing:           l.use == noContext,
 		EnterpriseSSOAvailable: l.knownSSO(baseURL),
 		AgentSignedIn:          strings.TrimSpace(agentToken) != "",
 		AgentIdentity:          agentIdentity,
@@ -382,10 +377,6 @@ func (l *launcher) session() (agentToken, agentIdentity string) {
 // changeGateway makes baseURL the profile's gateway. An error means the URL
 // stays as it was; a failed revocation is only warned about.
 func (l *launcher) changeGateway(ctx context.Context, baseURL string) error {
-	if l.use == noContext {
-		l.profile.BaseURL = baseURL // no session to revoke
-		return nil
-	}
 	// A session belongs to the origin where it was issued. Revoke it
 	// against the old gateway and clear local state before persisting
 	// the edited URL, so a later chooser cycle cannot reuse it.

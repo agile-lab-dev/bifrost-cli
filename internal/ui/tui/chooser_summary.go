@@ -90,7 +90,7 @@ func summaryRows() []summaryRow {
 		},
 		{
 			action: summaryActionVirtualKey, section: sectionGateway, key: "v", label: "Virtual key",
-			value: chooserModel.virtualKeySummary, run: editRow(fieldVirtualKey), shown: chooserModel.stores,
+			value: chooserModel.virtualKeySummary, run: editRow(fieldVirtualKey),
 		},
 		{
 			action: summaryActionDashboard, section: sectionLinks, key: "d", label: "Dashboard",
@@ -123,12 +123,8 @@ func exitRow(action summaryAction, key, label string, exit Exit) summaryRow {
 // quitSaveRow is the Quit & Save row.
 func quitSaveRow() summaryRow {
 	row := exitRow(summaryActionQuitSave, "x", "Quit & Save", ExitSave)
-	row.shown = chooserModel.stores
 	return row
 }
-
-// stores reports that the launcher has a context to save into.
-func (m chooserModel) stores() bool { return !m.cfg.SavesNothing }
 
 // editRow edits field on its row.
 func editRow(field textField) func(chooserModel) (chooserModel, tea.Cmd) {
@@ -291,13 +287,13 @@ func (m chooserModel) enterpriseSSOVisible() bool {
 // showsSSORow keeps the row while the gateway is asked and after it says no, so
 // that the answer moves nothing.
 func (m chooserModel) showsSSORow() bool {
-	return m.stores() && (m.enterpriseSSOVisible() || m.gateway.Status != GatewayUnchecked)
+	return m.enterpriseSSOVisible() || m.gateway.Status != GatewayUnchecked
 }
 
 // requestEnterpriseAuth starts login outside Bubble Tea or opens the in-place
 // confirmation required before returning a logout request to the application.
 func (m chooserModel) requestEnterpriseAuth() (chooserModel, tea.Cmd) {
-	if !m.stores() || !m.enterpriseSSOVisible() {
+	if !m.enterpriseSSOVisible() {
 		return m, nil
 	}
 	if m.enterpriseSignedIn() {

@@ -13,15 +13,14 @@ rejects you and orange when it cannot be reached.
 
 ## Flags, variables and contexts
 
-The launcher starts from the same values as `bifrost <agent>`: see
+The launcher starts from the same values as `bifrost <agent>`, except the gateway URL: see
 [Precedence](/bifrost-cli/guides/contexts/#precedence). The Ready screen says when a value comes from a flag or a variable.
 Editing it replaces the flag or variable until the launcher closes, and only the edit is saved. After `v` or `a`, exported
 credentials are ignored: a stored SSO session still beats a stored key.
 
 With `--context` or `BIFROST_CONTEXT`, changes go to that context, and the current context stays as it was.
 
-With `--base-url` or `BIFROST_BASE_URL` and no context, the launcher saves nothing and reads no stored credential.
-**Quit & Save**, `v` and `a` are absent, so a key comes from `BIFROST_VIRTUAL_KEY`.
+The launcher refuses `--base-url` and ignores `BIFROST_BASE_URL`. Press `u` to change the URL; the change is saved.
 
 ## Ready screen keys
 

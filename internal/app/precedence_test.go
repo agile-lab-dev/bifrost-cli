@@ -11,7 +11,6 @@ import (
 	"github.com/maximhq/bifrost/cli/internal/envvar"
 	"github.com/maximhq/bifrost/cli/internal/secrets"
 	"github.com/maximhq/bifrost/cli/internal/ui/tui"
-	"github.com/zalando/go-keyring"
 )
 
 // contexts saves the current context home and another one, work.
@@ -73,8 +72,7 @@ func TestRunPickBeatsTheModelVariable(t *testing.T) {
 // AC-4: an override that was not edited is not saved.
 func TestRunSavesNoOverride(t *testing.T) {
 	for _, exit := range []tui.Exit{tui.ExitLaunch, tui.ExitSave} {
-		other := "https://other.example"
-		f := newRunFixture(t, Options{ContextName: "home", BaseURL: &other})
+		f := newRunFixture(t, Options{ContextName: "home"})
 		f.contexts()
 		f.writeConfig(`{"base_url":"https://kept.example"}`)
 		t.Setenv(envvar.Model, "p/env")
@@ -90,7 +88,7 @@ func TestRunSavesNoOverride(t *testing.T) {
 		if key, err := secrets.GetVirtualKey("home"); err != nil || key != "" {
 			t.Errorf("keyring = %q, %v", key, err)
 		}
-		if got := f.configs[0].Saved; got.BaseURL != other || got.VirtualKey != "sk-bf-env" || got.Model != "p/env" {
+		if got := f.configs[0].Saved; got.BaseURL != "https://home.example" || got.VirtualKey != "sk-bf-env" || got.Model != "p/env" {
 			t.Errorf("chooser = %+v", got)
 		}
 	}
@@ -131,35 +129,26 @@ func TestRunRefusesAnUnknownContext(t *testing.T) {
 	}
 }
 
-// AC-7: a URL without a context reads no keyring and saves nothing.
-func TestRunWithAGatewayOnlySavesNothing(t *testing.T) {
-	url := "https://other.example"
-	f := newRunFixture(t, Options{BaseURL: &url})
-	f.writeConfig(`{"base_url":"https://kept.example","virtual_key":"sk-bf-config"}`)
-	keyring.MockInitWithError(os.ErrPermission)
-	t.Cleanup(keyring.MockInit)
-	f.store = nil // a read or write of a nil store is what must not happen
-	cfg := f.read(f.configPath())
-	f.choosers = []chooserStep{pick(choice{harness: "codex", model: "p/m"})}
+// The launcher ignores the gateway variable and says so.
+func TestRunIgnoresTheGatewayVariable(t *testing.T) {
+	f := newRunFixture(t, Options{})
+	f.contexts()
+	t.Setenv(envvar.BaseURL, "https://other.example")
+	f.store["home:"+string(secrets.AgentToken)] = "ck-bf-agent-home"
 
 	f.run()
 
-	f.nothingPersisted()
-	if f.read(f.configPath()) != cfg || f.errOut.Len() != 0 {
-		t.Errorf("config = %s, stderr = %q", f.read(f.configPath()), f.errOut.String())
+	if got := f.configs[0]; got.Saved.BaseURL != "https://home.example" || !strings.Contains(got.Message, envvar.BaseURL) {
+		t.Errorf("chooser = %+v", got)
 	}
-	if !f.configs[0].SavesNothing {
-		t.Error("the chooser offers to save")
-	}
-	if len(f.specs) != 1 || f.specs[0].Context != "" || f.specs[0].BaseURL != url || f.specs[0].Model != "p/m" {
-		t.Errorf("specs = %+v", f.specs)
+	if slices.ContainsFunc(f.requests, func(r string) bool { return strings.Contains(r, "other.example") }) {
+		t.Errorf("requests = %v", f.requests)
 	}
 }
 
-// AC-8: an explicit URL gets the session; a typed one never does.
-func TestRunSendsTheSessionToAnExplicitURLOnly(t *testing.T) {
-	url := "https://other.example"
-	f := newRunFixture(t, Options{ContextName: "home", BaseURL: &url})
+// The session never goes to a typed URL.
+func TestRunSendsTheSessionToTheContextURLOnly(t *testing.T) {
+	f := newRunFixture(t, Options{ContextName: "home"})
 	f.contexts()
 	f.store["home:"+string(secrets.AgentToken)] = "ck-bf-agent-home"
 	f.choosers = []chooserStep{func(cfg tui.ChooserConfig) (tui.ChooserResult, error) {
@@ -169,7 +158,7 @@ func TestRunSendsTheSessionToAnExplicitURLOnly(t *testing.T) {
 
 	f.run()
 
-	if !slices.Contains(f.requests, "GET https://other.example/v1/models Bearer ck-bf-agent-home") {
+	if !slices.Contains(f.requests, "GET https://home.example/v1/models Bearer ck-bf-agent-home") {
 		t.Errorf("requests = %v", f.requests)
 	}
 	for _, request := range f.requests {

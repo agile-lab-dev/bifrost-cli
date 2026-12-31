@@ -197,8 +197,8 @@ update      -> config, envvar
   redirects may not change host or effective port, and stop after 10 requests.
 - Gateway errors redact the credential headers and base-URL credentials sent, and the secrets the CLI put in the body;
   a user's `--body`/`--file` is not inspected. URLs in request and invalid-URL errors, `--debug` and `--dry-run` carry no user info.
-- The launcher sends the SSO token only to the URL in effect: the saved one, `--base-url` or `BIFROST_BASE_URL`; never
-  to a typed one that is not saved.
+- The launcher sends the SSO token only to the URL in effect: the saved one; never to a typed
+  one that is not saved. It takes no `--base-url` or `BIFROST_BASE_URL`.
 - `client.Credentials.Inference` alone picks the inference credential. A request sent with the virtual key never
   refreshes the SSO session.
 - The rotated refresh token is stored first, under a per-context file lock.

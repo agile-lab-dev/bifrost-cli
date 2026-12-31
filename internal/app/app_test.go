@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/maximhq/bifrost/cli/internal/config"
+	"github.com/maximhq/bifrost/cli/internal/envvar"
 	"github.com/maximhq/bifrost/cli/internal/secrets"
 )
 
@@ -39,6 +40,19 @@ func (store failingDeleteSessionStore) Delete(string, secrets.Kind) error {
 // testLauncher is the launcher of context "test" at baseURL.
 func testLauncher(a *App, baseURL string) *launcher {
 	return &launcher{app: a, profile: &config.Profile{ID: "test", BaseURL: baseURL}}
+}
+
+// Without a keyring, an exported virtual key is enough.
+func TestCredentialsIgnoreAnUnreadableSessionWithAnExportedKey(t *testing.T) {
+	t.Setenv(envvar.VirtualKey, "sk-bf-env")
+	application := New(io.Discard, io.Discard, Options{})
+	application.sessionStore = failingGetSessionStore{kind: secrets.AgentToken}
+	l := testLauncher(application, "https://gateway.example")
+	l.overrides.exported = true
+
+	if _, err := l.credentialsFor("https://gateway.example", "sk-bf-env"); err != nil {
+		t.Fatal(err)
+	}
 }
 
 type testRoundTripper func(*http.Request) (*http.Response, error)

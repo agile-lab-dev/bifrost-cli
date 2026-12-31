@@ -101,10 +101,7 @@ func TestEveryPathResolvesTheSame(t *testing.T) {
 		{name: "both exported", env: map[string]string{envvar.VirtualKey: "sk-bf-env", envvar.AgentToken: "ck-bf-agent-env"}},
 		{name: "model variable", stored: key, env: map[string]string{envvar.Model: "p/env"}},
 		{name: "context flag", stored: both, flags: []string{"--context", "work"}},
-		{name: "context variable and URL", stored: both, env: map[string]string{envvar.Context: "work", envvar.BaseURL: "https://env.example"}},
-		{name: "context and URL flags", stored: key, flags: []string{"--context=work", "--base-url=https://flag.example"}},
-		{name: "URL alone", stored: both, flags: []string{"--base-url=https://flag.example"}, env: map[string]string{envvar.VirtualKey: "sk-bf-env"}},
-		{name: "URL variable alone", stored: both, env: map[string]string{envvar.BaseURL: "https://env.example", envvar.VirtualKey: "sk-bf-env"}},
+		{name: "context variable", stored: both, env: map[string]string{envvar.Context: "work"}},
 		{name: "project ID", stored: key, flags: []string{"--project-id", "p1"}},
 		{name: "project name", stored: key, flags: []string{"--project-name=team"}},
 	} {

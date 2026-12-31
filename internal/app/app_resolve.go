@@ -21,37 +21,39 @@ const (
 	// namedContext is one that --context or BIFROST_CONTEXT names: only that
 	// context changes.
 	namedContext
-	// noContext is a gateway URL alone: nothing is stored or read.
-	noContext
 )
 
-// overrides are what the flags and the environment put over the context. An
+// overrides are what the environment puts over the context. An
 // edit of a value drops its override until the launcher closes.
 type overrides struct {
-	gateway, model resolve.Value
+	model resolve.Value
 	// exported reports that the exported credentials still apply.
 	exported bool
 }
 
 // selectContext returns the context to work on. A missing one is an error.
-func (a *App) selectContext() (*config.Profile, contextUse, resolve.Value, error) {
-	gateway := resolve.Override(a.opts.BaseURL, "--base-url", envvar.BaseURL)
-	switch {
-	case strings.TrimSpace(a.opts.ContextName) != "":
-		profile, err := resolve.Context(a.state, a.opts.ContextName, gateway.Value)
-		return profile, namedContext, gateway, err
-	case gateway.Value != "":
-		return &config.Profile{}, noContext, gateway, nil
+func (a *App) selectContext() (*config.Profile, contextUse, error) {
+	if strings.TrimSpace(a.opts.ContextName) != "" {
+		profile, err := resolve.Context(a.state, a.opts.ContextName, "")
+		return profile, namedContext, err
 	}
-	return a.getOrCreateProfile(), currentContext, gateway, nil
+	return a.getOrCreateProfile(), currentContext, nil
 }
 
-// gatewayURL is the URL in effect.
+// gatewayURL is the URL in effect. --base-url and BIFROST_BASE_URL do not apply:
+// a session belongs to the context's gateway.
 func (l *launcher) gatewayURL() string {
-	if l.overrides.gateway.Value != "" {
-		return l.overrides.gateway.Value
-	}
 	return resolve.StoredGateway(l.profile, l.app.configuredBaseURL)
+}
+
+// ignoredGateway says that BIFROST_BASE_URL names another gateway and is not
+// used, else it is empty.
+func (l *launcher) ignoredGateway() string {
+	value := resolve.Override(nil, "", envvar.BaseURL).Value
+	if value == "" || strings.TrimRight(value, "/") == strings.TrimRight(l.gatewayURL(), "/") {
+		return ""
+	}
+	return "The launcher ignores " + envvar.BaseURL + "; press u to change the URL"
 }
 
 // configuredBaseURL is the base_url of the launcher's config file.
@@ -92,17 +94,14 @@ func (l *launcher) sessionSecret(applies bool, kind secrets.Kind, variable strin
 	if !applies {
 		variable = ""
 	}
-	profile := l.profile
-	if l.use == noContext {
-		profile = nil
-	}
-	return resolve.Secret(l.app.agentSessionStore(), profile, kind, variable)
+	return resolve.Secret(l.app.agentSessionStore(), l.profile, kind, variable)
 }
 
 // credentialsFor returns the credentials of a request to baseURL with
 // virtualKey. The session goes only to the URL in effect, never to a typed one.
 // A typed key is a choice, so the exported credentials do not apply to it.
-// What could not be read is left out and reported.
+// What could not be read is left out and reported, except with an exported
+// virtual key, which is enough without a keyring.
 func (l *launcher) credentialsFor(baseURL, virtualKey string) (client.Credentials, error) {
 	exported := l.overrides.exported && virtualKey == l.virtualKeyInEffect()
 	credentials := client.Credentials{VirtualKey: virtualKey}
@@ -114,6 +113,9 @@ func (l *launcher) credentialsFor(baseURL, virtualKey string) (client.Credential
 	}
 	token, err := l.sessionSecret(exported, secrets.AgentToken, envvar.AgentToken)
 	if err != nil {
+		if exported && l.exportedValue(envvar.VirtualKey) != "" {
+			return credentials, nil
+		}
 		return credentials, err
 	}
 	credentials.AgentToken = token
@@ -132,7 +134,7 @@ func (l *launcher) credentials() client.Credentials {
 
 // sources names what overrides each value on the Ready screen.
 func (l *launcher) sources() tui.Sources {
-	sources := tui.Sources{BaseURL: l.overrides.gateway.Source, Model: l.overrides.model.Source}
+	sources := tui.Sources{Model: l.overrides.model.Source}
 	if l.exportedValue(envvar.VirtualKey) != "" {
 		sources.VirtualKey = envvar.VirtualKey
 	}

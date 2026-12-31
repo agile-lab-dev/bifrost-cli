@@ -156,3 +156,16 @@ func TestRunLaunchesUneditedWithoutSaving(t *testing.T) {
 		t.Errorf("stderr = %q", f.errOut.String())
 	}
 }
+
+// The agent's nested commands name the context, so a launch without edits stores a new one.
+func TestRunStoresANewContextWithoutEdits(t *testing.T) {
+	f := newRunFixture(t, Options{})
+	f.writeConfig(`{"base_url":"https://gw.example","default_harness":"codex"}`)
+	f.choosers = []chooserStep{pick(choice{})}
+
+	f.run()
+
+	if f.state().ProfileByID("default") == nil {
+		t.Errorf("state = %+v", f.state())
+	}
+}

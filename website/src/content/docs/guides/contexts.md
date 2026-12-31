@@ -62,7 +62,7 @@ context. Flags and variables are never saved.
 | Value | Order |
 |---|---|
 | Context | `--context`, `BIFROST_CONTEXT`, the current context |
-| Gateway | the launcher's `u`, `--base-url`, `BIFROST_BASE_URL`, the context, `base_url` in `config.json` |
+| Gateway | `--base-url`, `BIFROST_BASE_URL`, the context, `base_url` in `config.json`. The launcher uses only the last two and `u`. |
 | Model | the launcher's `m` or `--model`, `BIFROST_MODEL`, the context's default model |
 | Credential | the launcher's `v` or `a`, the environment, the keyring |
 | Project | `--project-id` or `--project-name` |

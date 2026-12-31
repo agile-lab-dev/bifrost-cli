@@ -250,7 +250,7 @@ func siteConfig(status GatewayStatus) ChooserConfig {
 var siteOmitted = []string{
 	"Message", "Failure", "UpdateVersion", "AwaitUpdate", "EnterpriseSSOAvailable", "AgentSignedIn", "AgentIdentity",
 	"AfterSession", "Edits", "WorktreeScreen", "WorktreeFallback", "Known", "Bases", "Remove",
-	"SavesNothing", "Sources",
+	"Sources",
 }
 
 // TestDocsSiteSample makes a new launcher setting choose: sample it or omit it.

@@ -313,6 +313,9 @@ func (r *Runner) runLauncher(ctx context.Context, globals globalOptions, args []
 		}
 		return err
 	}
+	if globals.BaseURL != nil {
+		return errors.New("the launcher does not take --base-url; edit the URL with 'u', or choose a context with --context")
+	}
 	if r.checkOnly && fs.NArg() == 0 {
 		return errParsed
 	}
@@ -323,7 +326,7 @@ func (r *Runner) runLauncher(ctx context.Context, globals globalOptions, args []
 		return err
 	}
 	options.Version, options.Commit = r.Build.Version, r.Build.Commit
-	options.ContextName, options.BaseURL = globals.ContextName, globals.BaseURL
+	options.ContextName = globals.ContextName
 	options.StatePath, options.HTTPClient = r.StatePath, r.HTTPClient
 	options.Chooser, options.Session = r.chooser, r.runSession
 	application := app.New(r.Out, r.ErrOut, options)

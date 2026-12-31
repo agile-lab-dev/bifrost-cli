@@ -66,15 +66,8 @@ func (m chooserModel) writeSummaryRows(body *strings.Builder, st chooserStyles) 
 	for _, notice := range m.notices(st) {
 		body.WriteString("\n" + notice + "\n")
 	}
-	if !m.stores() {
-		body.WriteString("\n" + m.panelText(st.hint, noContextNote) + "\n")
-		return
-	}
 	m.writeUnsaved(body, st)
 }
-
-// noContextNote says why nothing is saved, and what to do about it.
-const noContextNote = "No context: nothing is saved. Add one with 'bifrost context add'."
 
 // sectionHeading is the line that opens section, with a blank one above it. The
 // gateway's names the file its settings come from.

@@ -3,6 +3,7 @@
 package resolve
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -42,6 +43,9 @@ func Context(state *config.State, name, baseURL string) (*config.Profile, error)
 
 // MissingContext is the error for a context name that matches none.
 func MissingContext(name string) error {
+	if strings.TrimSpace(name) == "" {
+		return errors.New("no gateway context is configured")
+	}
 	return fmt.Errorf("context %q was not found; run 'bifrost context list'", name)
 }
 

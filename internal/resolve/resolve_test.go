@@ -74,3 +74,9 @@ func TestModel(t *testing.T) {
 		})
 	}
 }
+
+func TestMissingContextWithoutAName(t *testing.T) {
+	if got := MissingContext("").Error(); got != "no gateway context is configured" {
+		t.Errorf("MissingContext() = %q", got)
+	}
+}

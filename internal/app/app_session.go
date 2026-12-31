@@ -109,15 +109,13 @@ func (l *launcher) fetchModels(ctx context.Context, baseURL, virtualKey string) 
 		api.HTTPClient = a.httpClient
 	}
 	api.UserAgent = "bifrost-cli/" + a.opts.Version
-	if l.use != noContext {
-		browserClient := &browserauth.Client{
-			BaseURL: baseURL, HTTPClient: api.HTTPClient, UserAgent: api.UserAgent, Version: a.opts.Version,
-		}
-		refresher := sessionauth.Refresher{
-			Store: a.agentSessionStore(), ProfileID: l.profile.ID, StatePath: a.statePath, Client: browserClient,
-		}
-		api.RefreshAgentToken = refresher.Refresh
+	browserClient := &browserauth.Client{
+		BaseURL: baseURL, HTTPClient: api.HTTPClient, UserAgent: api.UserAgent, Version: a.opts.Version,
 	}
+	refresher := sessionauth.Refresher{
+		Store: a.agentSessionStore(), ProfileID: l.profile.ID, StatePath: a.statePath, Client: browserClient,
+	}
+	api.RefreshAgentToken = refresher.Refresh
 	response, err := api.Do(ctx, client.Request{Path: "/v1/models", Headers: a.opts.Project.Apply(nil), Auth: client.AuthInference})
 	if err != nil {
 		return nil, err

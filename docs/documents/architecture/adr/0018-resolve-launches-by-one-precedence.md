@@ -14,7 +14,8 @@ model was stored three times, one of them for all contexts, so one gateway's mod
 
 A choice made in the launcher, then a flag, then the environment, then the context, then unset. Flags and variables are
 never saved. Within one source, SSO beats the virtual key if the agent accepts it, so an exported virtual key beats a
-stored session. Each context stores one model. `internal/resolve` holds the rules for `command` and `app`.
+stored session. The launcher takes no gateway flag or variable: it edits the context's URL, so a session never goes
+to, or is stored from, another gateway. Each context stores one model. `internal/resolve` holds the rules for `command` and `app`.
 
 ## Alternatives Considered
 
@@ -36,7 +37,7 @@ stored session. Each context stores one model. `internal/resolve` holds the rule
 ## Consequences
 
 ### Positive
-- The launcher, `bifrost <agent>` and `bifrost run <agent>` start the same launch.
+- The launcher, `bifrost <agent>` and `bifrost run <agent>` start the same launch from the same context.
 
 ### Negative
 - A saved launcher model and `default_model` in `config.json` are no longer read.

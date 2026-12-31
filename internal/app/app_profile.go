@@ -64,6 +64,12 @@ func (a *App) persistChooserPreferences(use contextUse, profile *config.Profile,
 	return nil
 }
 
+// unsavedProfile reports that state.json can be read and lacks the profile.
+func (a *App) unsavedProfile(id string) bool {
+	saved, err := config.LoadState(a.statePath)
+	return err == nil && saved.ProfileByID(id) == nil
+}
+
 // applyProfileEdits sets the picked model and role models on profile.
 func applyProfileEdits(profile *config.Profile, edits tui.Edits) {
 	if edits.Model != nil {

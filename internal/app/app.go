@@ -32,8 +32,6 @@ type Options struct {
 	Worktree string
 	// ContextName is --context or BIFROST_CONTEXT.
 	ContextName string
-	// BaseURL is --base-url as given, nil without the flag.
-	BaseURL *string
 	// Project is the project of --project-id or --project-name.
 	Project config.Project
 	// StatePath replaces the state file, when not empty.
@@ -103,7 +101,7 @@ func (a *App) Run(ctx context.Context) error {
 		return err
 	}
 
-	profile, use, gateway, err := a.selectContext()
+	profile, use, err := a.selectContext()
 	if err != nil {
 		return err
 	}
@@ -115,7 +113,7 @@ func (a *App) Run(ctx context.Context) error {
 
 	l := &launcher{
 		app: a, profile: profile, use: use, selection: a.initialSelection(profile.ID),
-		overrides:    overrides{gateway: gateway, model: resolve.Override(nil, "", envvar.Model), exported: true},
+		overrides:    overrides{model: resolve.Override(nil, "", envvar.Model), exported: true},
 		updateResult: sync.OnceValue(func() *update.CheckResult { return <-updateCh }),
 		worktree:     strings.TrimSpace(a.opts.Worktree),
 	}
