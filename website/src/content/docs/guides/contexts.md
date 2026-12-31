@@ -77,7 +77,9 @@ context. Flags and variables are never saved.
 - Persistent credentials require a named context. With `--base-url` or
   `BIFROST_BASE_URL`, and no `--context` or `BIFROST_CONTEXT`, only environment
   variables supply credentials, and `auth login`, `auth logout`, `auth set-*` and
-  `auth clear-*` fail without changing stored credentials.
+  `auth clear-*` fail without changing stored credentials. `auth whoami` with only
+  an SSO token fails too, because the identity is stored with a context. It also
+  fails in a named context when `BIFROST_AGENT_TOKEN` supplies that token.
 - Automatic SSO refresh uses the session that `auth login` stored in the named
   context, even if the rejected token came from the environment. Without a named
   context nothing is refreshed.
