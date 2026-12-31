@@ -98,7 +98,7 @@ func (f *legacyFixture) state(t *testing.T) *config.State {
 
 func storedKey(t *testing.T, profileID string) string {
 	t.Helper()
-	key, err := secrets.GetVirtualKey(profileID)
+	key, err := secrets.Get(profileID, secrets.VirtualKey)
 	if err != nil {
 		t.Fatal(err)
 	}

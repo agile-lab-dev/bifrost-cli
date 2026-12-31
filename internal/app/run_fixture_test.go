@@ -288,7 +288,7 @@ func (f *runFixture) nothingPersisted() {
 
 func (f *runFixture) keyringKey() string {
 	f.t.Helper()
-	value, err := secrets.GetVirtualKey("default")
+	value, err := secrets.Get("default", secrets.VirtualKey)
 	if err != nil {
 		f.t.Fatal(err)
 	}
