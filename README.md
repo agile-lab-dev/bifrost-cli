@@ -14,7 +14,7 @@ A friendly fork by [Agile Lab](https://www.agilelab.it).
 
 See [Getting started](https://agile-lab-dev.github.io/bifrost-cli/start/getting-started/) to install and connect a gateway.
 
-## Learn more
+## More to read
 
 - [Coding agents](https://agile-lab-dev.github.io/bifrost-cli/guides/coding-agents/)
 - [Contexts and credentials](https://agile-lab-dev.github.io/bifrost-cli/guides/contexts/)
